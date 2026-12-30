@@ -1252,8 +1252,7 @@ void TechnoClass::Draw_It(int x, int y, WindowNumberType window) const
     bool selected = Is_Selected_By_Player() || Rule.ResourceBarDisplayMode == RulesClass::RB_ALWAYS;
     // if ((window == WINDOW_VIRTUAL) || (Is_Selected_By_Player() && (House->Is_Ally(PlayerPtr) || (Spied_By() & (1 <<
     // (PlayerPtr->Class->House))))))
-    if ((window == WINDOW_VIRTUAL)
-        || (selected && (House->Is_Ally(PlayerPtr) || (Spied_By() & (1 << (PlayerPtr->Class->House)))))) {
+    if ((window == WINDOW_VIRTUAL) || (selected && (House->Is_Ally(PlayerPtr) || Is_Info_Visible_To_Player()))) {
         Draw_Pips((x - lx) + 5, y + ly - 3, window);
     }
 }
@@ -2508,15 +2507,14 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
 
         /*
         ** If this building is being spied on by the player, need to redraw if selected
-        ** since the money amount is rendering.
+        ** since the money amount is rendering. A spectator also follows the production.
         */
         if (Is_Selected_By_Player()) {
             if (What_Am_I() == RTTI_BUILDING) {
-                int spiedby = Spied_By() & (1 << (PlayerPtr->Class->House));
-                if (spiedby) {
-                    if (((BuildingClass*)this)->Class->Capacity) {
-                        Mark(MARK_CHANGE_REDRAW);
-                    }
+                BuildingTypeClass const* type = ((BuildingClass*)this)->Class;
+                if ((type->Capacity && Is_Info_Visible_To_Player())
+                    || (type->ToBuild != RTTI_NONE && Spawner.Is_Spectator(PlayerPtr->Class->House))) {
+                    Mark(MARK_CHANGE_REDRAW);
                 }
             }
         }
@@ -6286,7 +6284,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
             /*
             ** See if we should print the credits for a spied refinery
             */
-            if (spiedby) {
+            if (Is_Info_Visible_To_Player()) {
                 // If it's a refinery/silo, print the enemy's money
                 if (((BuildingClass*)this)->Class->Capacity) {
                     int money = House->Available_Money();
@@ -7255,4 +7253,21 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
     unsigned TechnoClass::Spied_By() const
     {
         return SpiedBy;
+    }
+
+    /***********************************************************************************************
+     * TechnoClass::Is_Info_Visible_To_Player -- Can the player see what goes on in this object?   *
+     *                                                                                             *
+     *    This is the case if the player has spied on it, and for everything if the player only    *
+     *    watches the game.                                                                        *
+     *                                                                                             *
+     * INPUT:   none                                                                               *
+     *                                                                                             *
+     * OUTPUT:  bool; Can the player see the production, money and pips of this object?            *
+     *                                                                                             *
+     * WARNINGS:   This differs between the players, so the game logic can't depend on it.         *
+     *=============================================================================================*/
+    bool TechnoClass::Is_Info_Visible_To_Player() const
+    {
+        return (Spied_By() & (1 << PlayerPtr->Class->House)) != 0 || Spawner.Is_Spectator(PlayerPtr->Class->House);
     }

@@ -75,6 +75,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "spawner.h"
 #include "factory.h"
 
 void* SidebarClass::SidebarShape = NULL;
@@ -772,6 +773,114 @@ bool SidebarClass::Scroll(bool up, int column)
 }
 
 /***********************************************************************************************
+ * Has_Live_Statistics -- Does the sidebar show the statistics of the players?                 *
+ *                                                                                             *
+ *    A spectator has nothing to build, so the sidebar shows how the players are doing.        *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  bool; Does the player only watch the game?                                         *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+static bool Has_Live_Statistics(void)
+{
+    return (PlayerPtr != NULL && !Debug_Map && Spawner.Is_Spectator(PlayerPtr->Class->House));
+}
+
+/***********************************************************************************************
+ * Draw_Live_Statistics -- Draws what the players own and killed over the build strips.        *
+ *                                                                                             *
+ *    The counts are those of the statistics file, so they include what a player lost again.   *
+ *    If there are too many players for one list below the other, the lists take turns.        *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+static void Draw_Live_Statistics(void)
+{
+    static char const* const _titles[2] = {"Vehic/Inf/Build/Air Owned", "Vehic/Inf/Build/Air Killed"};
+    TextPrintType const style = TPF_6PT_GRAD | TPF_NOSHADOW;
+    int const left = LAYOUT_WIDTH - SidebarClass::SIDE_WIDTH * RESFACTOR;
+    int const right = LAYOUT_WIDTH - 1;
+    int const top = (SidebarClass::COLUMN_ONE_Y - 1) * RESFACTOR;
+    int const row_height = 6 * RESFACTOR;
+    int const rows = (LAYOUT_HEIGHT - top) / row_height;
+
+    HouseClass* players[MAX_PLAYERS];
+    int count = 0;
+    for (int i = 0; i < Session.MaxPlayers && i < MAX_PLAYERS; i++) {
+        HousesType house = (HousesType)(HOUSE_MULTI1 + i);
+        HouseClass* hptr = HouseClass::As_Pointer(house);
+        if (hptr != NULL && !Spawner.Is_Spectator(house)) {
+            players[count++] = hptr;
+        }
+    }
+
+    int first = 0;
+    int last = 1;
+    if (2 * (count + 1) > rows) {
+        first = last = (Frame / (5 * TICKS_PER_SECOND)) % 2;
+    }
+
+    if (!LogicPage->Lock()) {
+        return;
+    }
+    LogicPage->Fill_Rect(left, top, right, LAYOUT_HEIGHT - 1, BLACK);
+
+    int y = top;
+    for (int list = first; list <= last; list++) {
+        Fancy_Text_Print(_titles[list], left + RESFACTOR, y, &ColorRemaps[PCOLOR_GREY], TBLACK, style);
+        y += row_height;
+
+        for (int i = 0; i < count; i++) {
+            HouseClass* hptr = players[i];
+            char totals[64];
+            if (list == 0) {
+                snprintf(totals,
+                         sizeof(totals),
+                         "%d/%d/%d/%d",
+                         hptr->UnitTotals.Get_Grand_Total(),
+                         hptr->InfantryTotals.Get_Grand_Total(),
+                         hptr->BuildingTotals.Get_Grand_Total(),
+                         hptr->AircraftTotals.Get_Grand_Total());
+            } else {
+                snprintf(totals,
+                         sizeof(totals),
+                         "%d/%d/%d/%d",
+                         hptr->DestroyedUnits.Get_Grand_Total(),
+                         hptr->DestroyedInfantry.Get_Grand_Total(),
+                         hptr->DestroyedBuildings.Get_Grand_Total(),
+                         hptr->DestroyedAircraft.Get_Grand_Total());
+            }
+
+            RemapControlType* color = hptr->IsDefeated ? &GreyScheme : &ColorRemaps[hptr->RemapColor];
+            TextPrintType const row_style = hptr->IsDefeated ? style : style | TPF_USE_GRAD_PAL;
+            Fancy_Text_Print(totals, right - RESFACTOR, y, color, TBLACK, row_style | TPF_RIGHT);
+
+            /*
+            **	Shorten the name if it would run into the numbers.
+            */
+            char name[32];
+            snprintf(name,
+                     sizeof(name),
+                     "%s",
+                     hptr->IsHuman ? Spawner.Shown_Name(hptr->IniName) : Text_String(TXT_COMPUTER));
+            int const room = right - left - 4 * RESFACTOR - (int)String_Pixel_Width(totals);
+            for (int length = (int)strlen(name); length > 0 && (int)String_Pixel_Width(name) > room; length--) {
+                name[length - 1] = '\0';
+            }
+            Fancy_Text_Print(name, left + RESFACTOR, y, color, TBLACK, row_style);
+            y += row_height;
+        }
+    }
+    LogicPage->Unlock();
+}
+
+/***********************************************************************************************
  * SidebarClass::Draw_It -- Renders the sidebar display.                                       *
  *                                                                                             *
  *    This routine performs the actual drawing of the sidebar display.                         *
@@ -788,6 +897,8 @@ bool SidebarClass::Scroll(bool up, int column)
  *=============================================================================================*/
 void SidebarClass::Draw_It(bool complete)
 {
+    bool const is_redraw = IsToRedraw;
+
     PowerClass::Draw_It(complete);
 
     BStart(BENCH_SIDEBAR);
@@ -846,6 +957,10 @@ void SidebarClass::Draw_It(bool complete)
         }
     }
     IsToRedraw = false;
+
+    if (IsSidebarActive && Has_Live_Statistics() && (complete || is_redraw)) {
+        Draw_Live_Statistics();
+    }
 
     BEnd(BENCH_SIDEBAR);
 }
@@ -943,6 +1058,16 @@ void SidebarClass::AI(KeyNumType& input, int x, int y)
     }
 
     if (IsSidebarActive) {
+
+        /*
+        **	Keep the statistics up to date.
+        */
+        static int _statistics_second = -1;
+        if (Has_Live_Statistics() && Frame / TICKS_PER_SECOND != _statistics_second) {
+            _statistics_second = Frame / TICKS_PER_SECOND;
+            IsToRedraw = true;
+            Flag_To_Redraw(false);
+        }
 
         if (input == KN_RMOUSE) {
             int clickx = Keyboard->MouseQX;

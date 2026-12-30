@@ -20,9 +20,13 @@
 #define TEXT_SHORT_TITLE  "Red Alert"
 #define TEXT_MEMORY_ERROR "Error - out of memory."
 #define TEXT_ABORT        "Abort"
-#define TEXT_DDRAW_ERROR  "Error - Unable to allocate primary video buffer - aborting."
+#define TEXT_DDRAW_ERROR                                                                                               \
+    "Error - Unable to allocate primary video buffer. Please check your graphics card drivers, or choose another "     \
+    "game resolution in the video options."
 #define TEXT_TITLE        "Command & Conquer : Red Alert"
-#define TEXT_VIDEO_ERROR  "Error - Unable to set the video mode."
+#define TEXT_VIDEO_ERROR                                                                                               \
+    "Error - Unable to set the video mode. The chosen game resolution may not be supported, please change it in the "  \
+    "video options. Turn on Windowed mode if all resolutions fail."
 #define TEXT_INSUFFICIENT "Insufficient Disk Space to run Red Alert.\n"
 #define TEXT_MUST_HAVE    "You must have %d megabytes of free disk space."
 #define TEXT_CRITICALLY_LOW                                                                                            \
@@ -64,9 +68,13 @@
 #define TEXT_SHORT_TITLE  "C&C:AR"
 #define TEXT_MEMORY_ERROR "Fehler - Kein Speicher mehr."
 #define TEXT_ABORT        "Abbrechen"
-#define TEXT_DDRAW_ERROR  "Fehler - Kann primÑren Videopuffer nicht finden - Abbruch."
+#define TEXT_DDRAW_ERROR                                                                                               \
+    "Fehler - Kann prim‰ren Videopuffer nicht finden. Bitte pr¸fen Sie die Treiber der Grafikkarte, oder w‰hlen Sie "  \
+    "eine andere Auflˆsung in den Grafikoptionen."
 #define TEXT_TITLE        "Command & Conquer : Alarmstufe Rot"
-#define TEXT_VIDEO_ERROR  "Fehler - Kann Grafikmodus nicht einstellen."
+#define TEXT_VIDEO_ERROR                                                                                               \
+    "Fehler - Kann Grafikmodus nicht einstellen. Die gew‰hlte Auflˆsung wird mˆglicherweise nicht unterst¸tzt, bitte " \
+    "‰ndern Sie sie in den Grafikoptionen. Schalten Sie den Fenstermodus ein, wenn keine Auflˆsung funktioniert."
 #define TEXT_INSUFFICIENT "Nicht genug Festplattenplatz fÅr Command & Conquer:AR.\n"
 #define TEXT_MUST_HAVE    "Sie brauchen %d MByte freien Platz auf der Festplatte."
 #define TEXT_CRITICALLY_LOW                                                                                            \
@@ -107,9 +115,13 @@
 #define TEXT_SHORT_TITLE  "Alerte Rouge"
 #define TEXT_MEMORY_ERROR "Erreur - Plus de mÇmoire."
 #define TEXT_ABORT        "Interrompre"
-#define TEXT_DDRAW_ERROR  " Erreur - Impossible d'allouer le tampon vidÇo principal - Interruption."
+#define TEXT_DDRAW_ERROR                                                                                               \
+    " Erreur - Impossible d'allouer le tampon vidÈo principal. Veuillez vÈrifier les pilotes de la carte graphique, "  \
+    "ou choisir une autre rÈsolution dans les options vidÈo."
 #define TEXT_TITLE        "Command & Conquer : Alerte Rouge"
-#define TEXT_VIDEO_ERROR  " Erreur - Impossible d'Çtablir le mode vidÇo."
+#define TEXT_VIDEO_ERROR                                                                                               \
+    " Erreur - Impossible d'Ètablir le mode vidÈo. La rÈsolution choisie n'est peut-Ítre pas supportÈe, veuillez la "  \
+    "changer dans les options vidÈo. Activez le mode fenÍtrÈ si aucune rÈsolution ne fonctionne."
 #define TEXT_INSUFFICIENT "Espace disque insuffisant pour lancer Command & Conquer.\n"
 #define TEXT_MUST_HAVE    "Vous devez disposer de %d Mo d'espace disponsible sur le disque dur."
 #define TEXT_CRITICALLY_LOW                                                                                            \

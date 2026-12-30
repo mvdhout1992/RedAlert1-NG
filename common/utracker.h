@@ -38,6 +38,8 @@
 #define UTRACKER_H
 #include <cstdlib>
 
+struct NoInitClass;
+
 /*
 ** UnitTracker Class
 */
@@ -55,6 +57,11 @@ public:
     inline UnitTrackerClass()
     {
         Init();
+    }
+
+    /* Keeps the totals of an object that was loaded from a saved game */
+    inline UnitTrackerClass(NoInitClass const&)
+    {
     }
 
     /* Increment the total for the specefied unit */
@@ -85,6 +92,16 @@ public:
             return UnitTotals[unit_type];
         }
         return 0;
+    }
+
+    /* Returns the total of all unit types together */
+    int Get_Grand_Total(void) const
+    {
+        int total = 0;
+        for (int i = 0; i < N; i++) {
+            total += UnitTotals[i];
+        }
+        return total;
     }
 
     /* Returns a pointer to the start of the unit totals list */

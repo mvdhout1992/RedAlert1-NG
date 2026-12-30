@@ -757,12 +757,21 @@ void Keyboard_Process(KeyNumType& input)
     }
 
     /*
-    **	Quick save and quick load work in missions only. The work is done outside of the main loop.
+    **	Quick save and quick load only work offline. The work is done outside of the main loop.
     */
     if (key != 0 && (key == Options.KeyQuickSave || key == Options.KeyQuickLoad)) {
-        if (Session.Type == GAME_NORMAL && !Session.Play && SpecialDialog == SDLG_NONE) {
+        if ((Session.Type == GAME_NORMAL || Session.Type == GAME_SKIRMISH) && !Session.Play
+            && SpecialDialog == SDLG_NONE) {
             SpecialDialog = (key == Options.KeyQuickSave) ? SDLG_QUICK_SAVE : SDLG_QUICK_LOAD;
         }
+        input = KN_NONE;
+    }
+
+    /*
+    **	Bring back the mouse cursor if a bug left it hidden.
+    */
+    if (key != 0 && key == OptionsClass::KeyShowCursor) {
+        Show_Mouse();
         input = KN_NONE;
     }
 

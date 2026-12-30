@@ -18,6 +18,7 @@ SettingsClass::SettingsClass()
     Options.MouseWheelScrolling = true;
     Options.SkipScoreScreen = false;
     Options.FastAftermathBuild = false;
+    Options.GenerateMemoryDump = false;
     Options.LagWarningTime = 114;
     Options.LagWarningDuration = 3000;
 
@@ -69,6 +70,7 @@ void SettingsClass::Load(INIClass& ini)
     Options.MouseWheelScrolling = ini.Get_Bool("Mouse", "MouseWheelScrolling", Options.MouseWheelScrolling);
     Options.SkipScoreScreen = ini.Get_Bool("Options", "SkipScoreScreen", Options.SkipScoreScreen);
     Options.FastAftermathBuild = ini.Get_Bool("Options", "FastAMBuildSpeed", Options.FastAftermathBuild);
+    Options.GenerateMemoryDump = ini.Get_Bool("Options", "GenerateMemoryDump", Options.GenerateMemoryDump);
     Options.LagWarningTime = ini.Get_Int("Options", "LagWarningTime", Options.LagWarningTime);
     Options.LagWarningDuration = ini.Get_Int("Options", "LagWarningDuration", Options.LagWarningDuration);
 

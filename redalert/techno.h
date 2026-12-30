@@ -477,6 +477,7 @@ public:
     bool Is_Owned_By_Player(HouseClass* player = NULL) const;
 
     virtual unsigned Spied_By() const;
+    bool Is_Info_Visible_To_Player() const;
 
     /*
     **	Facing translation tables that fix the flaw with 3D studio when
