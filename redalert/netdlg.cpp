@@ -104,35 +104,6 @@
 #include "statbtn.h"
 #include "textbtn.h"
 
-#ifdef REMASTER_BUILD // PG Stubs
-void Destroy_Connection(int, int)
-{
-}
-bool Process_Global_Packet(GlobalPacketType*, IPXAddressClass*)
-{
-    return false;
-}
-bool Client_Remote_Connect(void)
-{
-    return false;
-}
-bool Server_Remote_Connect(void)
-{
-    return false;
-}
-bool Init_Network(void)
-{
-    return false;
-}
-bool Remote_Connect(void)
-{
-    return false;
-}
-void Net_Reconnect_Dialog(int reconn, int fresh, int oldest_index, unsigned int timeval, char const* waiting_for)
-{
-}
-#endif
-
 #ifdef NETWORK
 #ifdef WINSOCK_IPX
 #include "wsproto.h"
@@ -223,7 +194,6 @@ typedef enum
 
 extern char const* EngMisStr[];
 
-#ifndef REMASTER_BUILD // PG
 /*
 ******************************** Prototypes *********************************
 */
@@ -7076,4 +7046,3 @@ bool Client_Remote_Connect(void)
 /*************************** end of netdlg.cpp *****************************/
 
 #endif //#ifndef WOLAPI_INTEGRATION
-#endif

@@ -1070,9 +1070,6 @@ void ObjectClass::Move(FacingType facing)
     Mark(MARK_DOWN);
 }
 
-// Object selection list is switched with player context for GlyphX. ST - 4/17/2019 9:42AM
-extern void Logic_Switch_Player_Context(ObjectClass* object);
-
 /***********************************************************************************************
  * ObjectClass::Unselect -- This will un-select the object if it was selected.                 *
  *                                                                                             *

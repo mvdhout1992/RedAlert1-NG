@@ -618,11 +618,7 @@ void AircraftClass::Read_INI(CCINIClass& ini)
         char const* entry = ini.Get_Entry(INI_Name(), index);
 
         ini.Get_String(INI_Name(), entry, NULL, buf, sizeof(buf) - 1);
-#ifdef REMASTER_BUILD
-        inhouse = HouseTypeClass::From_Name(strtok(buf, ","));
-#else
         inhouse = SpawnHouses.Object_Owner(strtok(buf, ","));
-#endif
         if (inhouse != HOUSE_NONE) {
             classid = AircraftTypeClass::From_Name(strtok(NULL, ","));
 
@@ -1608,22 +1604,8 @@ BulletClass* AircraftClass::Fire_At(TARGET target, int which)
     */
     if (Class->PrimaryWeapon != NULL && Class->PrimaryWeapon->IsCamera) {
 
-        if (Session.Type != GAME_GLYPHX_MULTIPLAYER) {
-
-            if (House->Is_Ally(PlayerPtr)) {
-                Map.Sight_From(Coord_Cell(Center_Coord()), 9, House, false);
-            }
-
-        } else {
-
-            for (int i = 0; i < Session.Players.Count(); i++) {
-                HousesType house_type = Session.Players[i]->Player.ID;
-                HouseClass* house = HouseClass::As_Pointer(house_type);
-
-                if (house == House || House->Is_Ally(house)) {
-                    Map.Sight_From(Coord_Cell(Center_Coord()), 9, house, false);
-                }
-            }
+        if (House->Is_Ally(PlayerPtr)) {
+            Map.Sight_From(Coord_Cell(Center_Coord()), 9, House, false);
         }
 
         Ammo = 0;

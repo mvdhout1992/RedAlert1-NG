@@ -57,13 +57,8 @@
 
 class CarryoverClass;
 
-#ifdef REMASTER_BUILD
-#define GBUFF_INIT_WIDTH  3072
-#define GBUFF_INIT_HEIGHT 3072
-#else
 #define GBUFF_INIT_WIDTH  640
 #define GBUFF_INIT_HEIGHT 400
-#endif
 
 extern char _staging_buffer[65536];
 void _PRO(void);
@@ -143,16 +138,10 @@ extern int ScreenWidth;
 extern int ScreenHeight;
 
 /*
-** Size of the area the game interface is laid out in. The remaster draws its own interface around a
-** much larger buffer, so there it stays at the original size.
+** Size of the area the game interface is laid out in.
 */
-#ifdef REMASTER_BUILD
-#define LAYOUT_WIDTH  (320 * RESFACTOR)
-#define LAYOUT_HEIGHT (200 * RESFACTOR)
-#else
 #define LAYOUT_WIDTH  ScreenWidth
 #define LAYOUT_HEIGHT ScreenHeight
-#endif
 
 /*
 ** Offset that centers something made for the original screen size.
@@ -470,9 +459,6 @@ extern bool InDebugger;          // Are we being run from a debugger
 void Memory_Error_Handler(void); // Memory error handler function
 #include "common/debugstring.h"
 #define WWDebugString(x) DBG_LOG(x)
-#ifndef REMASTER_BUILD
-#define GlyphX_Debug_Print(x) DBG_LOG(x)
-#endif
 
 /*************************************************************
 ** Internet specific externs

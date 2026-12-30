@@ -1239,7 +1239,6 @@ char const* EngMisStr[] = {
     NULL};
 #endif
 
-#ifndef REMASTER_BUILD
 /***********************************************************************************************
  * Find_Local_Scenario -- finds the file name of the scenario with matching attributes         *
  *                                                                                             *
@@ -2256,4 +2255,3 @@ int Com_Scenario_Dialog(bool skirmish)
 
     return (rc);
 }
-#endif // REMASTER_BUILD

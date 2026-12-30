@@ -188,7 +188,7 @@ if(WIN32)
     endif()
 endif()
 
-if(BUILD_REMASTERTD OR BUILD_REMASTERRA)
+if(BUILD_REMASTERTD)
     add_library(commonr STATIC ${COMMONR_SRC})
     target_compile_definitions(commonr PUBLIC $<$<CONFIG:Debug>:_DEBUG> ${REMASTER_DEFS})
     target_link_libraries(commonr PUBLIC common ${REMASTER_LIBS})

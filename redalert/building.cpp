@@ -111,11 +111,6 @@
 #include "event.h"
 #include "rules.h"
 
-/*
-** New sidebar for GlyphX multiplayer. ST - 8/2/2019 2:35PM
-*/
-#include "sidebarglyphx.h"
-
 enum SAMState
 {
     SAM_READY, // Launcher can be facing any direction tracking targets.
@@ -995,18 +990,6 @@ void BuildingClass::AI(void)
     **	Check for demolition timeout. When timeout has expired, the building explodes.
     */
     if (IsGoingToBlow && CountDown == 0) {
-#ifdef REMASTER_BUILD
-        /*
-        ** Maybe trigger an achivement. ST - 11/14/2019 1:53PM
-        */
-        TechnoTypeClass const* object_type = Techno_Type_Class();
-        if (object_type) {
-            TechnoClass* saboteur = As_Techno(WhomToRepay);
-            if (saboteur && saboteur->IsActive && saboteur->House && saboteur->House->IsHuman) {
-                On_Achievement_Event(saboteur->House, "BUILDING_DESTROYED_C4", object_type->IniName);
-            }
-        }
-#endif
         int damage = Strength;
         Take_Damage(damage, 0, WARHEAD_FIRE, As_Techno(WhomToRepay), true);
         if (!IsActive) {
@@ -2231,138 +2214,6 @@ int BuildingClass::Exit_Object(TechnoClass* base)
     return (0);
 }
 
-#ifdef REMASTER_BUILD
-/***********************************************************************************************
- * BuildingClass::Update_Buildables -- Informs sidebar of additional construction options.     *
- *                                                                                             *
- *    This routine will tell the sidebar of objects that can be built. The function is called  *
- *    whenever a building matures.                                                             *
- *                                                                                             *
- * INPUT:   none                                                                               *
- *                                                                                             *
- * OUTPUT:  none                                                                               *
- *                                                                                             *
- * WARNINGS:   none                                                                            *
- *                                                                                             *
- * HISTORY:                                                                                    *
- *   11/11/1994 JLB : Created.                                                                 *
- *   12/23/1994 JLB : Only updates for PLAYER buildings.                                       *
- *=============================================================================================*/
-void BuildingClass::Update_Buildables(void)
-{
-    assert(Buildings.ID(this) == ID);
-    assert(IsActive);
-
-    /*
-    ** Only do this for real human players. ST - 3/22/2019 1:38PM
-    */
-    if (PlayerPtr != House) {
-        if (Session.Type != GAME_GLYPHX_MULTIPLAYER || House->IsHuman == false) {
-            return;
-        }
-    }
-
-    bool buildable_via_capture = (IsCaptured && ActLike != House->ActLike) ? true : false;
-
-    if (!IsInLimbo && Is_Discovered_By_Player()) {
-        switch (Class->ToBuild) {
-            int i;
-            int u;
-            int f;
-            int a;
-            int v;
-
-        case RTTI_VESSELTYPE:
-            for (v = VESSEL_FIRST; v < VESSEL_COUNT; v++) {
-                if (PlayerPtr->Can_Build(&VesselTypeClass::As_Reference((VesselType)v), ActLike)) {
-                    if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-#ifdef REMASTER_BUILD
-                        Sidebar_Glyphx_Add(RTTI_VESSELTYPE, v, House, buildable_via_capture);
-#endif
-                    } else {
-                        Map.Add(RTTI_VESSELTYPE, v, buildable_via_capture);
-                    }
-                }
-            }
-            break;
-
-        case RTTI_BUILDINGTYPE:
-            for (i = STRUCT_FIRST; i < STRUCT_COUNT; i++) {
-                if (PlayerPtr->Can_Build(&BuildingTypeClass::As_Reference((StructType)i), ActLike)) {
-                    if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-#ifdef REMASTER_BUILD
-                        Sidebar_Glyphx_Add(RTTI_BUILDINGTYPE, i, House, buildable_via_capture);
-#endif
-                    } else {
-                        Map.Add(RTTI_BUILDINGTYPE, i, buildable_via_capture);
-                    }
-                }
-            }
-            break;
-
-        case RTTI_UNITTYPE:
-            for (u = UNIT_FIRST; u < UNIT_COUNT; u++) {
-                if (PlayerPtr->Can_Build(&UnitTypeClass::As_Reference((UnitType)u), ActLike)) {
-                    if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-#ifdef REMASTER_BUILD
-                        Sidebar_Glyphx_Add(RTTI_UNITTYPE, u, House, buildable_via_capture);
-#endif
-                    } else {
-                        Map.Add(RTTI_UNITTYPE, u, buildable_via_capture);
-                    }
-                }
-            }
-            break;
-
-        case RTTI_INFANTRYTYPE:
-            for (f = INFANTRY_FIRST; f < INFANTRY_COUNT; f++) {
-                if (PlayerPtr->Can_Build(&InfantryTypeClass::As_Reference((InfantryType)f), ActLike)) {
-                    if (InfantryTypeClass::As_Reference((InfantryType)f).IsDog) {
-                        if (*this == STRUCT_KENNEL) {
-                            if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-#ifdef REMASTER_BUILD
-                                Sidebar_Glyphx_Add(RTTI_INFANTRYTYPE, f, House, buildable_via_capture);
-#endif
-                            } else {
-                                Map.Add(RTTI_INFANTRYTYPE, f, buildable_via_capture);
-                            }
-                        }
-                    } else {
-                        if (*this != STRUCT_KENNEL) {
-                            if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-#ifdef REMASTER_BUILD
-                                Sidebar_Glyphx_Add(RTTI_INFANTRYTYPE, f, House, buildable_via_capture);
-#endif
-                            } else {
-                                Map.Add(RTTI_INFANTRYTYPE, f, buildable_via_capture);
-                            }
-                        }
-                    }
-                }
-            }
-            break;
-
-        case RTTI_AIRCRAFTTYPE:
-            for (a = AIRCRAFT_FIRST; a < AIRCRAFT_COUNT; a++) {
-                if (PlayerPtr->Can_Build(&AircraftTypeClass::As_Reference((AircraftType)a), ActLike)) {
-                    if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-#ifdef REMASTER_BUILD
-                        Sidebar_Glyphx_Add(RTTI_AIRCRAFTTYPE, a, House, buildable_via_capture);
-#endif
-                    } else {
-                        Map.Add(RTTI_AIRCRAFTTYPE, a, buildable_via_capture);
-                    }
-                }
-            }
-            break;
-
-        default:
-            break;
-        }
-    }
-}
-
-#else // Old code for reference. ST - 8/2/2019 2:41PM
 /***********************************************************************************************
  * BuildingClass::Update_Buildables -- Informs sidebar of additional construction options.     *
  *                                                                                             *
@@ -2454,7 +2305,6 @@ void BuildingClass::Update_Buildables(void)
         }
     }
 }
-#endif
 
 /***********************************************************************************************
  * BuildingClass::Fire_Out -- Handles when attached animation expires.                         *
@@ -3246,21 +3096,6 @@ bool BuildingClass::Captured(HouseClass* newowner)
             break;
         }
 #endif
-#ifdef REMASTER_BUILD
-        /*
-        ** Maybe trigger an achivement. ST - 11/14/2019 1:53PM
-        */
-        if (newowner->IsHuman) {
-            TechnoTypeClass const* object_type = Techno_Type_Class();
-            if (object_type) {
-                if (newowner->ActLike != House->ActLike) {
-                    On_Achievement_Event(newowner, "OPPOSING_BUILDING_CAPTURED", object_type->IniName);
-                } else {
-                    On_Achievement_Event(newowner, "BUILDING_CAPTURED", object_type->IniName);
-                }
-            }
-        }
-#endif
         /*
         ** Make sure the capturer isn't spying on his own building, and if
         ** it was a radar facility, update the target house's RadarSpied field.
@@ -3394,12 +3229,8 @@ bool BuildingClass::Captured(HouseClass* newowner)
         **	Perform a look operation when captured if it was the player
         **	that performed the capture.
         */
-        if (Session.Type == GAME_GLYPHX_MULTIPLAYER && House->IsHuman) {
+        if (House == PlayerPtr) {
             Look(false);
-        } else {
-            if (House == PlayerPtr) {
-                Look(false);
-            }
         }
         /*
         ** If it was spied upon by the player who just captured it, clear the
@@ -3849,15 +3680,9 @@ int BuildingClass::Mission_Deconstruction(void)
                 }
             }
 
-#ifdef REMASTER_BUILD
-            // MBL 07.10.2020 - In 1v1, sometimes both players will hear this SFX, or neither player will hear it
-            // Making it so all players hear it positionally in the map;
-            Sound_Effect(VOC_CASHTURN, Coord);
-#else
             if (House->IsPlayerControl) {
                 Sound_Effect(VOC_CASHTURN, Coord);
             }
-#endif
 
             /*
             **	Destroy all attached objects. ST - 4/24/2020 9:38PM
@@ -5443,11 +5268,7 @@ void BuildingClass::Read_INI(CCINIClass& ini)
         /*
         **	1st token: house name.
         */
-#ifdef REMASTER_BUILD
-        bhouse = HouseTypeClass::From_Name(strtok(buf, ","));
-#else
         bhouse = SpawnHouses.Object_Owner(strtok(buf, ","));
-#endif
 
         /*
         **	2nd token: building name.
@@ -6118,22 +5939,8 @@ void BuildingClass::Remove_Gap_Effect(void)
     // unjam this one's field...
     Map.UnJam_From(Coord_Cell(Center_Coord()), Rule.GapShroudRadius, House);
 
-    /*
-    ** Updated for client/server multiplayer. ST - 8/12/2019 11:14AM
-    */
-    if (Session.Type != GAME_GLYPHX_MULTIPLAYER) {
-        if (!House->IsPlayerControl && PlayerPtr->IsGPSActive) {
-            Map.Sight_From(Coord_Cell(Center_Coord()), Rule.GapShroudRadius, PlayerPtr);
-        }
-
-    } else {
-
-        for (int i = 0; i < Session.Players.Count(); i++) {
-            HouseClass* player_house = HouseClass::As_Pointer(Session.Players[i]->Player.ID);
-            if (player_house->IsGPSActive && player_house != House) {
-                Map.Sight_From(Coord_Cell(Center_Coord()), Rule.GapShroudRadius, player_house);
-            }
-        }
+    if (!House->IsPlayerControl && PlayerPtr->IsGPSActive) {
+        Map.Sight_From(Coord_Cell(Center_Coord()), Rule.GapShroudRadius, PlayerPtr);
     }
 
     // and rejam any overlapping buildings' fields

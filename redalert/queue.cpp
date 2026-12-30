@@ -629,9 +629,6 @@ static void Queue_AI_Multiplayer(void)
     if (Session.Type == GAME_SKIRMISH)
         return;
 
-#ifdef REMASTER_BUILD
-    return;
-#else // PG
     //........................................................................
     // Enums:
     //........................................................................
@@ -683,13 +680,11 @@ static void Queue_AI_Multiplayer(void)
     //------------------------------------------------------------------------
     //	Initialize the packet buffer pointer & its max size
     //------------------------------------------------------------------------
-#ifndef REMASTER_BUILD
     if (Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) {
         multi_packet_buf = Session.MetaPacket;
         multi_packet_max = Session.MetaSize;
         net = &Ipx;
     }
-#endif
 
     //------------------------------------------------------------------------
     //	Debug stuff
@@ -959,7 +954,6 @@ static void Queue_AI_Multiplayer(void)
     if (IsMono) {
         MonoClass::Disable();
     }
-#endif
 } // end of Queue_AI_Multiplayer
 
 /***************************************************************************
@@ -2794,7 +2788,6 @@ static int Add_Compressed_Events(void* buf, int bufsize, int frame_delay, int si
                 if (OutList.First().Data.MegaMission.Mission == prevevent.Data.MegaMission.Mission
                     && OutList.First().Data.MegaMission.Target == prevevent.Data.MegaMission.Target
                     && OutList.First().Data.MegaMission.Destination == prevevent.Data.MegaMission.Destination) {
-#ifndef REMASTER_BUILD
                     if (Debug_Print_Events) {
                         printf("      adding Whom:%x Mission:%s Target:%x Dest:%x\n",
                                OutList.First().Data.MegaMission.Whom.As_TARGET(),
@@ -2802,7 +2795,6 @@ static int Add_Compressed_Events(void* buf, int bufsize, int frame_delay, int si
                                OutList.First().Data.MegaMission.Target.As_TARGET(),
                                OutList.First().Data.MegaMission.Destination.As_TARGET());
                     }
-#endif
                     datasize = sizeof(prevevent.Data.MegaMission.Whom);
                     storedsize = datasize;
                     numunits++;

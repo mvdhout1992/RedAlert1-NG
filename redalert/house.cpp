@@ -138,11 +138,6 @@
 
 //#include "WolDebug.h"
 
-/*
-** New sidebar for GlyphX multiplayer. ST - 8/7/2019 10:10AM
-*/
-#include "sidebarglyphx.h"
-
 TFixedIHeapClass<HouseClass::BuildChoiceClass> HouseClass::BuildChoice;
 
 template <> int TFixedIHeapClass<HouseClass::BuildChoiceClass>::Save(Pipe&) const
@@ -940,8 +935,6 @@ void HouseClass::Init(void)
     }
 }
 
-// Object selection list is switched with player context for GlyphX. ST - 8/7/2019 10:11AM
-extern void Logic_Switch_Player_Context(HouseClass* house);
 extern bool MPSuperWeaponDisable;
 
 /***********************************************************************************************
@@ -966,10 +959,6 @@ extern void Recalculate_Placement_Distances();
 void HouseClass::AI(void)
 {
     assert(Houses.ID(this) == ID);
-#ifdef REMASTER_BUILD
-    // Set PlayerPtr to be this house. ST - 8/7/2019 10:12AM
-    Logic_Switch_Player_Context(this);
-#endif
     /*
     **	If base building has been turned on by a trigger, then force the house to begin
     **	production and team creation as well. This is also true if the IQ is high enough to
@@ -1027,9 +1016,6 @@ void HouseClass::AI(void)
     if (IsToDie && BorrowedTime == 0) {
         IsToDie = false;
         Blowup_All();
-        if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-            MPlayer_Defeated();
-        }
     }
 
     /*
@@ -1230,13 +1216,7 @@ void HouseClass::AI(void)
     /*
     **	Process any super weapon logic required.
     */
-#ifdef REMASTER_BUILD
-    if (Session.Type != GAME_GLYPHX_MULTIPLAYER || !MPSuperWeaponDisable) {
-        Super_Weapon_Handler();
-    }
-#else
     Super_Weapon_Handler();
-#endif
 #ifdef FIXIT_VERSION_3 //	For endgame auto-sonar pulse.
     if ((Session.Type != GAME_NORMAL || !IsHuman) && Scen.AutoSonarTimer == 0) {
         //	If house has nothing but subs left, do an automatic sonar pulse to reveal them.
@@ -1313,13 +1293,11 @@ void HouseClass::AI(void)
     if (PlayerPtr == this) {
         bool jammed = true;
 
-#ifndef REMASTER_BUILD
         /*
         ** Undocumented change in Remaster source, should check if radar is active before trying to jam.
         ** OmniBlade - 13/07/2020
         */
         jammed = Map.Is_Radar_Active();
-#endif
 
         /*
         ** Players that only watch the game see the radar map as if they have a GPS satellite.
@@ -1350,11 +1328,9 @@ void HouseClass::AI(void)
             }
         }
 
-#ifndef REMASTER_BUILD
         if (Map.Get_Jammed(this) != jammed) {
             Map.RadarClass::Flag_To_Redraw(true);
         }
-#endif
 
         Map.Set_Jammed(this, jammed);
         // Need to add in here where we activate it when only GPS is active.
@@ -1429,9 +1405,6 @@ void HouseClass::AI(void)
                 }
             }
         }
-#ifdef REMASTER_BUILD
-        Recalculate_Placement_Distances();
-#endif
         Check_Pertinent_Structures();
     }
 
@@ -1502,19 +1475,8 @@ void HouseClass::Super_Weapon_Handler(void)
     if (IsGPSActive && !Tracking().ActiveBScan.Has(STRUCT_ADVANCED_TECH)) {
         IsGPSActive = false;
 
-        /*
-        ** Updated for client/server multiplayer. ST  - 8/12/2019 11:32AM
-        */
-        if (Session.Type != GAME_GLYPHX_MULTIPLAYER) {
-            if (IsPlayerControl) {
-                Map.Shroud_The_Map(PlayerPtr);
-            }
-
-        } else {
-
-            if (IsHuman) {
-                Map.Shroud_The_Map(this);
-            }
+        if (IsPlayerControl) {
+            Map.Shroud_The_Map(PlayerPtr);
         }
     }
 
@@ -1580,18 +1542,9 @@ void HouseClass::Super_Weapon_Handler(void)
                 /*
                 **	Flag the sidebar to be redrawn if necessary.
                 */
-                // Add to Glyphx multiplayer sidebar. ST - 8/7/2019 10:13AM
-                if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-                    if (IsHuman) {
-#ifdef REMASTER_BUILD
-                        Sidebar_Glyphx_Add(RTTI_SPECIAL, SPC_GPS, this);
-#endif
-                    }
-                } else {
-                    if (this == PlayerPtr) {
-                        Map.Add(RTTI_SPECIAL, SPC_GPS);
-                        Map.Column[1].Flag_To_Redraw();
-                    }
+                if (this == PlayerPtr) {
+                    Map.Add(RTTI_SPECIAL, SPC_GPS);
+                    Map.Column[1].Flag_To_Redraw();
                 }
             }
         }
@@ -1651,18 +1604,9 @@ void HouseClass::Super_Weapon_Handler(void)
             /*
             **	Flag the sidebar to be redrawn if necessary.
             */
-            // Add to Glyphx multiplayer sidebar. ST - 8/7/2019 10:13AM
-            if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-                if (IsHuman) {
-#ifdef REMASTER_BUILD
-                    Sidebar_Glyphx_Add(RTTI_SPECIAL, SPC_CHRONOSPHERE, this);
-#endif
-                }
-            } else {
-                if (this == PlayerPtr) {
-                    Map.Add(RTTI_SPECIAL, SPC_CHRONOSPHERE);
-                    Map.Column[1].Flag_To_Redraw();
-                }
+            if (this == PlayerPtr) {
+                Map.Add(RTTI_SPECIAL, SPC_CHRONOSPHERE);
+                Map.Column[1].Flag_To_Redraw();
             }
         }
     }
@@ -1704,18 +1648,9 @@ void HouseClass::Super_Weapon_Handler(void)
             /*
             **	Flag the sidebar to be redrawn if necessary.
             */
-            // Add to Glyphx multiplayer sidebar. ST - 8/7/2019 10:13AM
-            if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-                if (IsHuman) {
-#ifdef REMASTER_BUILD
-                    Sidebar_Glyphx_Add(RTTI_SPECIAL, SPC_IRON_CURTAIN, this);
-#endif
-                }
-            } else {
-                if (this == PlayerPtr) {
-                    Map.Add(RTTI_SPECIAL, SPC_IRON_CURTAIN);
-                    Map.Column[1].Flag_To_Redraw();
-                }
+            if (this == PlayerPtr) {
+                Map.Add(RTTI_SPECIAL, SPC_IRON_CURTAIN);
+                Map.Column[1].Flag_To_Redraw();
             }
         }
     }
@@ -1795,18 +1730,9 @@ void HouseClass::Super_Weapon_Handler(void)
             /*
             **	Flag the sidebar to be redrawn if necessary.
             */
-            // Add to Glyphx multiplayer sidebar. ST - 8/7/2019 10:13AM
-            if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-                if (IsHuman) {
-#ifdef REMASTER_BUILD
-                    Sidebar_Glyphx_Add(RTTI_SPECIAL, SPC_NUCLEAR_BOMB, this);
-#endif
-                }
-            } else {
-                if (this == PlayerPtr) {
-                    Map.Add(RTTI_SPECIAL, SPC_NUCLEAR_BOMB);
-                    Map.Column[1].Flag_To_Redraw();
-                }
+            if (this == PlayerPtr) {
+                Map.Add(RTTI_SPECIAL, SPC_NUCLEAR_BOMB);
+                Map.Column[1].Flag_To_Redraw();
             }
         }
     }
@@ -1830,18 +1756,9 @@ void HouseClass::Super_Weapon_Handler(void)
         if (Tracking().ActiveBScan.Has(STRUCT_AIRSTRIP) && !Scen.IsNoSpyPlane
             && Control.TechLevel >= Rule.SpyPlaneTechLevel) {
             SuperWeapon[SPC_SPY_MISSION].Enable(false, this == PlayerPtr, false);
-            // Add to Glyphx multiplayer sidebar. ST - 8/7/2019 10:13AM
-            if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-                if (IsHuman) {
-#ifdef REMASTER_BUILD
-                    Sidebar_Glyphx_Add(RTTI_SPECIAL, SPC_SPY_MISSION, this);
-#endif
-                }
-            } else {
-                if (this == PlayerPtr) {
-                    Map.Add(RTTI_SPECIAL, SPC_SPY_MISSION);
-                    Map.Column[1].Flag_To_Redraw();
-                }
+            if (this == PlayerPtr) {
+                Map.Add(RTTI_SPECIAL, SPC_SPY_MISSION);
+                Map.Column[1].Flag_To_Redraw();
             }
         }
     }
@@ -1862,18 +1779,9 @@ void HouseClass::Super_Weapon_Handler(void)
         if (Tracking().ActiveBScan.Has(STRUCT_AIRSTRIP) && Control.TechLevel >= Rule.ParaBombTechLevel
             && (Session.Type == GAME_NORMAL || Rule.IsParabombsInMultiplayer || Spawner.IsParabombsInMultiplayer)) {
             SuperWeapon[SPC_PARA_BOMB].Enable(false, this == PlayerPtr, false);
-            // Add to Glyphx multiplayer sidebar. ST - 8/7/2019 10:13AM
-            if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-                if (IsHuman) {
-#ifdef REMASTER_BUILD
-                    Sidebar_Glyphx_Add(RTTI_SPECIAL, SPC_PARA_BOMB, this);
-#endif
-                }
-            } else {
-                if (this == PlayerPtr) {
-                    Map.Add(RTTI_SPECIAL, SPC_PARA_BOMB);
-                    Map.Column[1].Flag_To_Redraw();
-                }
+            if (this == PlayerPtr) {
+                Map.Add(RTTI_SPECIAL, SPC_PARA_BOMB);
+                Map.Column[1].Flag_To_Redraw();
             }
         }
     }
@@ -1893,18 +1801,9 @@ void HouseClass::Super_Weapon_Handler(void)
     } else {
         if (Tracking().ActiveBScan.Has(STRUCT_AIRSTRIP) && Control.TechLevel >= Rule.ParaInfantryTechLevel) {
             SuperWeapon[SPC_PARA_INFANTRY].Enable(false, this == PlayerPtr, false);
-            // Add to Glyphx multiplayer sidebar. ST - 8/7/2019 10:13AM
-            if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-                if (IsHuman) {
-#ifdef REMASTER_BUILD
-                    Sidebar_Glyphx_Add(RTTI_SPECIAL, SPC_PARA_INFANTRY, this);
-#endif
-                }
-            } else {
-                if (this == PlayerPtr) {
-                    Map.Add(RTTI_SPECIAL, SPC_PARA_INFANTRY);
-                    Map.Column[1].Flag_To_Redraw();
-                }
+            if (this == PlayerPtr) {
+                Map.Add(RTTI_SPECIAL, SPC_PARA_INFANTRY);
+                Map.Column[1].Flag_To_Redraw();
             }
         }
     }
@@ -2580,17 +2479,8 @@ ProdFailType HouseClass::Begin_Production(RTTIType type, int id)
         **	Link this factory to the sidebar so that proper graphic feedback
         **	can take place.
         */
-        // Handle Glyphx multiplayer sidebar. ST - 8/14/2019 1:26PM
-        if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-            if (IsHuman) {
-#ifdef REMASTER_BUILD
-                Sidebar_Glyphx_Factory_Link(fptr->ID, type, id, this);
-#endif
-            }
-        } else {
-            if (PlayerPtr == this) {
-                Map.Factory_Link(fptr->ID, type, id);
-            }
+        if (PlayerPtr == this) {
+            Map.Factory_Link(fptr->ID, type, id);
         }
 
         return (PROD_OK);
@@ -2639,10 +2529,7 @@ ProdFailType HouseClass::Suspend_Production(RTTIType type)
     */
     if (PlayerPtr == this) {
         Map.SidebarClass::IsToRedraw = true;
-        if (!RunningAsDLL) { // Don't force a redraw when running under GlyphX. PlayerPtr==this will always be true in
-                             // this case, and we don't want to force a redraw even for AI players
-            Map.Flag_To_Redraw(false);
-        }
+        Map.Flag_To_Redraw(false);
     }
 
     return (PROD_OK);
@@ -2679,31 +2566,14 @@ ProdFailType HouseClass::Abandon_Production(RTTIType type)
     /*
     **	Tell the sidebar that it needs to be redrawn because of this.
     */
-    // Handle Glyphx multiplayer sidebar. ST - 8/7/2019 10:18AM
-    if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-        if (IsHuman) {
-#ifdef REMASTER_BUILD
-            Sidebar_Glyphx_Abandon_Production(type, fptr->ID, this);
-#endif
-            // Need to clear pending object here if legacy renderer enabled
+    if (PlayerPtr == this) {
+        Map.Abandon_Production(type, fptr->ID);
 
-            if (type == RTTI_BUILDINGTYPE || type == RTTI_BUILDING && Map.PendingObjectPtr) {
-                Map.PendingObjectPtr = 0;
-                Map.PendingObject = 0;
-                Map.PendingHouse = HOUSE_NONE;
-                Map.Set_Cursor_Shape(0);
-            }
-        }
-    } else {
-        if (PlayerPtr == this) {
-            Map.Abandon_Production(type, fptr->ID);
-
-            if (type == RTTI_BUILDINGTYPE || type == RTTI_BUILDING) {
-                Map.PendingObjectPtr = 0;
-                Map.PendingObject = 0;
-                Map.PendingHouse = HOUSE_NONE;
-                Map.Set_Cursor_Shape(0);
-            }
+        if (type == RTTI_BUILDINGTYPE || type == RTTI_BUILDING) {
+            Map.PendingObjectPtr = 0;
+            Map.PendingObject = 0;
+            Map.PendingHouse = HOUSE_NONE;
+            Map.Set_Cursor_Shape(0);
         }
     }
 
@@ -2769,12 +2639,6 @@ void HouseClass::Special_Weapon_AI(SpecialWeaponType id)
 */
 static TechnoClass* Special_Weapon_Target(HouseClass const* house, SpecialWeaponType id, CELL cell)
 {
-#ifdef REMASTER_BUILD
-    /*
-    **	Only the server runs the game here.
-    */
-    return (Map[cell].Cell_Techno(Keyboard->MouseQX - Map.TacPixelX, Keyboard->MouseQY - Map.TacPixelY));
-#else
     TechnoClass* best = NULL;
     int best_rank = 0;
     int best_distance = 0;
@@ -2811,7 +2675,6 @@ static TechnoClass* Special_Weapon_Target(HouseClass const* house, SpecialWeapon
         }
     }
     return (best);
-#endif
 }
 
 /***********************************************************************************************
@@ -2833,9 +2696,6 @@ static TechnoClass* Special_Weapon_Target(HouseClass const* house, SpecialWeapon
  *   07/25/1995 JLB : Added scatter effect for nuclear bomb.                                   *
  *   07/28/1995 JLB : Revamped to use super weapon class controller.                           *
  *=============================================================================================*/
-extern void Logic_Switch_Player_Context(ObjectClass* object);
-extern void Logic_Switch_Player_Context(HouseClass* object);
-extern void On_Special_Weapon_Targetting(const HouseClass* player_ptr, SpecialWeaponType weapon_type);
 
 bool HouseClass::Place_Special_Blast(SpecialWeaponType id, CELL cell)
 {
@@ -3045,17 +2905,9 @@ bool HouseClass::Place_Special_Blast(SpecialWeaponType id, CELL cell)
                         }
                         if (porthim) {
 #endif
-#ifdef REMASTER_BUILD
-                            HouseClass* old_player_ptr = PlayerPtr;
-                            Logic_Switch_Player_Context(this);
-#endif
                             if (this == PlayerPtr) {
                                 Map.IsTargettingMode = SPC_CHRONO2;
                             }
-#ifdef REMASTER_BUILD
-                            On_Special_Weapon_Targetting(PlayerPtr, Map.IsTargettingMode);
-                            Logic_Switch_Player_Context(old_player_ptr);
-#endif
                             UnitToTeleport = tech->As_Target();
                             fired = true;
                             what = "CHRONO";
@@ -3171,14 +3023,6 @@ bool HouseClass::Place_Special_Blast(SpecialWeaponType id, CELL cell)
         break;
     }
     }
-#ifdef REMASTER_BUILD
-    /*
-    ** Maybe trigger an achivement. ST - 12/2/2019 11:25AM
-    */
-    if (IsHuman && fired && what) {
-        On_Achievement_Event(this, "SUPERWEAPON_FIRED", what);
-    }
-#endif
     return (true);
 }
 
@@ -3201,7 +3045,6 @@ bool HouseClass::Place_Special_Blast(SpecialWeaponType id, CELL cell)
  * HISTORY:                                                                                    *
  *   05/18/1995 JLB : Created.                                                                 *
  *=============================================================================================*/
-extern void On_Ping(const HouseClass* player_ptr, COORDINATE coord);
 
 bool HouseClass::Place_Object(RTTIType type, CELL cell)
 {
@@ -3261,19 +3104,6 @@ bool HouseClass::Place_Object(RTTIType type, CELL cell)
                     factory->Set_Is_Blocked(false);
                     factory->Completed();
                     Abandon_Production(type);
-#ifdef REMASTER_BUILD
-                    /*
-                    ** Could be tied to an achievement. ST - 11/11/2019 11:56AM
-                    */
-                    if (IsHuman) {
-                        if (object_type) {
-                            On_Achievement_Event(this, "UNIT_CONSTRUCTED", object_type->IniName);
-                        }
-                        if (pending->IsActive) {
-                            On_Ping(this, pending->Center_Coord());
-                        }
-                    }
-#endif
                     switch (pending->What_Am_I()) {
                     case RTTI_UNIT:
                         JustBuiltUnit = ((UnitClass*)pending)->Class->Type;
@@ -3841,8 +3671,6 @@ bool HouseClass::Flag_Attach(UnitClass* object, bool set_home)
     return (false);
 }
 
-extern void On_Defeated_Message(const char* message, float timeout_seconds);
-
 /***************************************************************************
  * HouseClass::MPlayer_Defeated -- multiplayer; house is defeated          *
  *                                                                         *
@@ -3928,13 +3756,6 @@ void HouseClass::MPlayer_Defeated(void)
                                          Rule.MessageDelay * TICKS_PER_MINUTE);
         }
         Map.Flag_To_Redraw(false);
-#ifdef REMASTER_BUILD
-        if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-            int timeout = Rule.MessageDelay * TICKS_PER_MINUTE;
-            On_Defeated_Message(txt, timeout * 60.0f / TICKS_PER_MINUTE);
-            Sound_Effect(VOC_INCOMING_MESSAGE);
-        }
-#endif
     } else {
 
         /*
@@ -3947,10 +3768,6 @@ void HouseClass::MPlayer_Defeated(void)
             //	TPF_6PT_GRAD | TPF_USE_GRAD_PAL | TPF_FULLSHADOW, Rule.MessageDelay * TICKS_PER_MINUTE);
             Map.Flag_To_Redraw(false);
             RedrawOptionsMenu = true;
-#ifdef REMASTER_BUILD
-            int timeout = Rule.MessageDelay * TICKS_PER_MINUTE;
-            On_Defeated_Message(txt, timeout * 60.0f / TICKS_PER_MINUTE);
-#endif
             Sound_Effect(VOC_INCOMING_MESSAGE);
         }
     }
@@ -7957,30 +7774,26 @@ void HouseClass::Computer_Paranoid(void)
         return;
     }
 
-    if (Session.Type != GAME_GLYPHX_MULTIPLAYER) { // Re-enable this for multiplayer if we support classic team/ally
-                                                   // mode. ST - 10/29/2019
+    /*
+    **	Loop through every computer controlled house and make allies with all other computer
+    **	controlled houses and then make enemies with all other human controlled houses.
+    */
+    for (HousesType house = HOUSE_MULTI1; house < HOUSE_COUNT; house++) {
+        HouseClass* hptr = HouseClass::As_Pointer(house);
+        if (hptr != NULL && hptr->IsActive && !hptr->IsDefeated && !hptr->IsHuman) {
+            hptr->IsParanoid = true;
 
-        /*
-        **	Loop through every computer controlled house and make allies with all other computer
-        **	controlled houses and then make enemies with all other human controlled houses.
-        */
-        for (HousesType house = HOUSE_MULTI1; house < HOUSE_COUNT; house++) {
-            HouseClass* hptr = HouseClass::As_Pointer(house);
-            if (hptr != NULL && hptr->IsActive && !hptr->IsDefeated && !hptr->IsHuman) {
-                hptr->IsParanoid = true;
-
-                /*
-                **	Break alliance with every human it is allied with and make friends with
-                **	any other computer players.
-                */
-                for (HousesType house2 = HOUSE_MULTI1; house2 < HOUSE_COUNT; house2++) {
-                    HouseClass* hptr2 = HouseClass::As_Pointer(house2);
-                    if (hptr2 != NULL && hptr2->IsActive && !hptr2->IsDefeated) {
-                        if (hptr2->IsHuman) {
-                            hptr->Make_Enemy(house2);
-                        } else {
-                            hptr->Make_Ally(house2);
-                        }
+            /*
+            **	Break alliance with every human it is allied with and make friends with
+            **	any other computer players.
+            */
+            for (HousesType house2 = HOUSE_MULTI1; house2 < HOUSE_COUNT; house2++) {
+                HouseClass* hptr2 = HouseClass::As_Pointer(house2);
+                if (hptr2 != NULL && hptr2->IsActive && !hptr2->IsDefeated) {
+                    if (hptr2->IsHuman) {
+                        hptr->Make_Enemy(house2);
+                    } else {
+                        hptr->Make_Ally(house2);
                     }
                 }
             }

@@ -125,8 +125,7 @@ typedef enum GameEnum
     GAME_NULL_MODEM,        // NULL-modem
     GAME_IPX,               // IPX Network game
     GAME_INTERNET,          // Internet H2H
-    GAME_SKIRMISH,          // 1 plr vs. AI's
-    GAME_GLYPHX_MULTIPLAYER // Multiplayer game controlled by the GLYPHX engine. ST - 5/14/2019 11:41AM
+    GAME_SKIRMISH           // 1 plr vs. AI's
 } GameType;
 
 //...........................................................................

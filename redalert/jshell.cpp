@@ -144,9 +144,7 @@ void Fatal(char const* message, ...)
     Prog_End(message, true);
     vfprintf(stderr, message, va);
     Mono_Printf(message);
-    if (!RunningAsDLL) { // PG
-        Emergency_Exit(EXIT_FAILURE);
-    }
+    Emergency_Exit(EXIT_FAILURE);
 }
 
 #ifdef NEVER

@@ -223,7 +223,6 @@ static HouseTypeClass const HouseMulti8(HOUSE_MULTI8,
                                         'M'           // VOICE:		Voice prefix character.
 );
 
-#ifndef REMASTER_BUILD
 static HouseTypeClass const HouseMulti9(HOUSE_MULTI9,
                                         "Multi9",     // NAME:			House name.
                                         TXT_CIVILIAN, // FULLNAME:	Translated house name.
@@ -295,7 +294,6 @@ static HouseTypeClass const HouseMulti16(HOUSE_MULTI16,
                                          PCOLOR_FIRE,  // Remap color ID number.
                                          'M'           // VOICE:		Voice prefix character.
 );
-#endif
 
 #ifdef OBSOLETE
 HouseTypeClass const* const HouseTypeClass::Pointers[HOUSE_COUNT] = {
@@ -431,7 +429,6 @@ void HouseTypeClass::Init_Heap(void)
     new HouseTypeClass(HouseMulti6);
     new HouseTypeClass(HouseMulti7);
     new HouseTypeClass(HouseMulti8);
-#ifndef REMASTER_BUILD
     new HouseTypeClass(HouseMulti9);
     new HouseTypeClass(HouseMulti10);
     new HouseTypeClass(HouseMulti11);
@@ -440,7 +437,6 @@ void HouseTypeClass::Init_Heap(void)
     new HouseTypeClass(HouseMulti14);
     new HouseTypeClass(HouseMulti15);
     new HouseTypeClass(HouseMulti16);
-#endif
 }
 
 /***********************************************************************************************

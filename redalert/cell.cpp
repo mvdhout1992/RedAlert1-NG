@@ -80,10 +80,6 @@
 #include "spawner.h"
 #include "vortex.h"
 
-/*
-** New sidebar for GlyphX multiplayer. ST - 8/2/2019 2:50PM
-*/
-#include "sidebarglyphx.h"
 #include "utracker.h"
 
 /***********************************************************************************************
@@ -632,23 +628,8 @@ void CellClass::Occupy_Down(ObjectClass* object)
     **	If being placed down on a visible square, then flag this
     **	techno object as being revealed to the player.
     */
-    // Changes for client/server multiplayer. ST - 8/2/2019 2:51PM
-    // if (IsMapped || Session.Type != GAME_NORMAL) {
-    //	object->Revealed(PlayerPtr);
-    //}
-    if (Session.Type != GAME_GLYPHX_MULTIPLAYER) {
-        if (IsMapped || Session.Type != GAME_NORMAL) {
-            object->Revealed(PlayerPtr);
-        }
-    } else {
-
-        for (int i = 0; i < Session.Players.Count(); i++) {
-            HousesType house_type = Session.Players[i]->Player.ID;
-            if (Is_Visible(house_type)) {
-                HouseClass* house = HouseClass::As_Pointer(house_type);
-                object->Revealed(house);
-            }
-        }
+    if (IsMapped || Session.Type != GAME_NORMAL) {
+        object->Revealed(PlayerPtr);
     }
 
     /*
@@ -2410,11 +2391,6 @@ bool CellClass::Goodie_Check(FootClass* object)
             case CRATE_PARA_BOMB:
             case CRATE_SONAR:
                 if (Session.Type != GAME_NORMAL) {
-#ifdef REMASTER_BUILD
-                    if (MPSuperWeaponDisable) {
-                        powerup = CRATE_MONEY;
-                    }
-#endif
                 }
                 break;
 
@@ -2679,18 +2655,9 @@ bool CellClass::Goodie_Check(FootClass* object)
         */
         case CRATE_PARA_BOMB:
             if (object->House->SuperWeapon[SPC_PARA_BOMB].Enable(true)) {
-                // Changes for client/server multiplayer. ST - 8/2/2019 2:56PM
-                if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-                    if (object->House->IsHuman) {
-#ifdef REMASTER_BUILD
-                        Sidebar_Glyphx_Add(RTTI_SPECIAL, SPC_PARA_BOMB, object->House);
-#endif
-                    }
-                } else {
-                    if (object->IsOwnedByPlayer) {
-                        Map.Add(RTTI_SPECIAL, SPC_PARA_BOMB);
-                        Map.Column[1].Flag_To_Redraw();
-                    }
+                if (object->IsOwnedByPlayer) {
+                    Map.Add(RTTI_SPECIAL, SPC_PARA_BOMB);
+                    Map.Column[1].Flag_To_Redraw();
                 }
             }
             break;
@@ -2700,18 +2667,9 @@ bool CellClass::Goodie_Check(FootClass* object)
         */
         case CRATE_SONAR:
             if (object->House->SuperWeapon[SPC_SONAR_PULSE].Enable(true)) {
-                // Changes for client/server multiplayer. ST - 8/2/2019 2:56PM
-                if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-                    if (object->House->IsHuman) {
-#ifdef REMASTER_BUILD
-                        Sidebar_Glyphx_Add(RTTI_SPECIAL, SPC_SONAR_PULSE, object->House);
-#endif
-                    }
-                } else {
-                    if (object->IsOwnedByPlayer) {
-                        Map.Add(RTTI_SPECIAL, SPC_SONAR_PULSE);
-                        Map.Column[1].Flag_To_Redraw();
-                    }
+                if (object->IsOwnedByPlayer) {
+                    Map.Add(RTTI_SPECIAL, SPC_SONAR_PULSE);
+                    Map.Column[1].Flag_To_Redraw();
                 }
             }
             break;
@@ -2777,18 +2735,9 @@ bool CellClass::Goodie_Check(FootClass* object)
 
         case CRATE_ICBM:
             if (object->House->SuperWeapon[SPC_NUCLEAR_BOMB].Enable(true)) {
-                // Changes for client/server multiplayer. ST - 8/2/2019 2:56PM
-                if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-                    if (object->House->IsHuman) {
-#ifdef REMASTER_BUILD
-                        Sidebar_Glyphx_Add(RTTI_SPECIAL, SPC_NUCLEAR_BOMB, object->House);
-#endif
-                    }
-                } else {
-                    if (object->IsOwnedByPlayer) {
-                        Map.Add(RTTI_SPECIAL, SPC_NUCLEAR_BOMB);
-                        Map.Column[1].Flag_To_Redraw();
-                    }
+                if (object->IsOwnedByPlayer) {
+                    Map.Add(RTTI_SPECIAL, SPC_NUCLEAR_BOMB);
+                    Map.Column[1].Flag_To_Redraw();
                 }
             }
             break;
@@ -3352,7 +3301,7 @@ void CellClass::Set_Mapped(HouseClass* player, bool set)
 {
     if (player && player->Class) {
         Set_Mapped(player->Class->House, set);
-        if (Session.Type != GAME_GLYPHX_MULTIPLAYER && player == PlayerPtr) {
+        if (player == PlayerPtr) {
             IsMapped = set; // Also set the regular flag in single player
         }
     }
@@ -3408,7 +3357,7 @@ void CellClass::Set_Visible(HouseClass* player, bool set)
 {
     if (player && player->Class) {
         Set_Visible(player->Class->House, set);
-        if (Session.Type != GAME_GLYPHX_MULTIPLAYER && player == PlayerPtr) {
+        if (player == PlayerPtr) {
             IsVisible = set; // Also set the regular flag in single player. This is needed for rendering
         }
     }

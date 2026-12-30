@@ -12,8 +12,6 @@
 
 #include "function.h"
 
-#ifndef REMASTER_BUILD
-
 #include "replaybar.h"
 #include "replay.h"
 #include "event.h"
@@ -961,4 +959,3 @@ void Undraw_Replay_Bar(void)
     }
 }
 
-#endif

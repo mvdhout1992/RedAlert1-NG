@@ -328,7 +328,6 @@ void GameOptionsClass::Process(void)
             /*
             **	Display the version number at the bottom of the dialog box.
             */
-#ifndef REMASTER_BUILD
             Fancy_Text_Print("%s\r%s",
                              (OptionX + OptionWidth) - (18 * RESFACTOR),
                              OptionY + OptionHeight
@@ -338,7 +337,6 @@ void GameOptionsClass::Process(void)
                              TPF_6POINT | TPF_NOSHADOW | TPF_RIGHT,
                              Scen.ScenarioName,
                              Version_Name());
-#endif
 
             buttons->Draw_All();
             TabClass::Hilite_Tab(0);

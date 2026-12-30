@@ -264,10 +264,8 @@ bool RadarClass::Radar_Activate(int control)
     case 0:
         if (Map.IsSidebarActive) {
             if (IsRadarActive && !IsRadarDeactivating) {
-#ifndef REMASTER_BUILD
                 // MBL 07.20.2020: These are never being sent to the client, so handled there; Disabling here for good measure.
                 Sound_Effect(VOC_RADAR_OFF);
-#endif
                 IsRadarDeactivating = true;
                 IsRadarActive = false;
                 if (IsRadarActivating == true) {
@@ -284,10 +282,8 @@ bool RadarClass::Radar_Activate(int control)
     case 1:
         if (Map.IsSidebarActive) {
             if (!IsRadarActivating && !IsRadarActive) {
-#ifndef REMASTER_BUILD
                 // MBL 07.20.2020: These are never being sent to the client, so handled there; Disabling here for good measure.
                 Sound_Effect(VOC_RADAR_ON);
-#endif
                 IsRadarActivating = true;
                 if (IsRadarDeactivating == true) {
                     IsRadarDeactivating = false;
@@ -365,8 +361,6 @@ bool RadarClass::Radar_Activate(int control)
 void RadarClass::Draw_It(bool forced)
 {
     DisplayClass::Draw_It(forced);
-
-#ifndef REMASTER_BUILD // Legacy radar rendering not used. ST - 2/26/2020 3:53PM
 
     static const char* _hiresradarnames[] = {
         "natoradr.shp", // HOUSE_SPAIN,
@@ -480,11 +474,6 @@ void RadarClass::Draw_It(bool forced)
 
     if (Map.IsSidebarActive) {
         if (IsRadarActive) {
-
-            if (RunningAsDLL) {
-                BEnd(BENCH_RADAR);
-                return;
-            }
 
             /*
             **	If only a few of the radar pixels need to be redrawn, then find and redraw
@@ -613,11 +602,6 @@ void RadarClass::Draw_It(bool forced)
             FullRedraw = false;
             IsToRedraw = false;
 
-            if (RunningAsDLL) {
-                BEnd(BENCH_RADAR);
-                return;
-            }
-
             /*
             **	Display the country name on the cover plate when in multi play only.
             */
@@ -636,7 +620,6 @@ void RadarClass::Draw_It(bool forced)
         }
     }
     BEnd(BENCH_RADAR);
-#endif
 }
 
 /***************************************************************************
@@ -1344,22 +1327,8 @@ bool RadarClass::Jam_Cell(CELL cell, HouseClass* house /*KO, bool shadeit*/)
 {
     (*this)[cell].Jammed.Set(house->Class->House, true);
 
-    /*
-    ** Updated for client/server multiplayer. ST - 8/12/2019 11:00AM
-    */
-    if (Session.Type != GAME_GLYPHX_MULTIPLAYER) {
-        if (house != PlayerPtr)
-            Shroud_Cell(cell, PlayerPtr /*KO, shadeit*/);
-
-    } else {
-
-        for (int i = 0; i < Session.Players.Count(); i++) {
-            HouseClass* player_house = HouseClass::As_Pointer(Session.Players[i]->Player.ID);
-            if (player_house->IsHuman && player_house != house && !house->Is_Ally(player_house)) {
-                Shroud_Cell(cell, player_house);
-            }
-        }
-    }
+    if (house != PlayerPtr)
+        Shroud_Cell(cell, PlayerPtr /*KO, shadeit*/);
 
     Radar_Pixel(cell);
     return (true);

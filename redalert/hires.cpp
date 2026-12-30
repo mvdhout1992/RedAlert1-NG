@@ -21,12 +21,10 @@
 CenteredScreenClass::CenteredScreenClass()
     : Active(true)
 {
-#ifndef REMASTER_BUILD
     SeenBuff.Attach(&VisiblePage, HIRES_ADJ_W, HIRES_ADJ_H, 320 * RESFACTOR, 200 * RESFACTOR);
     HidPage.Attach(&HiddenPage, HIRES_ADJ_W, HIRES_ADJ_H, 320 * RESFACTOR, 200 * RESFACTOR);
     WindowList[WINDOW_MAIN][WINDOWWIDTH] = 320 * RESFACTOR;
     WindowList[WINDOW_MAIN][WINDOWHEIGHT] = 200 * RESFACTOR;
-#endif
 }
 
 CenteredScreenClass::~CenteredScreenClass()
@@ -36,14 +34,12 @@ CenteredScreenClass::~CenteredScreenClass()
 
 void CenteredScreenClass::Restore()
 {
-#ifndef REMASTER_BUILD
     if (Active) {
         SeenBuff.Attach(&VisiblePage, 0, 0, ScreenWidth, ScreenHeight);
         HidPage.Attach(&HiddenPage, 0, 0, ScreenWidth, ScreenHeight);
         WindowList[WINDOW_MAIN][WINDOWWIDTH] = ScreenWidth;
         WindowList[WINDOW_MAIN][WINDOWHEIGHT] = ScreenHeight;
     }
-#endif
     Active = false;
 }
 

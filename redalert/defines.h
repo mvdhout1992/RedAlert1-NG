@@ -124,13 +124,8 @@
 #define DVD
 
 // Test to see if partial object drawing is any faster.
-#ifdef REMASTER_BUILD
-//#define	PARTIAL
-#define SORTDRAW
-#else
 #define PARTIAL
 //#define SORTDRAW
-#endif
 
 /**********************************************************************
 **	If the scenario editor to to be active in this build then uncomment
@@ -1177,7 +1172,6 @@ typedef enum HousesType : short
     HOUSE_MULTI6,  // Multi-Player house #6
     HOUSE_MULTI7,  // Multi-Player house #7
     HOUSE_MULTI8,  // Multi-Player house #8
-#ifndef REMASTER_BUILD
     HOUSE_MULTI9,  // Multi-Player house #9
     HOUSE_MULTI10, // Multi-Player house #10
     HOUSE_MULTI11, // Multi-Player house #11
@@ -1186,7 +1180,6 @@ typedef enum HousesType : short
     HOUSE_MULTI14, // Multi-Player house #14
     HOUSE_MULTI15, // Multi-Player house #15
     HOUSE_MULTI16, // Multi-Player house #16
-#endif
     HOUSE_COUNT,
     HOUSE_FIRST = 0
 } HousesType;
@@ -1222,15 +1215,9 @@ typedef enum PlayerColorType : char
     PCOLOR_RED,
     PCOLOR_GREEN,
     PCOLOR_ORANGE,
-#ifdef REMASTER_BUILD
-    PCOLOR_BLUE, // This is actually the red scheme used in the dialogs
-    PCOLOR_GREY,
-#else
     PCOLOR_GREY,
     PCOLOR_BLUE,
-#endif
     PCOLOR_BROWN,
-#ifndef REMASTER_BUILD
     /*
     ** Colors that are not in PALETTE.CPS. The first three have the same numbers as in the 3.03p patch.
     */
@@ -1242,7 +1229,6 @@ typedef enum PlayerColorType : char
     PCOLOR_BRIGHT_YELLOW,
     PCOLOR_NAVY,
     PCOLOR_FIRE,
-#endif
     PCOLOR_TYPE,
     PCOLOR_REALLY_BLUE,
     PCOLOR_DIALOG_BLUE,
@@ -2300,14 +2286,6 @@ typedef enum AnimType : int
     ANIM_ANT1_DEATH,
     ANIM_ANT2_DEATH,
     ANIM_ANT3_DEATH,
-#endif
-
-#ifdef REMASTER_BUILD
-    ANIM_FIRE_SMALL_VIRTUAL, // Small flame animation.
-    ANIM_FIRE_MED_VIRTUAL,   // Medium flame animation.
-    ANIM_FIRE_MED2_VIRTUAL,  // Medium flame animation (oranger).
-    ANIM_FIRE_TINY_VIRTUAL,  // Very tiny flames.
-    ANIM_BEACON_VIRTUAL,     // Beacon (virtual).
 #endif
 
     ANIM_COUNT,
@@ -3596,11 +3574,7 @@ typedef struct
 #define MAX_LOG_LEVEL 10
 
 // Maximum number of multi players possible.
-#ifdef REMASTER_BUILD
-#define MAX_PLAYERS 8 // max # of players we can have
-#else
 #define MAX_PLAYERS 16 // max # of players we can have
-#endif
 
 // Maximum number of teams
 #define MAX_TEAMS 10

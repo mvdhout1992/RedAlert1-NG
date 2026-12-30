@@ -193,11 +193,6 @@ void Main_Game(int argc, char* argv[])
     */
     while (Select_Game(fade)) {
 
-        // ST 5/14/2019
-        if (RunningAsDLL) {
-            return;
-        }
-
         fade = false;
         ScenarioInit = 0; // Kludge.
 
@@ -234,9 +229,7 @@ void Main_Game(int argc, char* argv[])
             Register_Game_Start_Time();
         }
 
-#ifndef REMASTER_BUILD
         Start_Replay_Bar();
-#endif
 
 #ifdef SCENARIO_EDITOR
         /*
@@ -437,9 +430,7 @@ void Main_Game(int argc, char* argv[])
             if (Session.Attract) {
                 Show_Mouse();
             }
-#ifndef REMASTER_BUILD
             Stop_Replay_Bar();
-#endif
             Stop_Playback();
         }
         Map.Hide_Zoom_Layer();
@@ -530,12 +521,10 @@ void Keyboard_Process(KeyNumType& input)
     if (input == KN_NONE) {
         return;
     }
-#ifndef REMASTER_BUILD
     if (Replay_Bar_Key(input)) {
         input = KN_NONE;
         return;
     }
-#endif
 
     /*
     **	For network & modem, process user input for inter-player messages.
@@ -836,7 +825,6 @@ void Keyboard_Process(KeyNumType& input)
         input = KN_NONE;
     }
 
-#ifndef REMASTER_BUILD
     /*
     **	Zooms the tactical map. The mouse wheel only does so while the mouse is over the map, elsewhere it
     **	scrolls the sidebar.
@@ -851,7 +839,6 @@ void Keyboard_Process(KeyNumType& input)
         Map.Zoom_View(-1);
         input = key = KN_NONE;
     }
-#endif
 
     /*
     **	Scrolls the sidebar up one slot.
@@ -975,8 +962,6 @@ void Keyboard_Process(KeyNumType& input)
 void Toggle_Formation(void)
 {
 
-// MBL 03.23.2020: this has been copied to DLLExportClass::Team_Units_Formation_Toggle_On(), and modified as needed
-#ifndef REMASTER_BUILD
     int team = -1;
     int minx = 0x7FFFFFFF, miny = 0x7FFFFFFF;
     int maxx = 0, maxy = 0;
@@ -1165,7 +1150,6 @@ void Toggle_Formation(void)
             }
         }
     }
-#endif
 }
 
 #ifdef NETWORKING
@@ -2116,11 +2100,9 @@ bool Main_Loop()
     */
     Reallocate_Big_Shape_Buffer();
 
-#ifndef REMASTER_BUILD
     if (Hold_Replay_Frame()) {
         return (!GameActive);
     }
-#endif
 
     /*
     ** Sync-bug trapping code
@@ -2181,9 +2163,7 @@ bool Main_Loop()
         FrameTimer = Options.GameSpeed;
     }
 
-#ifndef REMASTER_BUILD
     IsFrameHidden = Adjust_Replay_Delay();
-#endif
 
     /*
     **	Update the display, unless we're inside a dialog.
@@ -2275,7 +2255,6 @@ bool Main_Loop()
         Spawner.Write_Statistics();
     }
 
-#ifndef REMASTER_BUILD
     /*
     **	A replay ends with its scenario.
     */
@@ -2283,7 +2262,6 @@ bool Main_Loop()
         End_Replay();
         return (!GameActive);
     }
-#endif
 
     /*
     **	Check for player wins or loses according to global event flag.
@@ -2529,7 +2507,6 @@ void Go_Editor(bool flag)
 
 #endif
 
-#ifndef REMASTER_BUILD
 /***********************************************************************************************
  * MixFileHandler -- Handles VQ file access.                                                   *
  *                                                                                             *
@@ -2651,7 +2628,6 @@ int MixFileHandler(VQAHandle* vqa, int action, void* buffer, int nbytes)
 
     return (error);
 }
-#endif
 
 void Rebuild_Interpolated_Palette(unsigned char* interpal)
 {
@@ -2779,18 +2755,8 @@ extern void Resume_Audio_Thread(void);
 extern GraphicBufferClass VQ640;
 #endif
 
-extern void Play_Movie_GlyphX(const char* movie_name, ThemeType theme, bool immediate);
-
 void Play_Movie(char const* name, ThemeType theme, bool clrscrn, bool immediate)
 {
-#ifdef REMASTER_BUILD
-    if (strcmp(name, "x") == 0 || strcmp(name, "X") == 0) {
-        return;
-    }
-
-    Play_Movie_GlyphX(name, theme, immediate);
-    return;
-#else
 
 #ifdef CHEAT_KEYS
 //	Mono_Printf("Movie: %s\n", name);
@@ -2941,7 +2907,6 @@ void Play_Movie(char const* name, ThemeType theme, bool clrscrn, bool immediate)
         }
         Show_Mouse();
     }
-#endif
 }
 
 void Play_Movie(VQType name, ThemeType theme, bool clrscrn, bool immediate)
@@ -2982,7 +2947,7 @@ void Unselect_All(void)
         CurrentObject[0]->Unselect();
 
         if (count_before <= CurrentObject.Count()) {
-            GlyphX_Debug_Print("Unselect_All failed to remove an object");
+            DBG_LOG("Unselect_All failed to remove an object");
             CurrentObject.Delete(CurrentObject[0]);
         }
     }
@@ -3003,7 +2968,7 @@ void Unselect_All_Except(ObjectClass* object)
         CurrentObject[index]->Unselect();
 
         if (count_before <= CurrentObject.Count()) {
-            GlyphX_Debug_Print("Unselect_All failed to remove an object");
+            DBG_LOG("Unselect_All failed to remove an object");
             CurrentObject.Delete(CurrentObject[index]);
         }
     }
@@ -3193,16 +3158,6 @@ void CC_Draw_Shape(const ObjectClass* object,
                    int width,
                    int height)
 {
-#ifdef REMASTER_BUILD
-    if (window == WINDOW_VIRTUAL) {
-        if (width == 0)
-            width = Get_Build_Frame_Width(shapefile);
-        if (height == 0)
-            height = Get_Build_Frame_Height(shapefile);
-        DLL_Draw_Intercept(shapenum, x, y, width, height, (int)flags, object, rotation, virtualscale, NULL, HOUSE_NONE);
-        return;
-    }
-#endif
     CC_Draw_Shape(shapefile, shapenum, x, y, window, flags, fadingdata, ghostdata, rotation);
 }
 
@@ -3220,15 +3175,6 @@ void CC_Draw_Shape(const ObjectClass* object,
                    long virtualscale,
                    char override_owner)
 {
-#ifdef REMASTER_BUILD
-    if (window == WINDOW_VIRTUAL) {
-        int width = Get_Build_Frame_Width(shapefile);
-        int height = Get_Build_Frame_Height(shapefile);
-        DLL_Draw_Intercept(
-            shapenum, x, y, width, height, (int)flags, object, rotation, virtualscale, shape_file_name, override_owner);
-        return;
-    }
-#endif
     CC_Draw_Shape(shapefile, shapenum, x, y, window, flags, fadingdata, ghostdata, rotation);
 }
 
@@ -3243,12 +3189,6 @@ void CC_Draw_Pip(const ObjectClass* object,
                  void const* ghostdata,
                  DirType rotation)
 {
-#ifdef REMASTER_BUILD
-    if (window == WINDOW_VIRTUAL) {
-        DLL_Draw_Pip_Intercept(object, shapenum);
-        return;
-    }
-#endif
     CC_Draw_Shape(shapefile, shapenum, x, y, window, flags, fadingdata, ghostdata, rotation);
 }
 
@@ -3610,9 +3550,6 @@ extern GraphicBufferClass VQ640;
 extern bool IsVQ640;
 int VQ_Call_Back(unsigned char*, int)
 {
-#ifdef REMASTER_BUILD
-    return 0;
-#else
     int key = 0;
     if (Keyboard->Check()) {
         key = Keyboard->Get();
@@ -3643,7 +3580,6 @@ int VQ_Call_Back(unsigned char*, int)
         }
     }
     return (false);
-#endif
 }
 
 /***********************************************************************************************
@@ -4019,52 +3955,6 @@ void Handle_View(int view, int action)
  *   05/22/1996  ST : Handles multiple CD drives / CD changers                                 *
  *   01/20/1997 V.Grippi added expansion cd message
  *=============================================================================================*/
-
-#ifdef REMASTER_BUILD // ST - 5/13/2019
-bool Force_CD_Available(int cd)
-{
-    static int _last = -1;
-
-    if (_last != cd || cd == ALWAYS_RELOAD_CD) {
-        if (cd != ALWAYS_RELOAD_CD) {
-            _last = cd;
-        }
-        Theme.Stop();
-
-        //		if (ConquerMix) delete ConquerMix;
-        if (MoviesMix) {
-            delete MoviesMix;
-            MoviesMix = 0;
-        }
-        if (GeneralMix) {
-            delete GeneralMix;
-            GeneralMix = 0;
-        }
-        if (ScoreMix) {
-            delete ScoreMix;
-            ScoreMix = 0;
-        }
-        if (MainMix) {
-            delete MainMix;
-            MainMix = 0;
-        }
-
-        MainMix = new MFCD("MAIN.MIX", &FastKey);
-        assert(MainMix != NULL);
-        //		ConquerMix = new MFCD("CONQUER.MIX", &FastKey);
-        if (CCFileClass("MOVIES1.MIX").Is_Available())
-            MoviesMix = new MFCD("MOVIES1.MIX", &FastKey);
-        else
-            MoviesMix = new MFCD("MOVIES2.MIX", &FastKey);
-        assert(MoviesMix != NULL);
-        GeneralMix = new MFCD("GENERAL.MIX", &FastKey);
-        ScoreMix = new MFCD("SCORES.MIX", &FastKey);
-    }
-
-    return true;
-}
-
-#else
 
 typedef enum
 {
@@ -4624,7 +4514,6 @@ bool Force_CD_Available(int cd)
 }
 
 #endif //	FIXIT_VERSION_3
-#endif // ST - 5/13/2019
 
 /***************************************************************************
  * DISK_SPACE_AVAILABLE -- returns bytes of free disk space                *
@@ -4768,18 +4657,6 @@ void Shake_The_Screen(int shakes, HousesType house)
         return;
     }
 
-#ifdef REMASTER_BUILD
-    for (int h = HOUSE_FIRST; h < HOUSE_COUNT; ++h) {
-        if ((house != HOUSE_NONE) && (h != house)) {
-            continue;
-        }
-        HouseClass* hptr = HouseClass::As_Pointer((HousesType)h);
-        if ((hptr != nullptr) && hptr->IsActive && hptr->IsHuman) {
-            hptr->ScreenShakeTime = CDTimerClass<FrameTimerClass>(hptr->ScreenShakeTime + shakes + shakes);
-            hptr->ScreenShakeTime.Start();
-        }
-    }
-#else
     shakes += shakes;
 
     bool is_shown = !Is_Replay_Seeking();
@@ -4815,7 +4692,6 @@ void Shake_The_Screen(int shakes, HousesType house)
         Map.Shift_Zoom_Layer(0);
         Show_Mouse();
     }
-#endif
 }
 
 /***********************************************************************************************
@@ -4919,10 +4795,6 @@ bool Is_Demo(void)
  *=============================================================================================*/
 bool Is_Counterstrike_Installed(void)
 {
-#ifdef REMASTER_BUILD
-    return true; // Remasters always have Aftermath. ST - 10/18/2019 11:06AM
-
-#else
     //	ajw 9/29/98
     static bool bAlreadyChecked = false;
     static bool bInstalled = false;
@@ -4936,7 +4808,6 @@ bool Is_Counterstrike_Installed(void)
     }
 
     return bInstalled && Options.CounterstrikeEnabled;
-#endif
 }
 
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98
@@ -4944,10 +4815,6 @@ bool Is_Counterstrike_Installed(void)
  *=============================================================================================*/
 bool Is_Aftermath_Installed(void)
 {
-#ifdef REMASTER_BUILD
-    return true; // Remasters always have Aftermath. ST - 10/18/2019 11:06AM
-
-#else
     static bool bAlreadyChecked = false;
     static bool bInstalled = false;
 
@@ -4958,7 +4825,6 @@ bool Is_Aftermath_Installed(void)
     }
 
     return bInstalled && Options.AftermathEnabled;
-#endif
 }
 #endif
 

@@ -431,7 +431,6 @@ void SpawnerClass::Read_Houses(CCINIClass& ini)
         "HouseAllyFive",
         "HouseAllySix",
         "HouseAllySeven",
-#ifndef REMASTER_BUILD
         "HouseAllyEight",
         "HouseAllyNine",
         "HouseAllyTen",
@@ -440,7 +439,6 @@ void SpawnerClass::Read_Houses(CCINIClass& ini)
         "HouseAllyThirteen",
         "HouseAllyFourteen",
         "HouseAllyFifteen",
-#endif
     };
 
     HasPresetAllies = false;

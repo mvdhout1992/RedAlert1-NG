@@ -1,8 +1,6 @@
 #include "function.h"
 #include "spawnhouse.h"
 
-#ifndef REMASTER_BUILD
-
 SpawnHousesClass SpawnHouses;
 
 SpawnHousesClass::SpawnHousesClass()
@@ -109,4 +107,3 @@ void SpawnHousesClass::Resolve_Scripts() const
     }
 }
 
-#endif

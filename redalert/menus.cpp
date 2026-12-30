@@ -740,7 +740,6 @@ int Main_Menu(unsigned int)
             //			Dialog_Box(d_dialog_x, d_dialog_y, d_dialog_w, d_dialog_h);
             //			Draw_Caption (TXT_NONE, d_dialog_x, d_dialog_y, d_dialog_w);
             commands->Draw_All();
-#ifndef REMASTER_BUILD
             Fancy_Text_Print("%s",
                              d_dialog_x + d_dialog_w - (1 * RESFACTOR),
                              d_dialog_y + d_dialog_h + (4 * RESFACTOR),
@@ -748,7 +747,6 @@ int Main_Menu(unsigned int)
                              TBLACK,
                              TPF_6POINT | TPF_NOSHADOW | TPF_RIGHT,
                              Version_Name());
-#endif
 
             /*
             **	Copy the menu to the visible page.
@@ -759,11 +757,6 @@ int Main_Menu(unsigned int)
 
             Set_Logic_Page(SeenBuff);
             display = false;
-        } else {
-            if (RunningAsDLL) { // PG
-                retval = -1;
-                process = false;
-            }
         }
 
         /*

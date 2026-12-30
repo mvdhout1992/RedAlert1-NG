@@ -193,41 +193,6 @@ endif()
 
 include(ProductVersion)
 
-if(BUILD_REMASTERRA)
-    if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Windows")
-        # Generate windows version info.
-        generate_product_version(
-            REMASTERRA_RC
-            NAME "Vanilla Conquer RedAlert DLL"
-            BUNDLE "Vanilla Conquer"
-            VERSION_MAJOR 3
-            VERSION_MINOR 3
-            COMPANY_NAME "Vanilla Conquer"
-            COMPANY_COPYRIGHT "Based on code released under GPLv3 by EA"
-            ORIGINAL_FILENAME "RedAlert.dll"
-            RCFILE_PREFIX "RemasterRA"
-        )
-    endif()
-    add_library(RedAlert SHARED 
-        dllinterface.cpp
-        dllinterfaceeditor.cpp
-        sidebarglyphx.cpp
-        ${REDALERT_SRC}
-        ${REDALERT_HEADERS}
-        ${REMASTERRA_RC}
-    )
-    target_compile_definitions(RedAlert PUBLIC $<$<CONFIG:Debug>:_DEBUG> ${REMASTER_DEFS})
-    target_include_directories(RedAlert PUBLIC ${CMAKE_SOURCE_DIR} .)
-    target_link_libraries(RedAlert commonr ${REMASTER_LIBS} ${STATIC_LIBS})
-    set_target_properties(RedAlert PROPERTIES PREFIX "")
-
-    add_custom_command(TARGET RedAlert POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/resources/remaster_mods/Vanilla_RA ${CMAKE_BINARY_DIR}/Vanilla_RA
-        COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/Vanilla_RA/Data
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:RedAlert> ${CMAKE_BINARY_DIR}/Vanilla_RA/Data/
-    )
-endif()
-
 if(BUILD_VANILLARA)
     include(BuildIcons)
     # Create the custom command for generating the ico file for windows.

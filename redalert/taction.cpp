@@ -45,11 +45,6 @@
 #include "function.h"
 
 /*
-** New sidebar for GlyphX multiplayer. ST - 8/7/2019 10:10AM
-*/
-#include "sidebarglyphx.h"
-
-/*
 **	These are the text names for the various actions. If the action name ends with "..." then
 **	this means that additional data is probably required.
 */
@@ -556,18 +551,9 @@ bool TActionClass::operator()(HousesType house, ObjectClass* object, int id, CEL
         hptr->SuperWeapon[Data.Special].Enable(Action == TACTION_1_SPECIAL, false);
         //			hptr->SuperWeapon[Data.Special].Forced_Charge(PlayerPtr == hptr);
 
-        // Add to Glyphx multiplayer sidebar. ST - 8/7/2019 10:13AM
-        if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-            if (hptr->IsHuman) {
-#ifdef REMASTER_BUILD
-                Sidebar_Glyphx_Add(RTTI_SPECIAL, Data.Special, hptr);
-#endif
-            }
-        } else {
-            if (PlayerPtr == hptr) {
-                Map.Add(RTTI_SPECIAL, Data.Special);
-                Map.Column[1].Flag_To_Redraw();
-            }
+        if (PlayerPtr == hptr) {
+            Map.Add(RTTI_SPECIAL, Data.Special);
+            Map.Column[1].Flag_To_Redraw();
         }
         break;
 

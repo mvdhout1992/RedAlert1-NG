@@ -3,8 +3,6 @@
 
 #include "defines.h"
 
-#ifndef REMASTER_BUILD
-
 class CCINIClass;
 
 /*
@@ -63,7 +61,5 @@ private:
 };
 
 extern SpawnHousesClass SpawnHouses;
-
-#endif
 
 #endif

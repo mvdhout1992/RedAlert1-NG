@@ -1082,11 +1082,9 @@ bool RulesClass::Objects(CCINIClass& ini)
  *=============================================================================================*/
 bool RulesClass::Difficulty(CCINIClass& ini)
 {
-#ifndef REMASTER_BUILD
     Difficulty_Get(ini, Diff[DIFF_EASY], "Easy");
     Difficulty_Get(ini, Diff[DIFF_NORMAL], "Normal");
     Difficulty_Get(ini, Diff[DIFF_HARD], "Difficult");
-#endif
     return (true);
 }
 

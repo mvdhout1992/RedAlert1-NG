@@ -51,35 +51,6 @@ int DisplayClass::TacScreenHeight = 0;
 int DisplayClass::ZoomLevel = 0;
 float DisplayClass::ViewZoom = 1.0f;
 
-#ifdef REMASTER_BUILD
-
-/*
-** The Remastered client does its own zooming.
-*/
-int DisplayClass::Screen_To_View(int pixels) const
-{
-    return (pixels);
-}
-
-int DisplayClass::View_To_Screen(int pixels) const
-{
-    return (pixels);
-}
-
-void DisplayClass::Show_Zoom_Layer(void)
-{
-}
-
-void DisplayClass::Hide_Zoom_Layer(void)
-{
-}
-
-void DisplayClass::Shift_Zoom_Layer(int)
-{
-}
-
-#else
-
 static GraphicBufferClass ZoomPage;
 static std::vector<char> ZoomPageData;
 static int ZoomPageWidth = 0;
@@ -730,4 +701,3 @@ void DisplayClass::End_Zoomed_Draw(void)
     }
 }
 
-#endif

@@ -60,7 +60,6 @@ extern COORDINATE Coord_Add(COORDINATE coord1, COORDINATE coord2);
 class DisplayClass : public MapClass
 {
 public:
-    friend class DLLExportClass; // ST - 5/13/2019
 
     /*
     ** The tactical map display position is indicated by the cell of the
@@ -375,13 +374,6 @@ private:
     static BooleanVectorClass CellRedraw;
 
     bool Good_Reinforcement_Cell(CELL outcell, CELL incell, SpeedType loco, int zone, MZoneType mzone) const;
-
-    //
-    // We need a way to bypass visible view checks when we are running in the context of GlyphX without using the
-    // internal C&C renderer. We shouldn't know or care what the user is actually looking at
-    // ST - 4/17/2019 9:01AM
-    //
-    static bool IgnoreViewConstraints;
 
     /*
     ** Some additional padding in case we need to add data to the class and maintain backwards compatibility for

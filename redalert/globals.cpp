@@ -680,8 +680,11 @@ int UnitBuildPenalty = 100;
 bool bAutoSonarPulse = false;
 #endif
 
-// ST - 5/14/2019
+/*
+** The code in common also runs in the DLL of Tiberian Dawn for the Remastered Collection.
+*/
 bool RunningAsDLL = false;
+
 bool RunningFromEditor = false;
 
 // OmniBlade - Moves from tcpip.cpp as part of networking cleanup.

@@ -202,9 +202,7 @@ bool Init_Game(int, char*[])
     **	Initialize access to the CD-ROM and ensure that the CD is inserted. This can, and
     **	most likely will, result in a visible prompt.
     */
-#ifndef REMASTER_BUILD
     Init_CDROM_Access();
-#endif
 
     if (Special.IsFromInstall) {
         Load_Prolog_Page();
@@ -607,11 +605,6 @@ bool Select_Game(bool fade)
                 Set_Logic_Page(SeenBuff);
                 display = false;
                 Show_Mouse();
-            } else {
-                if (RunningAsDLL) { // PG
-                    return true;
-                    ;
-                }
             }
 
             /*
@@ -877,7 +870,6 @@ bool Select_Game(bool fade)
                         break;
 
                     case GAME_SKIRMISH:
-#ifndef REMASTER_BUILD
                         if (!Com_Scenario_Dialog(true)) {
                             Session.Type = Select_MPlayer_Game();
                             if (Session.Type == GAME_NORMAL) { // user hit Cancel
@@ -896,7 +888,6 @@ bool Select_Game(bool fade)
                                 Session.Scenarios[Session.Options.ScenarioIndex]->Get_Official();
 #endif
                         }
-#endif // PG
                         break;
 
 #ifndef WOLAPI_INTEGRATION
@@ -1176,11 +1167,9 @@ bool Select_Game(bool fade)
                           MAX_MESSAGE_LENGTH - 14,              //    max for trimming overflow
                           Map.TacScreenWidth);                 // Width in pixels of buffer
 
-#ifndef REMASTER_BUILD
     if (!gameloaded && !Session.LoadGame) {
         Announce_Start_Allies();
     }
-#endif
 
 #ifdef NETWORKING
     Assign_Message_Keys();
@@ -1296,7 +1285,6 @@ GraphicBufferClass VQ640(640, 400, nullptr);
 #endif
 void Anim_Init(void)
 {
-#ifndef REMASTER_BUILD
     /* Configure player with INI file */
     VQA_DefaultConfig(&AnimControl);
     AnimControl.DrawFlags = VQACFGF_TOPLEFT;
@@ -1330,7 +1318,6 @@ void Anim_Init(void)
     if (MonoClass::Is_Enabled()) {
         AnimControl.OptionFlags |= VQAOPTF_MONO;
     }
-#endif
 }
 
 /***********************************************************************************************
@@ -1929,7 +1916,6 @@ void Init_Random(void)
     RandNumb = Seed;
 }
 
-#ifndef REMASTER_BUILD
 /*
 ** The player colors that are not in PALETTE.CPS, from light to dark. They only use palette entries that are the same in
 ** every theater and that are not animated.
@@ -2141,7 +2127,6 @@ void Restore_Extra_Colors(void)
 {
     memcpy(&ColorRemaps[PCOLOR_WHITE], GameColorRemaps, sizeof(GameColorRemaps));
 }
-#endif
 
 /***********************************************************************************************
  * Load_Title_Page -- Load the background art for the title page.                              *
@@ -2164,9 +2149,7 @@ void Load_Title_Page(bool visible)
     const char* titlepict = RESFACTOR == 1 ? "TITLE.CPS" : "TITLE.PCX";
 
     Load_Centered_Title_Screen(titlepict, (unsigned char*)CCPalette.Get_Data());
-#ifndef REMASTER_BUILD
     Fit_Extra_Colors(CCPalette, HidPage);
-#endif
     if (visible) {
         HidPage.Blit(SeenPage);
     }
@@ -2202,9 +2185,7 @@ static void Init_Color_Remaps(void)
     temp_page.Clear();
     Load_Picture("PALETTE.CPS", temp_page, temp_page, NULL, BM_DEFAULT);
     temp_page.Blit(HidPage);
-#ifndef REMASTER_BUILD
     Add_Extra_Color_Ramps(HidPage);
-#endif
     for (PlayerColorType pcolor = PCOLOR_FIRST; pcolor < PCOLOR_COUNT; pcolor++) {
 
         unsigned char* ptr = ColorRemaps[pcolor].RemapTable;
@@ -2239,7 +2220,6 @@ static void Init_Color_Remaps(void)
         ColorRemaps[pcolor].Box = HidPage.Get_Pixel(4, pcolor);
     }
 
-#ifndef REMASTER_BUILD
     for (int index = 0; index < ARRAY_SIZE(DarkColorText); index++) {
         RemapControlType& remap = ColorRemaps[DarkColorText[index].Color];
         memcpy(&remap.FontRemap[10], DarkColorText[index].Shades, sizeof(DarkColorText[index].Shades));
@@ -2253,17 +2233,7 @@ static void Init_Color_Remaps(void)
     ColorRemaps[PCOLOR_BLACK].Bar = 12;
 
     memcpy(GameColorRemaps, &ColorRemaps[PCOLOR_WHITE], sizeof(GameColorRemaps));
-#endif
 
-#ifdef REMASTER_BUILD
-    /* 12/9/2019 SKY - Swap Blue and Grey color remaps */
-    {
-        RemapControlType temp;
-        memcpy(&temp, &ColorRemaps[PCOLOR_BLUE], sizeof(RemapControlType));
-        memcpy(&ColorRemaps[PCOLOR_BLUE], &ColorRemaps[PCOLOR_GREY], sizeof(RemapControlType));
-        memcpy(&ColorRemaps[PCOLOR_GREY], &temp, sizeof(RemapControlType));
-    }
-#endif
 
     /*
     ** Now do the special dim grey scheme
@@ -2612,16 +2582,9 @@ static void Init_CDROM_Access(void)
  *=============================================================================================*/
 static void Init_Bootstrap_Mixfiles(void)
 {
-#ifdef REMASTER_BUILD
-    const bool is_remaster = true;
-#else
-    const bool is_remaster = false;
-#endif
-
     int temp = RequiredCD;
     RequiredCD = -2;
 
-#ifndef REMASTER_BUILD
     /*
     **	Extra data files used by the CnCNet version of the game, in the same order. The first file that
     **	has some data takes precedence over later ones, so these come before the original files.
@@ -2646,7 +2609,6 @@ static void Init_Bootstrap_Mixfiles(void)
             }
         }
     }
-#endif
 
 #ifdef WOLAPI_INTEGRATION
     CCFileClass fileWolapiMix("WOLAPI.MIX");
@@ -2667,7 +2629,7 @@ static void Init_Bootstrap_Mixfiles(void)
 
 #ifdef FIXIT_CSII //	Ok. ajw
     bool ok1;
-    if (RESFACTOR != 1 && !is_remaster) {
+    if (RESFACTOR != 1) {
         CCFileClass fileHires1Mix("HIRES1.MIX");
         if (fileHires1Mix.Is_Available()) {
             new MFCD("HIRES1.MIX", &FastKey);
@@ -2700,7 +2662,7 @@ static void Init_Bootstrap_Mixfiles(void)
     bool ok = MFCD::Cache("LOCAL.MIX");
     assert(ok);
 
-    if (RESFACTOR != 1 && !is_remaster) {
+    if (RESFACTOR != 1) {
         new MFCD("HIRES.MIX", &FastKey);
         ok = MFCD::Cache("HIRES.MIX");
         assert(ok);
@@ -2803,7 +2765,6 @@ static void Bootstrap(void)
     ** Process the message loop until we are in focus. We need to be in focus to read pixels from
     ** the screen.
     */
-#ifndef REMASTER_BUILD
     do {
         Keyboard->Check();
     } while (!GameInFocus);
@@ -2814,7 +2775,6 @@ static void Bootstrap(void)
     **	monochrome screen.
     */
     Mono_Clear_Screen();
-#endif
     /*
     **	Register and make resident all local mixfiles with particular emphasis
     **	on the mixfiles that are necessary to display and error messages and
@@ -2861,11 +2821,9 @@ static void Bootstrap(void)
     **	Default palette initialization.
     */
     // PG_TO_FIX. This doesn't seem right. ST - 5/9/2019
-#ifndef REMASTER_BUILD
     memmove((unsigned char*)&GamePalette[0], (void*)MFCD::Retrieve("TEMPERAT.PAL"), 768L);
     WhitePalette[0] = BlackPalette[0];
     //GamePalette.Set();
-#endif
     /*
     **	Initialize expansion files (if present). Expansion files must be located
     **	in the current directory.

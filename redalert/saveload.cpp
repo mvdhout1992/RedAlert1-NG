@@ -57,11 +57,6 @@
 #include "vortex.h"
 #include "carry.h"
 
-#ifdef REMASTER_BUILD
-extern bool DLLSave(Pipe& file);
-extern bool DLLLoad(Straw& file);
-#endif
-
 //#define	SAVE_BLOCK_SIZE	512
 #define SAVE_BLOCK_SIZE 4096
 //#define	SAVE_BLOCK_SIZE	1024
@@ -357,10 +352,6 @@ bool Save_Game(const char* file_name, const char* descr)
 
     int save_net = 0; // 1 = save network/modem game
 
-    if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-        save_net = 1;
-    }
-
     unsigned scenario;
     HousesType house;
 
@@ -378,14 +369,6 @@ bool Save_Game(const char* file_name, const char* descr)
     CDFileClass file(file_name);
 
     FilePipe fpipe(&file);
-#ifdef REMASTER_BUILD
-    /*
-    ** Save the DLLs variables first, so we can do a version check in the DLL when we begin the load
-    */
-    if (RunningAsDLL) {
-        DLLSave(fpipe);
-    }
-#endif
     /*
     **	Save the description, scenario #, and house
     **	(scenario # & house are saved separately from the actual Scenario &
@@ -765,14 +748,6 @@ bool Load_Game(const char* file_name)
     FileStraw fstraw(file);
 
     Call_Back();
-#ifdef REMASTER_BUILD
-    /*
-    ** Load the DLLs variables first, in case we need to do something different based on version
-    */
-    if (RunningAsDLL) {
-        DLLLoad(fstraw);
-    }
-#endif
     /*
     **	Read & discard the save-game's header info
     */
@@ -870,18 +845,14 @@ bool Load_Game(const char* file_name)
 
     file.Close();
     Decode_All_Pointers();
-#ifndef REMASTER_BUILD
     int view_x = Coord_X(Map.TacticalCoord) + Map.TacLeptonWidth / 2;
     int view_y = Coord_Y(Map.TacticalCoord) + Map.TacLeptonHeight / 2;
-#endif
     Map.Init_IO();
-#ifndef REMASTER_BUILD
     /*
     **	The game may have been saved at another zoom. Show the same part of the map at the current one.
     */
     Map.Refit_View(Map.IsSidebarActive);
     Map.Center_View(view_x, view_y);
-#endif
     Map.Flag_To_Redraw(true);
 
     /*
@@ -1072,10 +1043,6 @@ bool Load_Game(const char* file_name)
         Theme.Queue_Song(THEME_FIRST);
     } else {
         Theme.Queue_Song(Scen.TransitTheme);
-    }
-
-    if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-        Rule.IsSmartDefense = true;
     }
 
     return (true);
@@ -1350,12 +1317,6 @@ void Code_All_Pointers(void)
             selection[j] = (ObjectClass*)(intptr_t)selection[j]->As_Target();
         }
     }
-#ifdef REMASTER_BUILD
-    /*
-    ** DLL data
-    */
-    DLL_Code_Pointers();
-#endif
     /*
     ** Houses must be coded last, because the Class->House member of the HouseClass
     ** is used to code HouseClass pointers for all other objects, and if Class is
@@ -1388,12 +1349,6 @@ void Decode_All_Pointers(void)
     ** House pointers
     */
     Houses.Decode_Pointers();
-#ifdef REMASTER_BUILD
-    /*
-    ** DLL data
-    */
-    DLL_Decode_Pointers();
-#endif
     /*
     **	The ArrayOf's.
     */

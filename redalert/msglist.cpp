@@ -299,8 +299,6 @@ void MessageListClass::Reset(void)
     IsEdit = 0;
 }
 
-extern void On_Message(const char* message, float timeout_seconds, long long message_id);
-
 /***************************************************************************
  * MessageListClass::Add_Message -- displays the given message             *
  *                                                                         *
@@ -341,8 +339,6 @@ TextLabelClass* MessageListClass::Add_Message(char const* name,
     } else {
         strcpy(message, txt);
     }
-
-#ifndef REMASTER_BUILD
 
     int i;
     int found;
@@ -439,13 +435,7 @@ TextLabelClass* MessageListClass::Add_Message(char const* name,
         return (NULL);
     }
 
-#endif
-#ifdef REMASTER_BUILD
-    On_Message(message, timeout * 60.0f / TICKS_PER_MINUTE, id);
-#endif
     // Sound_Effect(VOC_INCOMING_MESSAGE);
-
-#ifndef REMASTER_BUILD
 
     //------------------------------------------------------------------------
     //	Attach the message to our list
@@ -469,8 +459,6 @@ TextLabelClass* MessageListClass::Add_Message(char const* name,
         message[print_this_pass] = save;
         Add_Message(name, id, &message[print_this_pass], color, style, timeout);
     }
-
-#endif
 
     return (txtlabel);
 

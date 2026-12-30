@@ -22,19 +22,6 @@
 ** game that was made earlier in the playback.
 */
 
-#ifdef REMASTER_BUILD
-
-inline bool Is_Replay_Controlled(void)
-{
-    return false;
-}
-inline bool Is_Replay_Seeking(void)
-{
-    return false;
-}
-
-#else
-
 void Start_Replay_Bar(void);
 void Stop_Replay_Bar(void);
 
@@ -77,7 +64,5 @@ bool Replay_Bar_Key(KeyNumType input);
 */
 void Draw_Replay_Bar(void);
 void Undraw_Replay_Bar(void);
-
-#endif
 
 #endif

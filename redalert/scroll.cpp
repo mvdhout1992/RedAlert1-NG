@@ -83,7 +83,6 @@ ScrollClass::ScrollClass(void)
 #define EVA_WIDTH 80
 void ScrollClass::AI(KeyNumType& input, int x, int y)
 {
-#ifndef REMASTER_BUILD
     bool player_scrolled = false;
     static DirType direction;
     int rate;
@@ -232,7 +231,6 @@ void ScrollClass::AI(KeyNumType& input, int x, int y)
             }
         }
     }
-#endif
     HelpClass::AI(input, x, y);
 }
 

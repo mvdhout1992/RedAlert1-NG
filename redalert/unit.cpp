@@ -102,15 +102,6 @@
 #include "keyframe.h"
 #include "common/miscasm.h"
 
-extern void Logic_Switch_Player_Context(ObjectClass* object);
-extern void Logic_Switch_Player_Context(HouseClass* object);
-extern void On_Special_Weapon_Targetting(const HouseClass* player_ptr, SpecialWeaponType weapon_type);
-#ifdef REMASTER_BUILD
-extern bool Is_Legacy_Render_Enabled(void);
-#else
-#define Is_Legacy_Render_Enabled() true
-#endif
-
 static int _GapShroudXTable[] = {-1, 0, 1,  -2, -1, 0, 1, 2,  -2, -1, 0, 1, 2,  -2, -1, 0,
                                  1,  2, -2, -1, 0,  1, 2, -2, -1, 0,  1, 2, -1, 0,  1};
 static int _GapShroudYTable[] = {-3, -3, -3, -2, -2, -2, -2, -2, -1, -1, -1, -1, -1, 0, 0, 0,
@@ -2871,14 +2862,7 @@ int UnitClass::Mission_Unload(void)
         if (IsOwnedByPlayer) {
             Map.IsTargettingMode = SPC_CHRONO2;
             HouseClass* old_player_ptr = PlayerPtr;
-#ifdef REMASTER_BUILD
-            Logic_Switch_Player_Context(this);
-#endif
             Unselect_All();
-#ifdef REMASTER_BUILD
-            On_Special_Weapon_Targetting(PlayerPtr, Map.IsTargettingMode);
-            Logic_Switch_Player_Context(old_player_ptr);
-#endif
         }
         House->UnitToTeleport = As_Target();
 
@@ -4902,11 +4886,7 @@ void UnitClass::Read_INI(CCINIClass& ini)
 
         ini.Get_String(INI_Name(), entry, NULL, buf, sizeof(buf));
 
-#ifdef REMASTER_BUILD
-        inhouse = HouseTypeClass::From_Name(strtok(buf, ","));
-#else
         inhouse = SpawnHouses.Object_Owner(strtok(buf, ","));
-#endif
         if (inhouse != HOUSE_NONE) {
             classid = UnitTypeClass::From_Name(strtok(NULL, ","));
 
@@ -5286,60 +5266,42 @@ void UnitClass::Shroud_Regen(void)
         int centerx, centery;
         CELL trycell;
 
-        if (Session.Type != GAME_GLYPHX_MULTIPLAYER || Is_Legacy_Render_Enabled()) {
-            // Only restore under the shroud if it's a valid field.
-            if (ShroudBits != (unsigned)-1L) {
-                centerx = Cell_X(ShroudCenter);
-                centery = Cell_Y(ShroudCenter);
-                for (index = 30; index >= 0 && ShroudBits; index--) {
-                    if (ShroudBits & 1) {
-                        trycell = XY_Cell(centerx + _GapShroudXTable[index], centery + _GapShroudYTable[index]);
-#if (0)
-                        Map.Map_Cell(trycell, PlayerPtr);
-#else
-                        Map.UnJam_Cell(trycell, House);
-                        Map.Map_Cell(trycell, House);
-#endif
-                    }
-                    ShroudBits >>= 1;
-                }
-            }
-
-            if (IsActive && Strength) {
-                // Now shroud around the new center
-                ShroudBits = 0;
-                ShroudCenter = Coord_Cell(Center_Coord());
-                centerx = Cell_X(ShroudCenter);
-                centery = Cell_Y(ShroudCenter);
-                for (index = 0; index < 31; index++) {
-                    ShroudBits <<= 1;
+        // Only restore under the shroud if it's a valid field.
+        if (ShroudBits != (unsigned)-1L) {
+            centerx = Cell_X(ShroudCenter);
+            centery = Cell_Y(ShroudCenter);
+            for (index = 30; index >= 0 && ShroudBits; index--) {
+                if (ShroudBits & 1) {
                     trycell = XY_Cell(centerx + _GapShroudXTable[index], centery + _GapShroudYTable[index]);
-                    if (Map[trycell].Is_Mapped(House)) {
-                        Map.Jam_Cell(trycell, House);
-                        ShroudBits |= 1;
-                    }
+#if (0)
+                    Map.Map_Cell(trycell, PlayerPtr);
+#else
+                    Map.UnJam_Cell(trycell, House);
+                    Map.Map_Cell(trycell, House);
+#endif
+                }
+                ShroudBits >>= 1;
+            }
+        }
+
+        if (IsActive && Strength) {
+            // Now shroud around the new center
+            ShroudBits = 0;
+            ShroudCenter = Coord_Cell(Center_Coord());
+            centerx = Cell_X(ShroudCenter);
+            centery = Cell_Y(ShroudCenter);
+            for (index = 0; index < 31; index++) {
+                ShroudBits <<= 1;
+                trycell = XY_Cell(centerx + _GapShroudXTable[index], centery + _GapShroudYTable[index]);
+                if (Map[trycell].Is_Mapped(House)) {
+                    Map.Jam_Cell(trycell, House);
+                    ShroudBits |= 1;
                 }
             }
         }
 
-        /*
-        ** Updated for client/server multiplayer. ST - 8/12/2019 3:25PM
-        */
-        if (Session.Type != GAME_GLYPHX_MULTIPLAYER) {
-            if (House->IsPlayerControl) {
-                Map.Constrained_Look(Coord, 5 * CELL_LEPTON_W, PlayerPtr);
-            }
-
-        } else {
-
-            if (Is_Legacy_Render_Enabled()) {
-                for (int i = 0; i < Session.Players.Count(); i++) {
-                    HouseClass* player_house = HouseClass::As_Pointer(Session.Players[i]->Player.ID);
-                    if (player_house->IsHuman && player_house != House) {
-                        Map.Constrained_Look(Coord, 5 * CELL_LEPTON_W, player_house);
-                    }
-                }
-            }
+        if (House->IsPlayerControl) {
+            Map.Constrained_Look(Coord, 5 * CELL_LEPTON_W, PlayerPtr);
         }
     }
 }

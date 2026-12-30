@@ -318,7 +318,6 @@ GameType Select_MPlayer_Game(void)
             switch (selection) {
             case (BUTTON_SKIRMISH):
                 Session.Type = GAME_SKIRMISH;
-#ifndef REMASTER_BUILD
                 if (Com_Scenario_Dialog(true)) {
                     retval = GAME_SKIRMISH;
                     process = false;
@@ -332,7 +331,6 @@ GameType Select_MPlayer_Game(void)
                     Session.Type = GAME_NORMAL;
                     display = REDRAW_ALL;
                 }
-#endif
                 break;
 
             case (BUTTON_IPX):
