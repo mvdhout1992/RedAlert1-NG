@@ -97,6 +97,7 @@ set(COMMON_SRC
     xordelta.cpp
     xpipe.cpp
     xstraw.cpp
+    zipfile.cpp
 )
 
 if (WIN32)

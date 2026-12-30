@@ -63,12 +63,22 @@
 #define _unlink         unlink
 #define raw_fopen(x, y) fopen(x, y)
 #else
+#include <windows.h>
 #include <tchar.h>
 #include "utf.h"
 #define raw_fopen(x, y) _tfopen(UTF8ToTCHAR(x), UTF8ToTCHAR(y))
 #endif
 
 #include <sys/stat.h>
+
+bool Rename_File(char const* from, char const* to)
+{
+#ifdef _WIN32
+    return MoveFileEx(UTF8ToTCHAR(from), UTF8ToTCHAR(to), MOVEFILE_REPLACE_EXISTING) != FALSE;
+#else
+    return rename(from, to) == 0;
+#endif
+}
 
 /***********************************************************************************************
  * RawFileClass::Error -- Handles displaying a file error message.                             *

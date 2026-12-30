@@ -8,6 +8,8 @@
 
 #include "function.h"
 #include "savetest.h"
+#include "replay.h"
+#include "replaybar.h"
 #include "checksum.h"
 #include "spawner.h"
 #include "vortex.h"
@@ -41,6 +43,8 @@ static struct
     int EndFrame;
     int DumpFrom;
     int DumpTo;
+    int SeekFrom; // The frame to go back from in a replay.
+    int SeekTo;
     bool IsOrders;
     bool IsRich;
     bool IsClicking;
@@ -72,28 +76,30 @@ static unsigned Order_Random(unsigned range)
 
 /*
 **	Memory that pointers in the game state can refer to. A pointer is replaced with the region and the
-**	offset in it, which makes the state of two processes comparable.
+**	offset in it, which makes the state of two processes comparable. Numbers in the game state can look
+**	like an address too. A real pointer refers to the start of an object, so other values stay as they are.
 */
 struct RegionType
 {
     uintptr_t Start;
     uintptr_t End;
+    size_t ObjectSize;
 };
 
 static std::vector<RegionType> Regions;
 
-static void Add_Region(void const* start, size_t size)
+static void Add_Region(void const* start, size_t size, size_t object_size)
 {
-    RegionType region = {(uintptr_t)start, (uintptr_t)start + size};
+    RegionType region = {(uintptr_t)start, (uintptr_t)start + size, object_size};
     Regions.push_back(region);
 }
 
 template <class T> static void Add_Heap(TFixedIHeapClass<T>& heap)
 {
     if (heap.Length() > 0) {
-        Add_Region(heap.Raw_Ptr(0), sizeof(T) * heap.Length());
+        Add_Region(heap.Raw_Ptr(0), sizeof(T) * heap.Length(), sizeof(T));
     } else {
-        Add_Region(NULL, 0);
+        Add_Region(NULL, 0, 1);
     }
 }
 
@@ -104,6 +110,9 @@ static uintptr_t Normalize(uintptr_t value)
     }
     for (size_t index = 0; index < Regions.size(); index++) {
         if (value >= Regions[index].Start && value < Regions[index].End) {
+            if ((value - Regions[index].Start) % Regions[index].ObjectSize != 0) {
+                return value;
+            }
             return ((uintptr_t)(0xB0 + index) << (sizeof(uintptr_t) * 8 - 8)) + (value - Regions[index].Start);
         }
     }
@@ -159,6 +168,11 @@ static void Hide_Drawing_State(ObjectClass* object)
     object->IsToDisplay = false;
 }
 
+void SaveTestClass::Hide_Redraw(FactoryClass* factory)
+{
+    factory->IsDifferent = false; // Only redraws the sidebar.
+}
+
 /*
 **	The old messages are for the debug screen. One of them comes from drawing.
 */
@@ -171,6 +185,11 @@ static void Hide_Drawing_State(TechnoClass* techno)
 {
     techno->IsToDisplay = false;
     SaveTest.Hide_Radio(techno);
+}
+
+static void Hide_Drawing_State(FactoryClass* factory)
+{
+    SaveTest.Hide_Redraw(factory);
 }
 
 static void Hide_Drawing_State(ObjectTypeClass* type)
@@ -244,8 +263,8 @@ static void Write_State(void)
     */
     Regions.clear();
     IMAGE_NT_HEADERS const* nt = (IMAGE_NT_HEADERS const*)((char const*)&__ImageBase + __ImageBase.e_lfanew);
-    Add_Region(&__ImageBase, nt->OptionalHeader.SizeOfImage);
-    Add_Region(&Map[(CELL)0], sizeof(CellClass) * MAP_CELL_TOTAL);
+    Add_Region(&__ImageBase, nt->OptionalHeader.SizeOfImage, 1);
+    Add_Region(&Map[(CELL)0], sizeof(CellClass) * MAP_CELL_TOTAL, sizeof(CellClass));
     Add_Heap(Aircraft);
     Add_Heap(Anims);
     Add_Heap(Buildings);
@@ -581,6 +600,8 @@ void SaveTestClass::Init(char const* filename)
     Config.EndFrame = ini.Get_Int(SECTION, "EndFrame", 1000);
     Config.DumpFrom = ini.Get_Int(SECTION, "DumpFrom", 0);
     Config.DumpTo = ini.Get_Int(SECTION, "DumpTo", -1);
+    Config.SeekFrom = ini.Get_Int(SECTION, "SeekFrom", -1);
+    Config.SeekTo = ini.Get_Int(SECTION, "SeekTo", 0);
     Config.IsOrders = ini.Get_Bool(SECTION, "Orders", true);
     Config.IsRich = ini.Get_Bool(SECTION, "Rich", false);
     Config.IsClicking = ini.Get_Bool(SECTION, "Clicks", false);
@@ -604,6 +625,7 @@ void SaveTestClass::Finish(char const* reason)
     if (DumpFile != NULL) {
         fclose(DumpFile);
     }
+    Stop_Recording();
     fflush(NULL);
     TerminateProcess(GetCurrentProcess(), 0);
 }
@@ -773,6 +795,14 @@ void SaveTestClass::After_Frame(void)
         return;
     }
     Write_State();
+#ifndef REMASTER_BUILD
+    if (Session.Play && Frame == Config.SeekFrom) {
+        Config.SeekFrom = -1;
+        fprintf(ReportFile, "LOADED %d\n", Frame);
+        Seek_Replay(Config.SeekTo);
+        return;
+    }
+#endif
     if (Config.SaveEvery > 0 && Frame % Config.SaveEvery == 0) {
         std::string name = Config.SavePrefix + std::to_string(Frame) + ".sav";
         if (!Save_Game(name.c_str(), "Savegame test")) {

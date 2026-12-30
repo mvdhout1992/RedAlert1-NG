@@ -875,6 +875,7 @@ public:
     /* Define the functions which work with the Keyboard Class				*/
     KeyNumType Check(void) const;
     KeyNumType Get(void);
+    bool Peek_Mouse_Position(int& x, int& y) const;
     bool Put(unsigned short key);
     void Clear(void);
     virtual KeyASCIIType To_ASCII(unsigned short num) = 0;

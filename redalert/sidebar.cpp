@@ -850,6 +850,48 @@ void SidebarClass::Draw_It(bool complete)
     BEnd(BENCH_SIDEBAR);
 }
 
+/*
+**	Tells if a position is inside a gadget.
+*/
+static bool _Clicked_Inside(GadgetClass const& gadget, int x, int y)
+{
+    return ((unsigned)(x - gadget.X) < (unsigned)gadget.Width && (unsigned)(y - gadget.Y) < (unsigned)gadget.Height);
+}
+
+/***********************************************************************************************
+ * _Soylent_Click -- Handles entering the "Soylent Green" code on the sidebar.                 *
+ *                                                                                             *
+ *    The PlayStation version takes this cheat by pressing the cancel button over the symbols  *
+ *    X, O, triangle, triangle, O, X on the sidebar. Here the repair, sell and map buttons     *
+ *    stand in for X, O and triangle, and the right mouse button is the cancel button. The     *
+ *    same code turns the cheat off again.                                                     *
+ *                                                                                             *
+ * INPUT:   button   -- The symbol that was right clicked: 'X', 'O', 'T', or 0 for a click     *
+ *                      anywhere else, which starts the code over.                             *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+static void _Soylent_Click(char button)
+{
+    static char const _code[] = "XOTTOX";
+    static int _entered = 0;
+
+    if (button != _code[_entered]) {
+        _entered = (button == _code[0]) ? 1 : 0;
+        return;
+    }
+
+    _entered++;
+    if (_code[_entered] == '\0') {
+        _entered = 0;
+        SoylentGreen = !SoylentGreen;
+        Sound_Effect(VOC_BEEP);
+        Map.Flag_To_Redraw(true);
+    }
+}
+
 /***********************************************************************************************
  * SidebarClass::AI -- Handles player clicking on sidebar area.                                *
  *                                                                                             *
@@ -901,6 +943,20 @@ void SidebarClass::AI(KeyNumType& input, int x, int y)
     }
 
     if (IsSidebarActive) {
+
+        if (input == KN_RMOUSE) {
+            int clickx = Keyboard->MouseQX;
+            int clicky = Keyboard->MouseQY;
+            char symbol = 0;
+            if (_Clicked_Inside(Repair, clickx, clicky)) {
+                symbol = 'X';
+            } else if (_Clicked_Inside(Upgrade, clickx, clicky)) {
+                symbol = 'O';
+            } else if (_Clicked_Inside(Zoom, clickx, clicky)) {
+                symbol = 'T';
+            }
+            _Soylent_Click(symbol);
+        }
 
         /*
         **	If there are any buildings in the payer's inventory, then allow the repair

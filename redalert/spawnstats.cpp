@@ -111,7 +111,7 @@ void SpawnerClass::Write_Statistics()
 {
     static const char* const _countries[] = {"SPA", "GRE", "USS", "ENG", "ITA", "GER", "FRA", "TKY"};
 
-    if (!Is_Tracking_Statistics() || IsStatisticsWritten) {
+    if (!Is_Tracking_Statistics() || IsStatisticsWritten || Session.Play) {
         return;
     }
     IsStatisticsWritten = true;

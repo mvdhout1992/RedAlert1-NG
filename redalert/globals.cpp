@@ -38,6 +38,14 @@ unsigned int GameVersion = 0;
 bool Debug_MotionCapture = false;
 bool Debug_Quiet = false;
 bool Debug_Cheat = false;
+
+/***************************************************************************
+**	The "Soylent Green" cheat of the PlayStation version: ore is drawn as
+**	civilians, which scream when they are harvested. It only changes picture
+**	and sound, never the game logic, so it can't put a network game or a
+**	replay out of sync.
+*/
+bool SoylentGreen = false;
 bool Debug_Remap = false;
 bool Debug_Icon = false;
 bool Debug_Flag = false;

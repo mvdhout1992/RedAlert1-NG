@@ -103,6 +103,7 @@ set(REDALERT_SRC
     rawolapi.cpp
     reinf.cpp
     replay.cpp
+    replaybar.cpp
     rulebase.cpp
     rules.cpp
     saveload.cpp

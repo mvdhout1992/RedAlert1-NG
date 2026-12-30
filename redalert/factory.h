@@ -40,6 +40,7 @@
 class FactoryClass : private StageClass
 {
     friend class GameChecksumClass;
+    friend class SaveTestClass;
 
 public:
     RTTIType RTTI;

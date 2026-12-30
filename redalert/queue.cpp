@@ -3613,6 +3613,25 @@ static void Queue_Playback(void)
 
 } /* end of Queue_Playback */
 
+void Get_Queue_State(QueueStateType& state)
+{
+    memcpy(state.CRC, CRC, sizeof(state.CRC));
+    state.NewMaxAheadFrame1 = NewMaxAheadFrame1;
+    state.NewMaxAheadFrame2 = NewMaxAheadFrame2;
+}
+
+void Set_Queue_State(QueueStateType const& state)
+{
+    memcpy(CRC, state.CRC, sizeof(state.CRC));
+    NewMaxAheadFrame1 = state.NewMaxAheadFrame1;
+    NewMaxAheadFrame2 = state.NewMaxAheadFrame2;
+    DoList.Init();
+    OutList.Init();
+#ifdef MIRROR_QUEUE
+    MirrorList.Init();
+#endif
+}
+
 /***************************************************************************
  * Compute_Game_CRC -- Computes a CRC value of the entire game.				*
  *                                                                         *

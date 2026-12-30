@@ -2,6 +2,7 @@
 #include "spawner.h"
 #include "msgbox.h"
 #include "common/debugstring.h"
+#include "common/xstraw.h"
 #ifdef NETWORKING
 #include "common/wspudp.h"
 #endif
@@ -117,9 +118,19 @@ bool SpawnerClass::Start(bool& gameloaded)
     }
     IsStarted = true;
 
-    CCINIClass ini;
+    /*
+    ** Keep the contents, because the client can change the file during the game.
+    */
     CCFileClass file(SPAWN_INI);
-    if (!ini.Load(file, false)) {
+    if (file.Open(READ)) {
+        File.assign(file.Size(), '\0');
+        file.Read(&File[0], (int)File.size());
+        file.Close();
+    }
+
+    CCINIClass ini;
+    BufferStraw straw(File.data(), (int)File.size());
+    if (!ini.Load(straw, false)) {
         return Fail("SPAWN.INI could not be read.");
     }
 
@@ -156,6 +167,64 @@ bool SpawnerClass::Start(bool& gameloaded)
 
     Options.ScoreVolume = Options.MultiScoreVolume;
     return Session.Type != GAME_INTERNET || Start_Network(ini);
+}
+
+std::string SpawnerClass::Shareable_Settings() const
+{
+    static const char _no_ip[] = "0.0.0.0";
+
+    std::string result;
+    bool is_player = false;
+
+    for (size_t start = 0; start < File.size();) {
+        size_t end = File.find('\n', start);
+        end = end == std::string::npos ? File.size() : end + 1;
+        std::string line = File.substr(start, end - start);
+        start = end;
+
+        size_t first = line.find_first_not_of(" \t");
+        if (first != std::string::npos && line[first] == '[') {
+            is_player = strnicmp(line.c_str() + first, "[Other", 6) == 0;
+        } else if (is_player && first != std::string::npos && strnicmp(line.c_str() + first, "Ip", 2) == 0) {
+            size_t divider = line.find_first_not_of(" \t", first + 2);
+            if (divider != std::string::npos && line[divider] == '=') {
+                size_t value = line.find_first_not_of(" \t", divider + 1);
+                size_t last = line.find_last_not_of(" \t\r\n");
+                if (value != std::string::npos && value <= last) {
+                    line.replace(value, last - value + 1, _no_ip);
+                }
+            }
+        }
+        result += line;
+    }
+    return result;
+}
+
+bool SpawnerClass::Start_Playback(std::string const& settings)
+{
+    IsActive = true;
+    File = settings;
+
+    CCINIClass ini;
+    BufferStraw straw(File.data(), (int)File.size());
+    if (!ini.Load(straw, false) || !Read_Settings(ini)) {
+        return false;
+    }
+
+    if (!IsSinglePlayer) {
+        if (!Read_Players(ini)) {
+            return false;
+        }
+        Read_Houses(ini);
+    }
+    return true;
+}
+
+void SpawnerClass::Stop_Playback()
+{
+    bool const is_requested = IsRequested;
+    *this = SpawnerClass();
+    IsRequested = is_requested;
 }
 
 bool SpawnerClass::Read_Settings(CCINIClass& ini)

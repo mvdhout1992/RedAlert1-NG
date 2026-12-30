@@ -139,6 +139,11 @@ void GameOptionsClass::Process(void)
         if (Session.Play && (text == TXT_LOAD_MISSION || text == TXT_SAVE_MISSION || text == TXT_DELETE_MISSION)) {
             continue;
         }
+#ifdef FIXIT_VERSION_3
+        if (Session.Play && _constants[index].ID == BUTTON_DRAW) {
+            continue;
+        }
+#endif
 
         if ((Session.Type == GAME_SKIRMISH || Session.Type == GAME_INTERNET) && text == TXT_SAVE_MISSION) {
             continue;

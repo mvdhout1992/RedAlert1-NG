@@ -52,6 +52,11 @@
 #endif
 
 /*
+**	Renames a file, and replaces the one that already has the new name.
+*/
+bool Rename_File(char const* from, char const* to);
+
+/*
 **	This is the definition of the raw file class. It is derived from the abstract base FileClass
 **	and handles the interface to the low level DOS routines. This is the first class in the
 **	chain of derived file classes that actually performs a useful function. With this class,

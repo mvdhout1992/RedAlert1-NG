@@ -11,6 +11,7 @@ import argparse
 import os
 import struct
 import sys
+import zipfile
 
 import run
 
@@ -42,25 +43,33 @@ def main():
 
         # Change the checksum of one frame. The game has to report that, but not for a replay with the old
         # version number, which had another checksum.
-        with open(replay, "rb") as file:
-            data = bytearray(file.read())
-        position = data.rfind(struct.pack("<i", args.frames // 2))
+        with zipfile.ZipFile(replay) as archive:
+            entries = {name: archive.read(name) for name in archive.namelist()}
+        data = bytearray(entries["replay.bin"])
+        length = max(recorded.frames)  # The game can end early.
+        position = 0
+        for frame in range(1, length // 2 + 1):
+            position = data.index(struct.pack("<i", frame), position)
         data[position + 4] ^= 0xFF
         changed = os.path.join(runner.work, "changed", "RECORD.BIN")
         old = os.path.join(runner.work, "old", "RECORD.BIN")
-        for path, version in ((changed, 2), (old, 1)):
+        for path, version in ((changed, 3), (old, 2)):
             os.makedirs(os.path.dirname(path), exist_ok=True)
             struct.pack_into("<I", data, 4, version)
-            with open(path, "wb") as file:
-                file.write(data)
+            entries["replay.bin"] = bytes(data)
+            with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+                for name, content in entries.items():
+                    archive.writestr(name, content)
 
-        for name, source, is_reported in (
-            ("replay", replay, False),
-            ("replay with a wrong checksum", changed, True),
-            ("replay with a wrong checksum and the old version", old, False),
+        back = {"SeekFrom": length * 3 // 4, "SeekTo": length // 3}
+        for name, source, is_reported, extra in (
+            ("replay", replay, False, {}),
+            ("going back in a replay", replay, False, back),
+            ("replay with a wrong checksum", changed, True, {}),
+            ("replay with a wrong checksum and the old version", old, False, {}),
         ):
-            played = runner.play(f"{base}-play", [source], arguments=["-XY"], **settings)
-            problems = run.compare(recorded, played, 1)
+            played = runner.play(f"{base}-play", [source], arguments=["-XY"], **settings, **extra)
+            problems = run.compare(recorded, played, back["SeekTo"] if extra else 1)
             with open(os.path.join(played.path, "output.txt"), errors="replace") as file:
                 if ("out of sync" in file.read()) != is_reported:
                     problems.append("the difference was not reported" if is_reported else "a difference was reported")

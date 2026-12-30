@@ -71,6 +71,7 @@
 #include "factory.h"
 #include "carry.h"
 #include "common/framelimit.h"
+#include "common/xstraw.h"
 
 extern int PreserveVQAScreen;
 
@@ -2239,7 +2240,16 @@ bool Read_Scenario_INI(char* fname, bool)
     CCFileClass file(fname);
     //	file.Cache();
 
-    Keep_Scenario_File(file);
+    /*
+    ** A replay has its own copy of the map.
+    */
+    void const* map_data = NULL;
+    int map_size = 0;
+    if (Get_Playback_Map(fname, map_data, map_size)) {
+        Keep_Scenario_File(map_data, map_size);
+    } else {
+        Keep_Scenario_File(file);
+    }
     int result = Load_Scenario_File(ini);
     if (result == 0) {
         //		Mono_Printf("ini.Load failed");

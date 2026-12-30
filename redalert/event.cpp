@@ -46,6 +46,7 @@
 
 #include "function.h"
 #include "spawner.h"
+#include "replaybar.h"
 #include "msgbox.h"
 #include "event.h"
 
@@ -838,7 +839,12 @@ void EventClass::Execute(void)
     ** Give parting message while palette is fading to black.
     */
     case EXIT:
-        Exit_Session();
+        /*
+        **	A replay that is played back stops at its last frame.
+        */
+        if (!Is_Replay_Controlled()) {
+            Exit_Session();
+        }
         break;
 
     /*

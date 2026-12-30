@@ -53,6 +53,7 @@
     "  -MINIMIZED = Start minimized and keep running in the background.\r\n"                                           \
     "  -NOAUDIO  = Run without sound.\r\n"                                                                             \
     "  -NOINTRO  = Skip the startup movie.\r\n"                                                                        \
+    "  -LOCALHOST = Only play network games on this computer.\r\n"                                                     \
     "\r\n"
 #endif
 
@@ -95,6 +96,7 @@
     "  -MINIMIZED = Minimiert starten und im Hintergrund weiterlaufen.\r\n"                                            \
     "  -NOAUDIO  = Kein Ton.\r\n"                                                                                      \
     "  -NOINTRO  = Startfilm nicht abspielen.\r\n"                                                                     \
+    "  -LOCALHOST = Netzwerkspiele nur auf diesem Computer.\r\n"                                                       \
     "\r\n"
 #endif
 
@@ -138,5 +140,6 @@
     "  -MINIMIZED = D‚marrer r‚duit et continuer en arriŠre-plan.\r\n"                                                 \
     "  -NOAUDIO  = Jouer sans le son.\r\n"                                                                             \
     "  -NOINTRO  = Passer le film de d‚marrage.\r\n"                                                                   \
+    "  -LOCALHOST = Jeux en r‚seau sur cet ordinateur seulement.\r\n"                                                  \
     "\r\n"
 #endif

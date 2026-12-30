@@ -32,6 +32,7 @@
  * Functions:                                                                                  *
  *   Code_All_Pointers -- Code all pointers.                                                   *
  *   Decode_All_Pointers -- Decodes all pointers.                                              *
+ *   Get_All -- Retrieve all save game data from the straw.                                    *
  *   Get_Savefile_Info -- gets description, scenario #, house                                  *
  *   Load_Game -- loads a saved game                                                           *
  *   Load_MPlayer_Values -- Loads multiplayer-specific values                                  *
@@ -118,6 +119,11 @@ void Keep_Scenario_File(CCFileClass& file)
         }
         file.Close();
     }
+}
+
+void Keep_Scenario_File(void const* data, int size)
+{
+    ScenarioFile.assign((char const*)data, (char const*)data + size);
 }
 
 int Load_Scenario_File(CCINIClass& ini)
@@ -563,180 +569,21 @@ bool Save_Game(const char* file_name, const char* descr)
     return (true);
 }
 
-/***************************************************************************
- * Load_Game -- loads a saved game                                         *
- *                                                                         *
- * This routine loads the data in the same way it was saved out.           *
- *                                                                         *
- * Loading the Map:                                                        *
- *   - DisplayClass::Load() invokes CellClass's Load() for every cell      *
- *     that was saved.                                                     *
- * - The cell loads its own CellTrigger pointer.                           *
- *                                                                         *
- * Loading game objects:                                                   *
- * - IHeap's Load() routine loads the # of objects stored, and loads       *
- *   each object.                                                          *
- * - Triggers: Add themselves to the HouseTriggers if they're associated   *
- *   with a house                                                          *
- *                                                                         *
- * Loading the layers:                                                     *
- *     LayerClass::Load() reads the entire layer array to disk             *
- *                                                                         *
- * Loading the houses:                                                     *
- *   Each house is loaded in its entirety.                                 *
- *                                                                         *
- * Loading miscellaneous data:                                             *
- *   There are a lot of miscellaneous variables to load, such as the       *
- *     map's dimensions, the player's house, etc.                          *
- *                                                                         *
- * INPUT:                                                                  *
- *      id         numerical ID, for the file extension                    *
- *                                                                         *
- * OUTPUT:                                                                 *
- *      true = OK, false = error                                           *
- *                                                                         *
- * WARNINGS:                                                               *
- *      If this routine returns false, the entire game will be in an       *
- *      unknown state, so the scenario will have to be re-initialized.     *
- *                                                                         *
- * HISTORY:                                                                *
- *   12/28/1994 BR : Created. 						   								*
- *   1/20/97  V.Grippi Added expansion CD check                            *
- *=========================================================================*/
-bool Load_Game(int id)
+/***********************************************************************************************
+ * Get_All -- Retrieve all save game data from the straw.                                      *
+ *                                                                                             *
+ * INPUT:   straw    -- Reference to the straw that supplies the data that Put_All stored.     *
+ *                                                                                             *
+ *          load_net -- Set to whether the data has the multiplayer values.                    *
+ *                                                                                             *
+ *          has_extra_values -- Does the data have the values that older saved games lack?     *
+ *                                                                                             *
+ * OUTPUT:  bool; Was all data there?                                                          *
+ *                                                                                             *
+ * WARNINGS:   The scenario must have been cleared. The pointers must be decoded afterwards.   *
+ *=============================================================================================*/
+static bool Get_All(Straw& straw, int& load_net, bool has_extra_values)
 {
-    char name[_MAX_FNAME + _MAX_EXT];
-
-    /*
-    **	Generate the filename to load.  If 'id' is -1, it means save a
-    ** network/modem game; otherwise, use 'id' as the file extension.
-    */
-    if (id == -1) {
-        strcpy(name, NET_SAVE_FILE_NAME);
-        // load_net = 1;
-    } else {
-        sprintf(name, "SAVEGAME.%03d", id);
-    }
-    return Load_Game(name);
-}
-
-/*
-** Version that takes a file name instead. ST - 9/9/2019 11:13AM
-*/
-bool Load_Game(const char* file_name)
-{
-    int i;
-    unsigned scenario;
-    HousesType house;
-    char descr_buf[DESCRIP_MAX];
-    int load_net = 0; // 1 = save network/modem game
-
-    /*
-    **	Open the file
-    */
-    CDFileClass file(file_name);
-    if (!file.Is_Available()) {
-        return (false);
-    }
-
-    FileStraw fstraw(file);
-
-    Call_Back();
-#ifdef REMASTER_BUILD
-    /*
-    ** Load the DLLs variables first, in case we need to do something different based on version
-    */
-    if (RunningAsDLL) {
-        DLLLoad(fstraw);
-    }
-#endif
-    /*
-    **	Read & discard the save-game's header info
-    */
-    if (fstraw.Get(descr_buf, DESCRIP_MAX) != DESCRIP_MAX) {
-        return (false);
-    }
-
-    if (fstraw.Get(&scenario, sizeof(scenario)) != sizeof(scenario)) {
-        return (false);
-    }
-
-    if (fstraw.Get(&house, sizeof(house)) != sizeof(house)) {
-        return (false);
-    }
-
-    /*
-    **	Read in & verify the save-game ID code
-    */
-    unsigned int version;
-    if (fstraw.Get(&version, sizeof(version)) != sizeof(version)) {
-        return (false);
-    }
-    GameVersion = version;
-    if (!Is_Loadable_Version(version)) {
-        return (false);
-    }
-    /*
-    **	Get the message digest that is embedded in the file.
-    */
-    char digest[20];
-    fstraw.Get(digest, sizeof(digest));
-
-    /*
-    **	Remember the file position since we must seek back here to
-    **	perform the real saved game read.
-    */
-    int pos = file.Seek(0, SEEK_CUR);
-
-    /*
-    **	Pass the rest of the file through the hash straw so that
-    **	the digest can be compaired to the one in the file.
-    */
-    SHAStraw sha;
-    sha.Get_From(fstraw);
-    for (;;) {
-        if (sha.Get(_staging_buffer, sizeof(_staging_buffer)) != sizeof(_staging_buffer))
-            break;
-    }
-    char actual[20];
-    sha.Result(actual);
-    sha.Get_From(NULL);
-
-    Call_Back();
-
-    /*
-    **	Compare the two digests. If they differ then return a failure condition
-    **	before any damage could be done.
-    */
-    if (memcmp(actual, digest, sizeof(digest)) != 0) {
-        return (false);
-    }
-
-    /*
-    **	Set up the pipe so that the scenario data can be read.
-    */
-    file.Seek(pos, SEEK_SET);
-    BlowStraw bstraw(BlowStraw::DECRYPT);
-    LCWStraw straw(LCWStraw::DECOMPRESS, SAVE_BLOCK_SIZE);
-
-    bstraw.Key(&FastKey, BlowfishEngine::MAX_KEY_LENGTH);
-    bstraw.Get_From(fstraw);
-    straw.Get_From(bstraw);
-
-    /*
-    **	Clear the scenario so we start fresh; this calls the Init_Clear() routine
-    **	for the Map, and all object arrays.  It has the following important
-    **	effects:
-    **	- Every cell is cleared to 0's, via MapClass::Init_Clear()
-    **	- All heap elements' are cleared
-    **	- The Houses are Initialized, which also clears their HouseTriggers
-    **	  array
-    **	- The map's Layers & Logic Layer are cleared to empty
-    **	- The list of currently-selected objects is cleared
-    */
-    Stop_Recording();
-    Clear_Scenario();
-
     /*
     **	Load the scenario global information.
     */
@@ -854,7 +701,7 @@ bool Load_Game(const char* file_name)
         }
     }
 
-    for (i = 0; i < LAYER_COUNT; i++) {
+    for (int i = 0; i < LAYER_COUNT; i++) {
         Map.Layer[i].Load(straw);
     }
 
@@ -918,12 +765,219 @@ bool Load_Game(const char* file_name)
     }
 
     ScenarioFile.clear();
-    if (version - SAVEGAME_VERSION >= SAVEGAME_REVISION_EXTRA) {
-        if (!Load_Extra_Values(straw)) {
-            return (false);
-        }
-    } else {
+    if (!has_extra_values) {
         Clear_Extra_Values();
+        return (true);
+    }
+    return (Load_Extra_Values(straw));
+}
+
+/***********************************************************************************************
+ * Save_Snapshot -- Stores the game, to continue exactly from there with Load_Snapshot.        *
+ *                                                                                             *
+ *    Unlike with a saved game, only the same process can load it, while it plays the same     *
+ *    scenario. In turn nothing about the game changes, so a replay stays in sync.             *
+ *                                                                                             *
+ * INPUT:   dest  -- The pipe to store the data to.                                            *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+void Save_Snapshot(Pipe& dest)
+{
+    Code_All_Pointers();
+    Put_All(dest, 0);
+    Decode_All_Pointers();
+}
+
+void Load_Snapshot(Straw& source)
+{
+    int load_net = 0;
+
+    Clear_Scenario();
+    Get_All(source, load_net, true);
+    Decode_All_Pointers();
+    Map.Init_IO();
+    Map.Flag_To_Redraw(true);
+    ScenarioInit = 0;
+}
+
+/***************************************************************************
+ * Load_Game -- loads a saved game                                         *
+ *                                                                         *
+ * This routine loads the data in the same way it was saved out.           *
+ *                                                                         *
+ * Loading the Map:                                                        *
+ *   - DisplayClass::Load() invokes CellClass's Load() for every cell      *
+ *     that was saved.                                                     *
+ * - The cell loads its own CellTrigger pointer.                           *
+ *                                                                         *
+ * Loading game objects:                                                   *
+ * - IHeap's Load() routine loads the # of objects stored, and loads       *
+ *   each object.                                                          *
+ * - Triggers: Add themselves to the HouseTriggers if they're associated   *
+ *   with a house                                                          *
+ *                                                                         *
+ * Loading the layers:                                                     *
+ *     LayerClass::Load() reads the entire layer array to disk             *
+ *                                                                         *
+ * Loading the houses:                                                     *
+ *   Each house is loaded in its entirety.                                 *
+ *                                                                         *
+ * Loading miscellaneous data:                                             *
+ *   There are a lot of miscellaneous variables to load, such as the       *
+ *     map's dimensions, the player's house, etc.                          *
+ *                                                                         *
+ * INPUT:                                                                  *
+ *      id         numerical ID, for the file extension                    *
+ *                                                                         *
+ * OUTPUT:                                                                 *
+ *      true = OK, false = error                                           *
+ *                                                                         *
+ * WARNINGS:                                                               *
+ *      If this routine returns false, the entire game will be in an       *
+ *      unknown state, so the scenario will have to be re-initialized.     *
+ *                                                                         *
+ * HISTORY:                                                                *
+ *   12/28/1994 BR : Created. 						   								*
+ *   1/20/97  V.Grippi Added expansion CD check                            *
+ *=========================================================================*/
+bool Load_Game(int id)
+{
+    char name[_MAX_FNAME + _MAX_EXT];
+
+    /*
+    **	Generate the filename to load.  If 'id' is -1, it means save a
+    ** network/modem game; otherwise, use 'id' as the file extension.
+    */
+    if (id == -1) {
+        strcpy(name, NET_SAVE_FILE_NAME);
+        // load_net = 1;
+    } else {
+        sprintf(name, "SAVEGAME.%03d", id);
+    }
+    return Load_Game(name);
+}
+
+/*
+** Version that takes a file name instead. ST - 9/9/2019 11:13AM
+*/
+bool Load_Game(const char* file_name)
+{
+    unsigned scenario;
+    HousesType house;
+    char descr_buf[DESCRIP_MAX];
+    int load_net = 0; // 1 = save network/modem game
+
+    /*
+    **	Open the file
+    */
+    CDFileClass file(file_name);
+    if (!file.Is_Available()) {
+        return (false);
+    }
+
+    FileStraw fstraw(file);
+
+    Call_Back();
+#ifdef REMASTER_BUILD
+    /*
+    ** Load the DLLs variables first, in case we need to do something different based on version
+    */
+    if (RunningAsDLL) {
+        DLLLoad(fstraw);
+    }
+#endif
+    /*
+    **	Read & discard the save-game's header info
+    */
+    if (fstraw.Get(descr_buf, DESCRIP_MAX) != DESCRIP_MAX) {
+        return (false);
+    }
+
+    if (fstraw.Get(&scenario, sizeof(scenario)) != sizeof(scenario)) {
+        return (false);
+    }
+
+    if (fstraw.Get(&house, sizeof(house)) != sizeof(house)) {
+        return (false);
+    }
+
+    /*
+    **	Read in & verify the save-game ID code
+    */
+    unsigned int version;
+    if (fstraw.Get(&version, sizeof(version)) != sizeof(version)) {
+        return (false);
+    }
+    GameVersion = version;
+    if (!Is_Loadable_Version(version)) {
+        return (false);
+    }
+    /*
+    **	Get the message digest that is embedded in the file.
+    */
+    char digest[20];
+    fstraw.Get(digest, sizeof(digest));
+
+    /*
+    **	Remember the file position since we must seek back here to
+    **	perform the real saved game read.
+    */
+    int pos = file.Seek(0, SEEK_CUR);
+
+    /*
+    **	Pass the rest of the file through the hash straw so that
+    **	the digest can be compaired to the one in the file.
+    */
+    SHAStraw sha;
+    sha.Get_From(fstraw);
+    for (;;) {
+        if (sha.Get(_staging_buffer, sizeof(_staging_buffer)) != sizeof(_staging_buffer))
+            break;
+    }
+    char actual[20];
+    sha.Result(actual);
+    sha.Get_From(NULL);
+
+    Call_Back();
+
+    /*
+    **	Compare the two digests. If they differ then return a failure condition
+    **	before any damage could be done.
+    */
+    if (memcmp(actual, digest, sizeof(digest)) != 0) {
+        return (false);
+    }
+
+    /*
+    **	Set up the pipe so that the scenario data can be read.
+    */
+    file.Seek(pos, SEEK_SET);
+    BlowStraw bstraw(BlowStraw::DECRYPT);
+    LCWStraw straw(LCWStraw::DECOMPRESS, SAVE_BLOCK_SIZE);
+
+    bstraw.Key(&FastKey, BlowfishEngine::MAX_KEY_LENGTH);
+    bstraw.Get_From(fstraw);
+    straw.Get_From(bstraw);
+
+    /*
+    **	Clear the scenario so we start fresh; this calls the Init_Clear() routine
+    **	for the Map, and all object arrays.  It has the following important
+    **	effects:
+    **	- Every cell is cleared to 0's, via MapClass::Init_Clear()
+    **	- All heap elements' are cleared
+    **	- The Houses are Initialized, which also clears their HouseTriggers
+    **	  array
+    **	- The map's Layers & Logic Layer are cleared to empty
+    **	- The list of currently-selected objects is cleared
+    */
+    Stop_Recording();
+    Clear_Scenario();
+
+    if (!Get_All(straw, load_net, version - SAVEGAME_VERSION >= SAVEGAME_REVISION_EXTRA)) {
+        return (false);
     }
 
     file.Close();

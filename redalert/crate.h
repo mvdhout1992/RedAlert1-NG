@@ -44,9 +44,12 @@ class CrateClass
     friend class GameChecksumClass;
 
 public:
+    /*
+    ** This is also used for the map of a saved game after it has been read, so it must leave the crate
+    ** alone. Init() is called when a scenario is started.
+    */
     CrateClass(void)
         : Timer(NoInitClass())
-        , Cell(-1)
     {
     }
     void Init(void)

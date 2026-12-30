@@ -2416,7 +2416,17 @@ bool UnitClass::Harvesting(void)
         //		int reducer = (ptr->OverlayData % 6) + 1;
         int reducer = 1;
         OverlayType overlay = ptr->Overlay;
+        int people = ptr->Soylent_Count();
         reducer = ptr->Reduce_Tiberium(min(reducer, Rule.BailCount - Tiberium));
+
+        /*
+        **	With the "Soylent Green" cheat, the people that are harvested die like any other
+        **	civilian. This must not use the random numbers of the game logic, since the cheat
+        **	can be on for only some of the players.
+        */
+        if (ptr->Soylent_Count() < people && ptr->Is_Mapped(PlayerPtr)) {
+            Sound_Effect(Sim_Random_Pick(VOC_SCREAM1, VOC_SCREAM11), Coord);
+        }
         Tiberium += reducer;
         switch (overlay) {
         case OVERLAY_GOLD1:

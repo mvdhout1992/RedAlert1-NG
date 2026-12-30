@@ -42,6 +42,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "replaybar.h"
 
 /***************************************************************************
 **	Controls what special effects may occur on the sound effect.
@@ -418,7 +419,8 @@ int Sound_Effect(VocType voc, fixed volume, int variation, signed short pan_valu
 #else
     char name[_MAX_FNAME + _MAX_EXT]; // Working filename of sound effect.
 
-    if (Debug_Quiet || Options.Volume == 0 || voc == VOC_NONE || !SoundOn || SampleType == SAMPLE_NONE) {
+    if (Debug_Quiet || Options.Volume == 0 || voc == VOC_NONE || !SoundOn || SampleType == SAMPLE_NONE
+        || Is_Replay_Seeking()) {
         return (-1);
     }
 
@@ -681,7 +683,7 @@ void Speak(VoxType voice, HouseClass* house, COORDINATE coord)
     }
 #else
     if (!Debug_Quiet && Options.Volume != 0 && SampleType != 0 && voice != VOX_NONE && voice != SpeakQueue
-        && voice != CurrentVoice && SpeakQueue == VOX_NONE) {
+        && voice != CurrentVoice && SpeakQueue == VOX_NONE && !Is_Replay_Seeking()) {
         SpeakQueue = voice;
         Speak_AI();
     }

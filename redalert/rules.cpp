@@ -596,37 +596,7 @@ bool RulesClass::Recharge(CCINIClass& ini)
  *=============================================================================================*/
 bool RulesClass::Heap_Maximums(CCINIClass& ini)
 {
-    /*
-    **	Heap maximum values.
-    */
-    static char const* const MAXIMUMS = "Maximums";
-    if (ini.Is_Present(MAXIMUMS)) {
-        MaxPlayers = ini.Get_Int(MAXIMUMS, "Players", MaxPlayers);
-        AircraftMax = ini.Get_Int(MAXIMUMS, "Aircraft", AircraftMax);
-        AnimMax = ini.Get_Int(MAXIMUMS, "Anim", AnimMax);
-        BuildingMax = ini.Get_Int(MAXIMUMS, "Building", BuildingMax);
-        BulletMax = ini.Get_Int(MAXIMUMS, "Bullet", BulletMax);
-        FactoryMax = ini.Get_Int(MAXIMUMS, "Factory", FactoryMax);
-        InfantryMax = ini.Get_Int(MAXIMUMS, "Infantry", InfantryMax);
-        OverlayMax = ini.Get_Int(MAXIMUMS, "Overlay", OverlayMax);
-        SmudgeMax = ini.Get_Int(MAXIMUMS, "Smudge", SmudgeMax);
-        TeamMax = ini.Get_Int(MAXIMUMS, "Team", TeamMax);
-        TeamTypeMax = ini.Get_Int(MAXIMUMS, "TeamType", TeamTypeMax);
-        TemplateMax = ini.Get_Int(MAXIMUMS, "Template", TemplateMax);
-        TerrainMax = ini.Get_Int(MAXIMUMS, "Terrain", TerrainMax);
-        TriggerMax = ini.Get_Int(MAXIMUMS, "Trigger", TriggerMax);
-        UnitMax = ini.Get_Int(MAXIMUMS, "Unit", UnitMax);
-        VesselMax = ini.Get_Int(MAXIMUMS, "Vessel", VesselMax);
-        ProjectileMax = ini.Get_Int(MAXIMUMS, "Projectile", ProjectileMax);
-        WeaponMax = ini.Get_Int(MAXIMUMS, "Weapon", WeaponMax);
-        WarheadMax = ini.Get_Int(MAXIMUMS, "Warhead", WarheadMax);
-        TrigTypeMax = ini.Get_Int(MAXIMUMS, "TrigType", TrigTypeMax);
-    }
-
-    /*
-    **	Special case: double maximum animations to accomodate lots of action
-    */
-    AnimMax = max(AnimMax, 200);
+    Object_Maximums(ini);
 
     /*
     **	Any heaps that use the maximums that were just loaded, must
@@ -699,6 +669,44 @@ bool RulesClass::Heap_Maximums(CCINIClass& ini)
 #endif
 
     return (true);
+}
+
+/*
+**	Fetches the maximum heap sizes, without changing the heaps.
+*/
+void RulesClass::Object_Maximums(CCINIClass& ini)
+{
+    /*
+    **	Heap maximum values.
+    */
+    static char const* const MAXIMUMS = "Maximums";
+    if (ini.Is_Present(MAXIMUMS)) {
+        MaxPlayers = ini.Get_Int(MAXIMUMS, "Players", MaxPlayers);
+        AircraftMax = ini.Get_Int(MAXIMUMS, "Aircraft", AircraftMax);
+        AnimMax = ini.Get_Int(MAXIMUMS, "Anim", AnimMax);
+        BuildingMax = ini.Get_Int(MAXIMUMS, "Building", BuildingMax);
+        BulletMax = ini.Get_Int(MAXIMUMS, "Bullet", BulletMax);
+        FactoryMax = ini.Get_Int(MAXIMUMS, "Factory", FactoryMax);
+        InfantryMax = ini.Get_Int(MAXIMUMS, "Infantry", InfantryMax);
+        OverlayMax = ini.Get_Int(MAXIMUMS, "Overlay", OverlayMax);
+        SmudgeMax = ini.Get_Int(MAXIMUMS, "Smudge", SmudgeMax);
+        TeamMax = ini.Get_Int(MAXIMUMS, "Team", TeamMax);
+        TeamTypeMax = ini.Get_Int(MAXIMUMS, "TeamType", TeamTypeMax);
+        TemplateMax = ini.Get_Int(MAXIMUMS, "Template", TemplateMax);
+        TerrainMax = ini.Get_Int(MAXIMUMS, "Terrain", TerrainMax);
+        TriggerMax = ini.Get_Int(MAXIMUMS, "Trigger", TriggerMax);
+        UnitMax = ini.Get_Int(MAXIMUMS, "Unit", UnitMax);
+        VesselMax = ini.Get_Int(MAXIMUMS, "Vessel", VesselMax);
+        ProjectileMax = ini.Get_Int(MAXIMUMS, "Projectile", ProjectileMax);
+        WeaponMax = ini.Get_Int(MAXIMUMS, "Weapon", WeaponMax);
+        WarheadMax = ini.Get_Int(MAXIMUMS, "Warhead", WarheadMax);
+        TrigTypeMax = ini.Get_Int(MAXIMUMS, "TrigType", TrigTypeMax);
+    }
+
+    /*
+    **	Special case: double maximum animations to accomodate lots of action
+    */
+    AnimMax = max(AnimMax, 200);
 }
 
 /***********************************************************************************************

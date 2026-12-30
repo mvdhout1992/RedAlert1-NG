@@ -247,6 +247,12 @@ void Read_Scenario_Rules(CCINIClass& ini)
     }
 #endif
 
+    /*
+    **	A replay can have rules with other maximums, which the heaps have been changed to.
+    */
+    Rule.Object_Maximums(RuleINI);
+    Rule.Object_Maximums(AftermathINI);
+
     Read_Rules(RuleINI);
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98 - Except does this _change_ any rules, or just add to them? - Just adds.
     Read_Rules(AftermathINI);

@@ -70,6 +70,11 @@ public:
         return Open(rights);
     };
     virtual int Open(int rights = READ);
+
+    /*
+    **	Opens data in memory for reading instead of the file. The data must exist until the file is closed.
+    */
+    void Open_Data(void* data, int size);
     virtual int Read(void* buffer, int size);
     virtual int Seek(int pos, int dir = SEEK_CUR);
     virtual int Size(void);

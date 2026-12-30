@@ -25,6 +25,7 @@ public:
     void After_Frame(void);
     void Finish(char const* reason);
     void Hide_Radio(class RadioClass* radio);
+    void Hide_Redraw(class FactoryClass* factory);
 };
 
 extern SaveTestClass SaveTest;

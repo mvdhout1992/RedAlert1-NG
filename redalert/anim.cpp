@@ -54,6 +54,7 @@
 
 #include "function.h"
 #include "keyframe.h"
+#include "replaybar.h"
 #define VIC 1
 
 /***********************************************************************************************
@@ -1286,7 +1287,9 @@ void AnimClass::Do_Atom_Damage(HousesType ownerhouse, CELL cell)
         radius = 4;
         rawdamage = Rule.AtomDamage;
 #ifndef REMASTER_BUILD
-        WhitePalette.Set(FADE_PALETTE_SLOW, Call_Back); //TO_FIX. ST 5/8/2019
+        if (!Is_Replay_Seeking()) {
+            WhitePalette.Set(FADE_PALETTE_SLOW, Call_Back); //TO_FIX. ST 5/8/2019
+        }
 #endif
     } else {
         radius = 3;
@@ -1297,7 +1300,9 @@ void AnimClass::Do_Atom_Damage(HousesType ownerhouse, CELL cell)
     Shake_The_Screen(3);
     if (Session.Type == GAME_NORMAL) {
 #ifndef REMASTER_BUILD
-        GamePalette.Set(FADE_PALETTE_SLOW, Call_Back); //TO_FIX. ST 5/8/2019
+        if (!Is_Replay_Seeking()) {
+            GamePalette.Set(FADE_PALETTE_SLOW, Call_Back); //TO_FIX. ST 5/8/2019
+        }
 #endif
     }
 #endif

@@ -669,17 +669,17 @@ public:
         , RepairTimer(x)
         , AlertTime(x)
         , BorrowedTime(x)
+        , ScreenShakeTime(x)
         , Attack(x)
         , AITimer(x)
         , DamageTime(x)
         , TeamTime(x)
         , TriggerTime(x)
+        , VisibleCredits(x)
         , SpeakAttackDelay(x)
         , SpeakPowerDelay(x)
         , SpeakMoneyDelay(x)
-        , SpeakMaxedDelay(x)
-        , ScreenShakeTime(x)
-        , VisibleCredits(x){};
+        , SpeakMaxedDelay(x){};
     ~HouseClass(void);
     operator HousesType(void) const;
 

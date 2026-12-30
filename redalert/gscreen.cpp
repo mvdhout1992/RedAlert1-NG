@@ -45,6 +45,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "replaybar.h"
 
 GadgetClass* GScreenClass::Buttons = 0;
 
@@ -249,6 +250,14 @@ void GScreenClass::Input(KeyNumType& key, int& x, int& y)
     x = Get_Mouse_X();
     y = Get_Mouse_Y();
 
+#ifndef REMASTER_BUILD
+    if (Replay_Bar_Mouse(x, y)) {
+        key = KN_NONE;
+        AI(key, x, y);
+        return;
+    }
+#endif
+
     if (Buttons != NULL) {
 
         /*
@@ -366,6 +375,9 @@ void GScreenClass::Render(void)
 
         GraphicViewPortClass* oldpage = Set_Logic_Page(HidPage);
 
+#ifndef REMASTER_BUILD
+        Undraw_Replay_Bar();
+#endif
         Draw_It(IsToRedraw);
 
         if (Buttons)
@@ -391,6 +403,7 @@ void GScreenClass::Render(void)
         Session.Messages.Draw();
 
 #ifndef REMASTER_BUILD
+        Draw_Replay_Bar();
         Blit_Display();
 #endif
         IsToUpdate = false;

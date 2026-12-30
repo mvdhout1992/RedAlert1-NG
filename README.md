@@ -136,7 +136,31 @@ The sidebar gets more rows on a higher screen if the art for it is present, for 
 
 #### Replays in VanillaRA
 
-Every campaign, skirmish and multiplayer game that is started from the menu is recorded to a `game-<date>-<time>.replay` file in the directory of the save games. To play one back, choose _Load Game/Replay_ in the main menu. Each mission or restart gets its own file, and a recording ends when a saved game is loaded.
+Every campaign, skirmish and multiplayer game, whether it is started from the menu or by a client, is recorded to a `game-<date>-<time>.replay` file in the directory of the save games. To play one back, choose _Load Game/Replay_ in the main menu. Each mission or restart gets its own file, and a recording ends when a saved game is loaded.
+
+A bar at the bottom of the map controls the playback. Click or drag its track to go to any moment, forward or back. The keys are:
+
+| Key | Action |
+| --- | --- |
+| `Space` | Pause or continue, and start over at the end |
+| `-` and `=` | Play slower or faster, from 1/4x to 8x |
+| `,` and `.` | Go 15 seconds back or forward. `.` plays a single frame while paused |
+| `Home` and `End` | Go to the start or the end |
+| `T` | Show or hide the money, kills, units and buildings of each player |
+| `H` | Show or hide the bar |
+
+A `.replay` file is an ordinary, compressed zip archive. Rename it to `.zip` to open it in a program that goes by the extension. It has these files:
+
+| File | Contents |
+| --- | --- |
+| The map, such as `scm01ea.ini` | Playing back uses this copy, so you don't need the map yourself |
+| `spawn.ini` | Only if a client started the game, see below. The IP addresses of the other players are replaced by `0.0.0.0` |
+| `spawn.xdp` and `spawnam.xdp` | The rules, if the client supplied them |
+| `replay.bin` | The recorded game, with the CRC-32 checksums of the map and `spawn.ini` |
+
+The game checks all the checksums, and doesn't play back a replay in which something was changed. If your own rules differ from those of the replay, the game warns that it may not play back correctly.
+
+The replay is compressed when the game ends. If the game crashes, the replay isn't a complete archive, but the game can still play it back.
 
 Replays only work with the version of the game that recorded them. To turn off recording, set `AutoSaveReplays` in `redalert.ini`:
 
@@ -144,6 +168,12 @@ Replays only work with the version of the game that recorded them. To turn off r
 [Options]
 AutoSaveReplays=no
 ```
+
+#### Soylent Green in VanillaRA
+
+The Soylent Green cheat of the PlayStation version turns ore into civilians, which scream when a harvester collects them. Right click these sidebar buttons in order during a game: Repair, Sell, Map, Map, Sell, Repair. They stand in for the X, O, triangle, triangle, O, X of the PlayStation. A beep confirms the code, and entering it again turns the cheat off.
+
+It only changes what you see and hear. Gems, the value of the ore and the radar stay the same, and it does not put network games or recordings out of sync.
 
 #### Testing saved games and multiplayer
 
@@ -157,20 +187,22 @@ AutoSaveReplays=no
 - The rules come from `spawn.xdp` and `spawnam.xdp` if those files exist, instead of `rules.ini` and `aftrmath.ini`.
 - Network games connect directly, or through a CnCNet tunnel if the `[Tunnel]` section has an address. All players need this version of the game. It can't play together with the original game.
 - The results of a multiplayer game are written to `stats.dmp`.
-- Cooperative maps with `IsCoopMode=yes` are supported, see [docs/coop-mode.md](docs/coop-mode.md). Recordings and saved multiplayer games are not.
+- Cooperative maps with `IsCoopMode=yes` are supported, see [docs/coop-mode.md](docs/coop-mode.md). Saved multiplayer games are not.
+- The game is recorded as a replay, which can be played back from the menu without the client.
 
 #### Running VanillaRA in the background
 
 VanillaRA keeps running, with sound, when it is minimized or another window has the focus. This needs an SDL build.
 
-Three command line switches let VanillaRA run without getting in the way, for example during automated testing:
+Four command line switches let VanillaRA run without getting in the way, for example during automated testing:
 
 - `-MINIMIZED` starts the game in a minimized window without taking the focus. It overrides fullscreen for that run without changing `redalert.ini`. It needs an SDL3 build.
 - `-NOAUDIO` runs the game without sound and without opening an audio device.
 - `-NOINTRO` skips the startup movie and goes straight to the main menu. On a first run, when `PlayIntro` in `redalert.ini` is not `no` yet, it also skips the automatic start of the first mission and leaves `PlayIntro` as it is. Mission movies still play.
+- `-LOCALHOST` binds the network socket to `127.0.0.1`, so that Windows Firewall does not ask for permission. Network games then only work between copies of the game on the same computer, started with `-SPAWN` and without a tunnel.
 
 ```sh
-vanillara -MINIMIZED -NOAUDIO -NOINTRO
+vanillara -MINIMIZED -NOAUDIO -NOINTRO -LOCALHOST
 ```
 
 ### Remastered

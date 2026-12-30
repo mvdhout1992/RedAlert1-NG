@@ -22,11 +22,22 @@
 #include "common/file.h"
 #include "common/framelimit.h"
 #include "common/paths.h"
+#include "common/xstraw.h"
+#include "common/zipfile.h"
+#include <stdlib.h>
 #include <time.h>
 #include <string>
 #include <vector>
 
 #define COMMAND_LINE_REPLAY_NAME "RECORD.BIN"
+
+/*
+** A replay is a zip archive. Besides these it has the map, under its own name.
+*/
+#define REPLAY_ENTRY          "replay.bin"
+#define SPAWN_ENTRY           "spawn.ini"
+#define RULES_ENTRY           "spawn.xdp"
+#define AFTERMATH_RULES_ENTRY "spawnam.xdp"
 
 struct ReplayHeaderType
 {
@@ -35,14 +46,19 @@ struct ReplayHeaderType
     unsigned int EventSize;
     unsigned int PlayerSize;
     char ScenarioName[_MAX_FNAME + _MAX_EXT];
+    unsigned int MapCRC;
+    unsigned int SpawnCRC; // Only if the game was started by the spawner.
+    unsigned int IsSpawned;
+    unsigned int RulesID;
+    unsigned int AftermathRulesID;
 };
 
 static char const ReplayMagic[4] = {'R', 'A', 'R', 'P'};
 /*
-** Version 1 has another checksum of the game, so those replays play without a check.
+** Version 2 has another checksum of the game, so those replays play without a check.
 */
-static unsigned int const REPLAY_VERSION_OLD_CHECKSUM = 1;
-static unsigned int const REPLAY_VERSION = 2;
+static unsigned int const REPLAY_VERSION_OLD_CHECKSUM = 2;
+static unsigned int const REPLAY_VERSION = 3;
 
 /*
 ** Is the current file one that was named by Start_Recording()?
@@ -56,12 +72,32 @@ static bool HasPlaybackFrame = false;
 static ReplayFrameType PlaybackFrame;
 
 /*
+** What is in the replay that is being recorded.
+*/
+static ZipEntriesType RecordEntries;
+
+/*
+** The recorded data and the map of the replay that is being played back. The file reads from the data.
+*/
+static std::string PlaybackData;
+static std::string PlaybackMapName;
+static std::string PlaybackMap;
+
+/*
+** Did the replay come with its own rules or settings of the spawner?
+*/
+static bool HasPlaybackRules = false;
+static bool HasPlaybackSpawner = false;
+
+/*
 ** Settings of the user that a replay changes.
 */
 static unsigned int SavedGameSpeed;
 static SpecialClass SavedSpecial;
 static bool SavedAntsEnabled;
 static bool SavedAttract;
+static int SavedCustomSeed;
+static int SavedUnitBuildPenalty;
 
 /*
 ** Reads or writes the state that a scenario is started with.
@@ -157,11 +193,23 @@ static bool Transfer_Scenario_State(CCFileClass& file, bool write, bool& is_cont
     return ok;
 }
 
-static bool Read_Header(CCFileClass& file, ReplayHeaderType& header)
+/*
+** Reads the list of files in a replay and its header.
+*/
+static bool Read_Header(CCFileClass& file, ZipEntriesType& entries, ReplayHeaderType& header)
 {
-    if (!Transfer(file, false, header) || memcmp(header.Magic, ReplayMagic, sizeof(header.Magic)) != 0
-        || header.Version < REPLAY_VERSION_OLD_CHECKSUM
-        || header.Version > REPLAY_VERSION || header.EventSize != sizeof(EventClass)
+    if (!Zip_Read_Entries(file, entries)) {
+        return false;
+    }
+
+    ZipEntryType const* data = Zip_Find_Entry(entries, REPLAY_ENTRY);
+    if (data == NULL) {
+        return false;
+    }
+
+    if (!Zip_Read_Entry_Start(file, *data, &header, sizeof(header)) || memcmp(header.Magic, ReplayMagic, sizeof(header.Magic)) != 0
+        || header.Version < REPLAY_VERSION_OLD_CHECKSUM || header.Version > REPLAY_VERSION
+        || header.EventSize != sizeof(EventClass)
         || header.PlayerSize != sizeof(NodeNameType)) {
         return false;
     }
@@ -169,18 +217,125 @@ static bool Read_Header(CCFileClass& file, ReplayHeaderType& header)
     return true;
 }
 
+/*
+** The name of a file in the replay has no path.
+*/
+static std::string Entry_Name(char const* filename)
+{
+    std::string name = filename;
+    size_t slash = name.find_last_of("/\\:");
+    return slash == std::string::npos ? name : name.substr(slash + 1);
+}
+
+static bool Read_Whole_File(char const* filename, std::string& data)
+{
+    CCFileClass file(filename);
+    if (!file.Is_Available() || !file.Open(READ)) {
+        return false;
+    }
+    int const size = file.Size();
+    data.assign(size, '\0');
+    return size > 0 && file.Read(&data[0], size) == size;
+}
+
+static bool Add_Entry(char const* name, std::string const& data)
+{
+    return Zip_Add_Entry(Session.RecordFile, RecordEntries, name, data.data(), (int)data.size());
+}
+
+/*
+** Adds the rules that the client supplied for this game.
+*/
+static bool Add_Spawner_Rules(char const* filename, char const* entry)
+{
+    std::string data;
+    return _stricmp(filename, entry) != 0 || (Read_Whole_File(filename, data) && Add_Entry(entry, data));
+}
+
+/*
+** Writes everything up to the events.
+*/
+static bool Begin_Replay(std::string const& map, bool is_continued)
+{
+    std::string const spawn_ini = Spawner.IsActive ? Spawner.Shareable_Settings() : "";
+
+    ReplayHeaderType header;
+    memset(&header, 0, sizeof(header));
+    memcpy(header.Magic, ReplayMagic, sizeof(header.Magic));
+    header.Version = REPLAY_VERSION;
+    header.EventSize = sizeof(EventClass);
+    header.PlayerSize = sizeof(NodeNameType);
+    strncpy(header.ScenarioName, Scen.ScenarioName, sizeof(header.ScenarioName) - 1);
+    header.MapCRC = Zip_CRC(map.data(), (int)map.size());
+    header.SpawnCRC = Zip_CRC(spawn_ini.data(), (int)spawn_ini.size());
+    header.IsSpawned = Spawner.IsActive;
+    header.RulesID = RuleINI.Get_Unique_ID();
+    header.AftermathRulesID = AftermathINI.Get_Unique_ID();
+
+    RecordEntries.clear();
+    if (!Session.RecordFile.Open(WRITE) || !Add_Entry(Entry_Name(Scen.ScenarioName).c_str(), map)) {
+        return false;
+    }
+    if (Spawner.IsActive
+        && (!Add_Entry(SPAWN_ENTRY, spawn_ini) || !Add_Spawner_Rules(Spawner.Rules_Filename(), RULES_ENTRY)
+            || !Add_Spawner_Rules(Spawner.Aftermath_Rules_Filename(), AFTERMATH_RULES_ENTRY))) {
+        return false;
+    }
+    return Zip_Begin_Entry(Session.RecordFile, RecordEntries, REPLAY_ENTRY)
+           && Transfer(Session.RecordFile, true, header)
+           && Transfer_Scenario_State(Session.RecordFile, true, is_continued);
+}
+
+static bool Copy_Replay(char const* from, char const* to)
+{
+    CCFileClass source(from);
+    CCFileClass target(to);
+    ZipEntriesType entries;
+    ZipEntriesType copies;
+
+    if (!source.Open(READ) || !Zip_Read_Entries(source, entries) || !target.Open(WRITE)) {
+        return false;
+    }
+    for (size_t index = 0; index < entries.size(); index++) {
+        std::string data;
+        if (!Zip_Read_Entry(source, entries[index], data)
+            || !Zip_Add_Entry(target, copies, entries[index].Name.c_str(), data.data(), (int)data.size())) {
+            return false;
+        }
+    }
+    if (!Zip_Finish(target, copies)) {
+        return false;
+    }
+    target.Close();
+
+    /*
+    ** Make sure that it was really written, because it replaces the original.
+    */
+    std::string data;
+    return target.Open(READ) && Zip_Read_Entries(target, entries) && entries.size() == copies.size()
+           && entries.back().IsFinished && Zip_Read_Entry(target, entries.back(), data);
+}
+
+/*
+** Replaces the recorded file by a complete zip archive with the recorded data compressed. If that fails or never
+** happens, the game can still play it back.
+*/
+static void Finish_Replay(void)
+{
+    std::string const name = Session.RecordFile.File_Name();
+    std::string const copy = name + ".tmp";
+
+    Session.RecordFile.Close();
+    if (!Copy_Replay(name.c_str(), copy.c_str()) || !Rename_File(copy.c_str(), name.c_str())) {
+        DBG_WARN("Could not finish replay '%s'", name.c_str());
+        RawFileClass(copy.c_str()).Delete();
+    }
+}
+
 void Start_Recording(bool is_continued)
 {
 #ifndef REMASTER_BUILD
     if (Session.Play || Debug_Map) {
-        return;
-    }
-
-    /*
-    ** The settings from SPAWN.INI that affect the game aren't part of a replay.
-    */
-    if (Spawner.IsActive) {
-        Stop_Recording();
         return;
     }
 
@@ -208,16 +363,17 @@ void Start_Recording(bool is_continued)
         IsAutoSaved = true;
     }
 
-    ReplayHeaderType header;
-    memset(&header, 0, sizeof(header));
-    memcpy(header.Magic, ReplayMagic, sizeof(header.Magic));
-    header.Version = REPLAY_VERSION;
-    header.EventSize = sizeof(EventClass);
-    header.PlayerSize = sizeof(NodeNameType);
-    strncpy(header.ScenarioName, Scen.ScenarioName, sizeof(header.ScenarioName) - 1);
+    /*
+    ** Finish the replay too if the player closes the window.
+    */
+    static bool _is_registered = false;
+    if (!_is_registered) {
+        _is_registered = true;
+        atexit(Stop_Recording);
+    }
 
-    if (!Session.RecordFile.Open(WRITE) || !Transfer(Session.RecordFile, true, header)
-        || !Transfer_Scenario_State(Session.RecordFile, true, is_continued)) {
+    std::string map;
+    if (!Read_Whole_File(Scen.ScenarioName, map) || !Begin_Replay(map, is_continued)) {
         DBG_WARN("Could not write replay '%s'", Session.RecordFile.File_Name());
         Stop_Recording();
     }
@@ -227,6 +383,10 @@ void Start_Recording(bool is_continued)
 void Stop_Recording(void)
 {
     if (Session.Record) {
+        if (Session.RecordFile.Is_Open()) {
+            Finish_Replay();
+        }
+        RecordEntries.clear();
         Session.RecordFile.Close();
         Session.RecordFile.Set_Name(COMMAND_LINE_REPLAY_NAME);
         Session.Record = false;
@@ -234,25 +394,136 @@ void Stop_Recording(void)
     }
 }
 
-bool Start_Playback(void)
+/*
+** Reads a file from the replay and checks it. Returns false if it is missing or damaged.
+*/
+static bool Read_Playback_Entry(ZipEntriesType const& entries, char const* name, std::string& data)
 {
+    ZipEntryType const* entry = Zip_Find_Entry(entries, name);
+    return entry != NULL && Zip_Read_Entry(Session.RecordFile, *entry, data);
+}
+
+/*
+** Uses the rules in the replay, if it has any. Returns false if they are damaged.
+*/
+static bool Use_Playback_Rules(ZipEntriesType const& entries)
+{
+    std::string rules;
+    std::string aftermath;
+    bool const has_rules = Zip_Find_Entry(entries, RULES_ENTRY) != NULL;
+    bool const has_aftermath = Zip_Find_Entry(entries, AFTERMATH_RULES_ENTRY) != NULL;
+
+    if ((has_rules && !Read_Playback_Entry(entries, RULES_ENTRY, rules))
+        || (has_aftermath && !Read_Playback_Entry(entries, AFTERMATH_RULES_ENTRY, aftermath))) {
+        return false;
+    }
+
+    if (has_rules || has_aftermath) {
+        HasPlaybackRules = true;
+        if (has_rules) {
+            BufferStraw straw(rules.data(), (int)rules.size());
+            RuleINI.Clear();
+            RuleINI.Load(straw, false);
+        }
+        if (has_aftermath && Is_Aftermath_Installed()) {
+            BufferStraw straw(aftermath.data(), (int)aftermath.size());
+            AftermathINI.Clear();
+            AftermathINI.Load(straw, false);
+        }
+        Update_Object_Heaps();
+    }
+    return true;
+}
+
+/*
+** Loads everything in the replay. Returns the reason if that fails.
+*/
+static char const* Load_Replay(void)
+{
+    static char const* const DAMAGED = "This replay is damaged.";
+
+    CCFileClass& file = Session.RecordFile;
+    ZipEntriesType entries;
     ReplayHeaderType header;
 
+    if (!file.Is_Available() || !file.Open(READ) || !Read_Header(file, entries, header)) {
+        return "The replay could not be loaded.";
+    }
+
+    /*
+    ** Only a replay that wasn't finished has no checksum of the recorded data.
+    */
+    if (!Read_Playback_Entry(entries, REPLAY_ENTRY, PlaybackData)) {
+        return DAMAGED;
+    }
+
+    IsPlaybackChecked = header.Version > REPLAY_VERSION_OLD_CHECKSUM;
+    PlaybackMapName = header.ScenarioName;
+    if (!Read_Playback_Entry(entries, Entry_Name(header.ScenarioName).c_str(), PlaybackMap)
+        || Zip_CRC(PlaybackMap.data(), (int)PlaybackMap.size()) != header.MapCRC) {
+        return "The map in this replay is missing or was changed.";
+    }
+
+    if (header.IsSpawned) {
+        std::string spawn_ini;
+        if (!Read_Playback_Entry(entries, SPAWN_ENTRY, spawn_ini)
+            || Zip_CRC(spawn_ini.data(), (int)spawn_ini.size()) != header.SpawnCRC) {
+            return "The spawn.ini in this replay is missing or was changed.";
+        }
+        if (!Use_Playback_Rules(entries)) {
+            return DAMAGED;
+        }
+        HasPlaybackSpawner = true;
+        if (!Spawner.Start_Playback(spawn_ini)) {
+            return DAMAGED;
+        }
+    }
+
+    file.Open_Data(&PlaybackData[0], (int)PlaybackData.size());
+    file.Seek(sizeof(header), SEEK_SET);
+    if (!Transfer_Scenario_State(file, false, IsPlaybackContinued)) {
+        return DAMAGED;
+    }
+
+    if (header.RulesID != (unsigned int)RuleINI.Get_Unique_ID()
+        || header.AftermathRulesID != (unsigned int)AftermathINI.Get_Unique_ID()) {
+        DBG_WARN("The rules differ from those of the replay");
+        if (!Session.Attract) {
+            WWMessageBox().Process("This replay was recorded with other rules. It may not play back correctly.");
+        }
+    }
+    return NULL;
+}
+
+bool Get_Playback_Map(char const* filename, void const*& data, int& size)
+{
+    if (!Session.Play || PlaybackMap.empty() || _stricmp(filename, PlaybackMapName.c_str()) != 0) {
+        return false;
+    }
+    data = PlaybackMap.data();
+    size = (int)PlaybackMap.size();
+    return true;
+}
+
+bool Start_Playback(void)
+{
     Stop_Recording();
     SavedGameSpeed = Options.GameSpeed;
     SavedSpecial = Special;
     SavedAntsEnabled = AntsEnabled;
     SavedAttract = Session.Attract;
+    SavedCustomSeed = CustomSeed;
+    SavedUnitBuildPenalty = UnitBuildPenalty;
     IsPlaybackOutOfSync = false;
     HasPlaybackFrame = false;
     Session.Play = true;
 
-    if (!Session.RecordFile.Is_Available() || !Session.RecordFile.Open(READ) || !Read_Header(Session.RecordFile, header)
-        || !Transfer_Scenario_State(Session.RecordFile, false, IsPlaybackContinued)) {
+    char const* error = Load_Replay();
+    if (error != NULL) {
         Stop_Playback();
+        WWMessageBox().Process(error);
         return false;
     }
-    IsPlaybackChecked = header.Version > REPLAY_VERSION_OLD_CHECKSUM;
     return true;
 }
 
@@ -267,7 +538,22 @@ void Stop_Playback(void)
         Special = SavedSpecial;
         AntsEnabled = SavedAntsEnabled;
         Session.Attract = SavedAttract;
+        CustomSeed = SavedCustomSeed;
+        UnitBuildPenalty = SavedUnitBuildPenalty;
         IsPlaybackContinued = false;
+        PlaybackMapName.clear();
+        std::string().swap(PlaybackMap);
+        std::string().swap(PlaybackData);
+
+        if (HasPlaybackSpawner) {
+            HasPlaybackSpawner = false;
+            Spawner.Stop_Playback();
+        }
+        if (HasPlaybackRules) {
+            HasPlaybackRules = false;
+            Load_Rules();
+            Update_Object_Heaps();
+        }
 
         /*
         ** Playing back replaced the user's name, color and side.
@@ -298,6 +584,45 @@ void Check_Playback_Sync(unsigned int crc)
         fprintf(stderr, "Replay is out of sync since frame %d\n", Frame);
 #endif
     }
+}
+
+void Get_Playback_Position(PlaybackPositionType& position)
+{
+    position.FilePosition = Session.RecordFile.Seek(0, SEEK_CUR);
+    position.NextFrame = PlaybackFrame;
+    position.HasNextFrame = HasPlaybackFrame;
+    position.IsOutOfSync = IsPlaybackOutOfSync;
+}
+
+void Set_Playback_Position(PlaybackPositionType const& position)
+{
+    Session.RecordFile.Seek(position.FilePosition, SEEK_SET);
+    PlaybackFrame = position.NextFrame;
+    HasPlaybackFrame = position.HasNextFrame;
+    IsPlaybackOutOfSync = position.IsOutOfSync;
+}
+
+int Find_Last_Playback_Frame(void)
+{
+    PlaybackPositionType position;
+    int const size = Session.RecordFile.Size();
+    int last = -1;
+
+    Get_Playback_Position(position);
+    while (Next_Playback_Frame() != NULL) {
+        /*
+        ** The last events may be missing if the game was interrupted.
+        */
+        int next = Session.RecordFile.Seek(0, SEEK_CUR);
+        if (PlaybackFrame.EventCount < 0 || PlaybackFrame.EventCount > (size - next) / (int)sizeof(EventClass)) {
+            break;
+        }
+        last = PlaybackFrame.Frame;
+        Session.RecordFile.Seek(PlaybackFrame.EventCount * (int)sizeof(EventClass), SEEK_CUR);
+        Finish_Playback_Frame();
+    }
+    Set_Playback_Position(position);
+    return last;
 }
 
 bool Is_Playback_Continued(void)
@@ -463,11 +788,12 @@ static std::vector<ReplayFileType> Find_Replays(void)
     while (found) {
         ReplayFileType entry;
         ReplayHeaderType header;
+        ZipEntriesType entries;
         CCFileClass file(ff->GetName());
 
         entry.Name = ff->GetName();
         entry.DateTime = ff->GetTime();
-        entry.IsValid = file.Open(READ) && Read_Header(file, header);
+        entry.IsValid = file.Open(READ) && Read_Header(file, entries, header);
         file.Close();
         entry.Description = entry.IsValid ? entry.Name + "  (" + header.ScenarioName + ")" : "(old) " + entry.Name;
 

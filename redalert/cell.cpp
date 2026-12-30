@@ -893,7 +893,6 @@ InfantryClass* CellClass::Cell_Infantry(void) const
     return ((InfantryClass*)Cell_Find_Object(RTTI_INFANTRY));
 }
 
-#ifdef SORTDRAW
 static bool _Calc_Partial_Window(int cellx, int celly, int& drawx, int& drawy)
 {
     int& px = WindowList[WINDOW_PARTIAL][WINDOWX];
@@ -941,6 +940,7 @@ static bool _Calc_Partial_Window(int cellx, int celly, int& drawx, int& drawy)
     return (true);
 }
 
+#ifdef SORTDRAW
 static int _ocompare(const void* left, const void* right)
 {
     COORDINATE lcoord = (*((ObjectClass**)left))->Sort_Y();
@@ -991,6 +991,91 @@ bool CellClass::Get_Template_Info(char* template_name, int& icon, void*& image_d
     }
 
     return false;
+}
+
+/***********************************************************************************************
+ * CellClass::Soylent_Count -- Tells how many people the "Soylent Green" cheat shows here.     *
+ *                                                                                             *
+ *    More ore gives more people. Gems are left alone.                                         *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  Returns with the number of people (1..3), or 0 if there is no ore in this cell or  *
+ *          the cheat is off.                                                                  *
+ *                                                                                             *
+ * WARNINGS:   This differs between the players of a network game. Only use it for picture and *
+ *             sound.                                                                          *
+ *=============================================================================================*/
+int CellClass::Soylent_Count(void) const
+{
+    if (!SoylentGreen || Overlay < OVERLAY_GOLD1 || Overlay > OVERLAY_GOLD4) {
+        return (0);
+    }
+    return (Bound(OverlayData / 4 + 1, 1, 3));
+}
+
+/***********************************************************************************************
+ * _Draw_Soylent_Ore -- Draws the ore in a cell as civilians.                                  *
+ *                                                                                             *
+ *    This is what the "Soylent Green" cheat shows instead of ore. The people are picked from  *
+ *    the cell number, so that they stay the same when the cell is redrawn, and so that the    *
+ *    random number generator of the game isn't touched.                                       *
+ *                                                                                             *
+ * INPUT:   x,y   -- Pixel position of the upper left corner of the cell in the tactical map.  *
+ *                                                                                             *
+ *          cell  -- The cell that is drawn.                                                   *
+ *                                                                                             *
+ *          count -- The number of people to draw (1..3).                                      *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   This changes WINDOW_PARTIAL.                                                    *
+ *=============================================================================================*/
+static void _Draw_Soylent_Ore(int x, int y, CELL cell, int count)
+{
+    /*
+    **	Where each person stands, relative to the center of the cell. These are sorted from
+    **	back to front.
+    */
+    static struct
+    {
+        int X;
+        int Y;
+    } const _spots[3][3] = {{{0, 0}}, {{-5, -2}, {5, 2}}, {{-6, -3}, {6, -2}, {0, 4}}};
+
+    for (int index = 0; index < count; index++) {
+        unsigned pick = ((unsigned)cell * 3 + index) * 2654435761U;
+        InfantryTypeClass const& person =
+            InfantryTypeClass::As_Reference((InfantryType)(INFANTRY_C1 + (pick >> 16) % 9));
+        void const* shapefile = person.Get_Image_Data();
+        if (shapefile == NULL)
+            continue;
+
+        /*
+        **	Infantry art is drawn slightly off center, see InfantryClass::Draw_It. The people
+        **	are clipped to the cell, since the neighboring cells aren't redrawn with this one.
+        */
+        int drawx = x + (CELL_PIXEL_W >> 1) + _spots[count - 1][index].X * RESFACTOR / 2 - 2;
+        int drawy = y + (CELL_PIXEL_H >> 1) + _spots[count - 1][index].Y * RESFACTOR / 2 + 4;
+        if (!_Calc_Partial_Window(x, y, drawx, drawy))
+            return;
+
+        /*
+        **	The first eight frames are the standing pose in each direction.
+        */
+        ShapeFlags_Type flags = SHAPE_CENTER | SHAPE_WIN_REL | SHAPE_GHOST;
+        if (person.OverrideRemap != NULL) {
+            flags = flags | SHAPE_FADING;
+        }
+        CC_Draw_Shape(shapefile,
+                      (pick >> 24) % 8,
+                      drawx,
+                      drawy,
+                      WINDOW_PARTIAL,
+                      flags,
+                      person.OverrideRemap,
+                      DisplayClass::UnitShadow);
+    }
 }
 
 /***********************************************************************************************
@@ -1131,7 +1216,10 @@ void CellClass::Draw_It(int x, int y, bool objects) const
             /*
             **	Draw the overlay object.
             */
-            if (Overlay != OVERLAY_NONE) {
+            int people = Soylent_Count();
+            if (people > 0) {
+                _Draw_Soylent_Ore(x, y, cell, people);
+            } else if (Overlay != OVERLAY_NONE) {
                 OverlayTypeClass const& otype = OverlayTypeClass::As_Reference(Overlay);
                 IsTheaterShape = (bool)otype.IsTheater; // Tell Build_Frame if this overlay is theater specific
                 CC_Draw_Shape(otype.Get_Image_Data(),

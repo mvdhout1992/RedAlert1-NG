@@ -138,6 +138,10 @@ endif()
 set(VANILLA_DEFS "")
 if(SAVEGAME_TEST)
     list(APPEND VANILLA_DEFS SAVEGAME_TEST)
+    if(MSVC)
+        # Memory below 4 GB has addresses that look like the 32 bit numbers in the game state.
+        add_link_options(/DYNAMICBASE /HIGHENTROPYVA)
+    endif()
 endif()
 set(VANILLA_LIBS "")
 

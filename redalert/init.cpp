@@ -91,6 +91,7 @@ extern bool bNoMovies;
 static void Play_Intro(bool sequenced = false);
 static void Init_Color_Remaps(void);
 static void Init_Heaps(void);
+static void Init_Object_Heaps(void);
 static void Init_Expansion_Files(void);
 static void Init_One_Time_Systems(void);
 static void Init_Fonts(void);
@@ -281,18 +282,13 @@ bool Init_Game(int, char*[])
     **	Find and process any rules for this game.
     */
     Spawner.Init();
-    CCFileClass rulesIniFile(Spawner.Rules_Filename());
-    if (RuleINI.Load(rulesIniFile, false)) {
-        Rule.Process(RuleINI);
-    }
+    Load_Rules();
+    Rule.Process(RuleINI);
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98
     //  Aftermath runtime change 9/29/98
     //	This is safe to do, as only rules for aftermath units are included in this ini.
     if (Is_Aftermath_Installed() == true) {
-        CCFileClass aftermathIniFile(Spawner.Aftermath_Rules_Filename());
-        if (AftermathINI.Load(aftermathIniFile, false)) {
-            Rule.Process(AftermathINI);
-        }
+        Rule.Process(AftermathINI);
     }
 #endif
 
@@ -841,14 +837,10 @@ bool Select_Game(bool fade)
                     break;
 
                 case SELECT_LOAD_REPLAY:
-                    if (Select_Replay()) {
-                        if (Start_Playback()) {
-                            Session.Attract = false;
-                            process = false;
-                            Theme.Fade_Out();
-                        } else {
-                            WWMessageBox().Process("The replay could not be loaded.");
-                        }
+                    if (Select_Replay() && Start_Playback()) {
+                        Session.Attract = false;
+                        process = false;
+                        Theme.Fade_Out();
                     }
                     break;
 
@@ -1562,6 +1554,14 @@ bool Parse_Command_Line(int argc, char* argv[])
         }
 
         /*
+        **	Only accept network connections from this computer
+        */
+        if (stricmp(string, "-LOCALHOST") == 0) {
+            Settings.Startup.LocalhostOnly = true;
+            continue;
+        }
+
+        /*
         **	Allow "attract" mode
         */
         if (strstr(string, "-ATTRACT")) {
@@ -2108,9 +2108,54 @@ static void Init_Color_Remaps(void)
  *=============================================================================================*/
 static void Init_Heaps(void)
 {
+    Init_Object_Heaps();
+
     /*
-    **	Initialize the game object heaps.
+    **	Speech holding tank buffer. Since speech does not mix, it can be placed
+    **	into a custom holding tank only as large as the largest speech file to
+    **	be played.
     */
+    for (int index = 0; index < ARRAY_SIZE(SpeechBuffer); index++) {
+        SpeechBuffer[index] = new char[SPEECH_BUFFER_SIZE];
+        SpeechRecord[index] = VOX_NONE;
+        assert(SpeechBuffer[index] != NULL);
+    }
+
+    /*
+    **	Allocate the theater buffer block.
+    */
+    TheaterBuffer = new Buffer(THEATER_BUFFER_SIZE);
+    assert(TheaterBuffer != NULL);
+}
+
+/*
+**	Loads the rules files. The rules take effect when they are processed or when a scenario starts.
+*/
+void Load_Rules(void)
+{
+    CCFileClass rules(Spawner.Rules_Filename());
+    RuleINI.Clear();
+    RuleINI.Load(rules, false);
+    if (Is_Aftermath_Installed()) {
+        CCFileClass aftermath(Spawner.Aftermath_Rules_Filename());
+        AftermathINI.Clear();
+        AftermathINI.Load(aftermath, false);
+    }
+}
+
+/*
+**	Clears the scenario, and changes the maximum number of objects to that of the loaded rules.
+*/
+void Update_Object_Heaps(void)
+{
+    Clear_Scenario();
+    Rule.Object_Maximums(RuleINI);
+    Rule.Object_Maximums(AftermathINI);
+    Init_Object_Heaps();
+}
+
+static void Init_Object_Heaps(void)
+{
     Vessels.Set_Heap(Rule.VesselMax);
     Units.Set_Heap(Rule.UnitMax);
     Factories.Set_Heap(Rule.FactoryMax);
@@ -2129,23 +2174,6 @@ static void Init_Heaps(void)
     Houses.Set_Heap(HOUSE_MAX);
     TriggerTypes.Set_Heap(Rule.TrigTypeMax);
     //	Weapons.Set_Heap(Rule.WeaponMax);
-
-    /*
-    **	Speech holding tank buffer. Since speech does not mix, it can be placed
-    **	into a custom holding tank only as large as the largest speech file to
-    **	be played.
-    */
-    for (int index = 0; index < ARRAY_SIZE(SpeechBuffer); index++) {
-        SpeechBuffer[index] = new char[SPEECH_BUFFER_SIZE];
-        SpeechRecord[index] = VOX_NONE;
-        assert(SpeechBuffer[index] != NULL);
-    }
-
-    /*
-    **	Allocate the theater buffer block.
-    */
-    TheaterBuffer = new Buffer(THEATER_BUFFER_SIZE);
-    assert(TheaterBuffer != NULL);
 }
 
 /***********************************************************************************************

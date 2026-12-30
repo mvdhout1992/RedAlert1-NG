@@ -493,7 +493,14 @@ int SessionClass::Save(CCFileClass& file)
     i = Players.Count();
     file.Write(&i, sizeof(i));
     for (i = 0; i < Players.Count(); i++) {
-        file.Write(Players[i], sizeof(NodeNameType));
+        /*
+        ** This is for replays, which players share. They don't need the network addresses.
+        */
+        NodeNameType node = *Players[i];
+#ifdef NETWORKING
+        node.Address = IPXAddressClass();
+#endif
+        file.Write(&node, sizeof(node));
     }
 
     return (1);

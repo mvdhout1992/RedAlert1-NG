@@ -392,6 +392,12 @@ void CCFileClass::Close(void)
     CDFileClass::Close();
 }
 
+void CCFileClass::Open_Data(void* data, int size)
+{
+    Close();
+    new (&Data)::Buffer(data, size);
+}
+
 /***********************************************************************************************
  * CCFileClass::Open -- Opens a file from either the mixfile system or the rawfile system.     *
  *                                                                                             *

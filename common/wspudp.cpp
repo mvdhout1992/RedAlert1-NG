@@ -46,6 +46,7 @@
 #include "debugstring.h"
 #include "wspudp.h"
 #include "misc.h"
+#include "settings.h"
 #include "wwkeyboard.h"
 extern WWKeyboardClass* Keyboard;
 
@@ -191,11 +192,12 @@ bool UDPInterfaceClass::Open_Socket(SOCKET)
     ioctlsocket(Socket, FIONBIO, &opt);
 
     /*
-    ** Bind our UDP socket to our UDP port number
+    ** Bind our UDP socket to our UDP port number. A socket that is bound to the loopback address can only reach this
+    ** computer, so Windows Firewall doesn't ask for permission.
     */
     addr.sin_family = AF_INET;
     addr.sin_port = hton16(Local_Port());
-    addr.sin_addr.s_addr = hton32(INADDR_ANY);
+    addr.sin_addr.s_addr = hton32(Settings.Startup.LocalhostOnly ? INADDR_LOOPBACK : INADDR_ANY);
 
     if (bind(Socket, (sockaddr*)&addr, sizeof(addr)) == SOCKET_ERROR) {
         Close_Socket();
@@ -366,6 +368,13 @@ void UDPInterfaceClass::Receive_Datagram(int length, const sockaddr_in& from)
  *=============================================================================================*/
 void UDPInterfaceClass::Broadcast(void* buffer, int buffer_len)
 {
+    /*
+    ** The loopback address can't broadcast. The packet would fail to send and hold up the ones behind it.
+    */
+    if (Settings.Startup.LocalhostOnly) {
+        return;
+    }
+
     for (int i = 0; i < BroadcastAddresses.Count(); i++) {
 
         /*

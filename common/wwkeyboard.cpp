@@ -157,6 +157,27 @@ KeyNumType WWKeyboardClass::Check(void) const
 }
 
 /***********************************************************************************************
+ * WWKeyboardClass::Peek_Mouse_Position -- Fetches where a pending mouse button event happened. *
+ *                                                                                             *
+ *    MouseQX and MouseQY are only set when the event is removed from the buffer.              *
+ *                                                                                             *
+ * INPUT:   x, y  -- Set to the position of the mouse.                                         *
+ *                                                                                             *
+ * OUTPUT:  bool; Is the event that Check() returns one of a mouse button?                     *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+bool WWKeyboardClass::Peek_Mouse_Position(int& x, int& y) const
+{
+    if (Is_Buffer_Empty() || !Is_Mouse_Key(Peek_Element())) {
+        return false;
+    }
+    x = Buffer[(Head + 1) % ARRAY_SIZE(Buffer)];
+    y = Buffer[(Head + 2) % ARRAY_SIZE(Buffer)];
+    return true;
+}
+
+/***********************************************************************************************
  * WWKeyboardClass::Get -- Logic to get a metakey from the buffer                              *
  *                                                                                             *
  * INPUT:		none                                                        						  *

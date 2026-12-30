@@ -80,6 +80,7 @@ extern bool Debug_MotionCapture;
 extern bool Debug_Rotate;
 extern bool Debug_Quiet;
 extern bool Debug_Cheat;
+extern bool SoylentGreen;
 extern bool Debug_Remap;
 extern bool Debug_Flag;
 extern bool Debug_Lose;

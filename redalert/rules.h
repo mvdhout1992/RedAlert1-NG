@@ -66,6 +66,7 @@ public:
     bool MPlayer(CCINIClass& ini);
     bool Recharge(CCINIClass& ini);
     bool Heap_Maximums(CCINIClass& ini);
+    void Object_Maximums(CCINIClass& ini);
     bool AI(CCINIClass& ini);
     bool Powerups(CCINIClass& ini);
     bool Land_Types(CCINIClass& ini);

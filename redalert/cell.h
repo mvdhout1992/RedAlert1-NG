@@ -351,6 +351,7 @@ public:
     void Concrete_Calc(void);
     void Recalc_Attributes(void);
     int Reduce_Tiberium(int levels);
+    int Soylent_Count(void) const;
     int Reduce_Wall(int damage);
     void Incoming(COORDINATE threat = 0, bool forced = false, bool nokidding = false);
     void Adjust_Threat(HousesType house, int threat_value);

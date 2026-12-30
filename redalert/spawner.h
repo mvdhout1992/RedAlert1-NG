@@ -2,6 +2,7 @@
 #define SPAWNER_H
 
 #include "defines.h"
+#include <string>
 
 class HouseClass;
 class CCINIClass;
@@ -44,6 +45,17 @@ public:
     ** the game should exit, either because the match is over or because it can't be started.
     */
     bool Start(bool& gameloaded);
+
+    /*
+    ** Returns the contents of SPAWN.INI for a replay, without the IP addresses of the other players.
+    */
+    std::string Shareable_Settings() const;
+
+    /*
+    ** Applies the settings from a replay. Returns false if they aren't valid.
+    */
+    bool Start_Playback(std::string const& settings);
+    void Stop_Playback();
 
     /*
     ** Applies the settings of the houses, once the players have been assigned to them.
@@ -135,6 +147,7 @@ private:
 
     HouseSettings const* Settings_For(HousesType house) const;
 
+    std::string File; // The contents of SPAWN.INI.
     HouseSettings Houses[MAX_PLAYERS];
     int HumanCount;       // Number of human players at the start, including spectators.
     int HouseCount;       // Number of human and computer players at the start.
