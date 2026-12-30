@@ -249,6 +249,11 @@ public:
     static NumberListClass<unsigned char> GlobalFlags;
 
     /*
+    **	The number of globals that triggers can change in this map.
+    */
+    int GlobalLimit;
+
+    /*
     **	This records the bookmark view locations the player has recorded.
     */
     CELL Views[4];

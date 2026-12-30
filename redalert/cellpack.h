@@ -19,6 +19,12 @@ class CCINIClass;
 int const CELL_PACK_FORMAT = 4;
 
 /*
+**	Maps with an older format only have this many globals. Some of the original missions use the next one, which can't
+**	be changed there and always counts as set.
+*/
+int const OLD_GLOBAL_COUNT = 30;
+
+/*
 **	A type number for each cell of the map, or -1 for none. The section can also have a byte of data for each cell.
 */
 struct CellPackClass

@@ -219,6 +219,7 @@ ScenarioClass::ScenarioClass(void)
     strcpy(Description, "");
     strcpy(ScenarioName, "");
     strcpy(BriefingText, "");
+    GlobalLimit = MAX_TYPES;
     memset(Views, '\0', sizeof(Views));
 }
 
@@ -303,7 +304,7 @@ void ScenarioClass::Do_Fade_AI(void)
  *=============================================================================================*/
 bool ScenarioClass::Set_Global_To(int global, bool value)
 {
-    if ((unsigned)global < MAX_TYPES) {
+    if ((unsigned)global < (unsigned)GlobalLimit) {
 
         bool previous = GlobalFlags[global] != 0;
         if (previous != value) {
@@ -2395,6 +2396,11 @@ bool Read_Scenario_INI(char* fname, bool)
     Scen.IsTanyaEvac = ini.Get_Bool(BASIC, "CivEvac", Scen.IsTanyaEvac);
     Scen.TransitTheme = ini.Get_ThemeType(BASIC, "Theme", THEME_NONE);
     NewINIFormat = ini.Get_Int(BASIC, "NewINIFormat", 0);
+    Scen.GlobalLimit = MAX_TYPES;
+    if (NewINIFormat < CELL_PACK_FORMAT) {
+        Scen.GlobalLimit = OLD_GLOBAL_COUNT;
+        Scen.GlobalFlags.Set(OLD_GLOBAL_COUNT, true);
+    }
     Scen.CarryOverPercent = ini.Get_Fixed(BASIC, "CarryOverMoney", Scen.CarryOverPercent);
     Scen.CarryOverPercent = Saturate(Scen.CarryOverPercent, 1);
     Scen.CarryOverCap = ini.Get_Int(BASIC, "CarryOverCap", Scen.CarryOverCap);
