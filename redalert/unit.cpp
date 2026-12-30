@@ -98,6 +98,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "spawnhouse.h"
 #include "keyframe.h"
 #include "common/miscasm.h"
 
@@ -4901,7 +4902,11 @@ void UnitClass::Read_INI(CCINIClass& ini)
 
         ini.Get_String(INI_Name(), entry, NULL, buf, sizeof(buf));
 
+#ifdef REMASTER_BUILD
         inhouse = HouseTypeClass::From_Name(strtok(buf, ","));
+#else
+        inhouse = SpawnHouses.Object_Owner(strtok(buf, ","));
+#endif
         if (inhouse != HOUSE_NONE) {
             classid = UnitTypeClass::From_Name(strtok(NULL, ","));
 

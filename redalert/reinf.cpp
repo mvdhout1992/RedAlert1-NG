@@ -379,6 +379,13 @@ bool Do_Reinforcements(TeamTypeClass const* teamtype)
         return (false);
 
     /*
+    **	The team can be of a starting position that nobody holds.
+    */
+    if (HouseClass::As_Pointer(teamtype->House) == NULL) {
+        return (false);
+    }
+
+    /*
     **	The map of a cooperative mission may send reinforcements to players that are not
     **	in this game.
     */

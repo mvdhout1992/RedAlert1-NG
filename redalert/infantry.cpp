@@ -82,6 +82,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "spawnhouse.h"
 #include "spawner.h"
 
 /*
@@ -3515,7 +3516,11 @@ void InfantryClass::Read_INI(CCINIClass& ini)
         /*
         **	1st token: house name.
         */
+#ifdef REMASTER_BUILD
         inhouse = HouseTypeClass::From_Name(strtok(buf, ",\n\r"));
+#else
+        inhouse = SpawnHouses.Object_Owner(strtok(buf, ",\n\r"));
+#endif
         if (inhouse != HOUSE_NONE) {
 
             /*

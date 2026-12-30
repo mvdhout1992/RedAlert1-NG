@@ -62,6 +62,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "spawnhouse.h"
 
 /***********************************************************************************************
  * VesselClass::VesselClass -- Constructor for vessel class objects.                           *
@@ -2073,7 +2074,11 @@ void VesselClass::Read_INI(CCINIClass& ini)
         char const* entry = ini.Get_Entry(INI_Name(), index);
 
         ini.Get_String(INI_Name(), entry, NULL, buf, sizeof(buf));
+#ifdef REMASTER_BUILD
         inhouse = HouseTypeClass::From_Name(strtok(buf, ","));
+#else
+        inhouse = SpawnHouses.Object_Owner(strtok(buf, ","));
+#endif
         if (inhouse != HOUSE_NONE) {
             classid = VesselTypeClass::From_Name(strtok(NULL, ","));
 

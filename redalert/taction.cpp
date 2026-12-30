@@ -635,7 +635,9 @@ bool TActionClass::operator()(HousesType house, ObjectClass* object, int id, CEL
     case TACTION_BEGIN_PRODUCTION:
         if (Data.House != HOUSE_NONE) {
             HouseClass* specified_house = HouseClass::As_Pointer(Data.House);
-            specified_house->Begin_Production();
+            if (specified_house != NULL) {
+                specified_house->Begin_Production();
+            }
         }
         break;
 
@@ -646,7 +648,9 @@ bool TActionClass::operator()(HousesType house, ObjectClass* object, int id, CEL
     case TACTION_FIRE_SALE:
         if (Data.House != HOUSE_NONE) {
             HouseClass* specified_house = HouseClass::As_Pointer(Data.House);
-            specified_house->State = STATE_ENDGAME;
+            if (specified_house != NULL) {
+                specified_house->State = STATE_ENDGAME;
+            }
         }
         break;
 
@@ -656,7 +660,9 @@ bool TActionClass::operator()(HousesType house, ObjectClass* object, int id, CEL
     case TACTION_AUTOCREATE:
         if (Data.House != HOUSE_NONE) {
             HouseClass* specified_house = HouseClass::As_Pointer(Data.House);
-            specified_house->IsAlerted = true;
+            if (specified_house != NULL) {
+                specified_house->IsAlerted = true;
+            }
         }
         break;
 
@@ -688,7 +694,9 @@ bool TActionClass::operator()(HousesType house, ObjectClass* object, int id, CEL
     **	hunt mode.
     */
     case TACTION_ALL_HUNT:
-        HouseClass::As_Pointer(Data.House)->Do_All_To_Hunt();
+        if (HouseClass::As_Pointer(Data.House) != NULL) {
+            HouseClass::As_Pointer(Data.House)->Do_All_To_Hunt();
+        }
         break;
 
     /*

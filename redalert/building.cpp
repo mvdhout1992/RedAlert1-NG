@@ -105,6 +105,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "spawnhouse.h"
 #include "spawner.h"
 #include "utracker.h"
 #include "event.h"
@@ -5442,7 +5443,11 @@ void BuildingClass::Read_INI(CCINIClass& ini)
         /*
         **	1st token: house name.
         */
+#ifdef REMASTER_BUILD
         bhouse = HouseTypeClass::From_Name(strtok(buf, ","));
+#else
+        bhouse = SpawnHouses.Object_Owner(strtok(buf, ","));
+#endif
 
         /*
         **	2nd token: building name.
@@ -5502,6 +5507,14 @@ void BuildingClass::Read_INI(CCINIClass& ini)
                     b->IsToRepair = rebuild || *b == STRUCT_CONST;
 
                     if (b->Unlimbo(Cell_Coord(cell), facing)) {
+
+                        /*
+                        **	A wall is an overlay now, and its building is already deleted.
+                        */
+                        if (BuildingTypeClass::As_Reference(classid).IsWall) {
+                            continue;
+                        }
+
                         strength = min(strength, 0x100);
                         strength = (int)b->Class->MaxStrength * fixed(strength, 256); // Cast to (int). ST - 5/8/2019
                         b->Strength = strength;

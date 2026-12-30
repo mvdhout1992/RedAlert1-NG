@@ -349,6 +349,13 @@ void TeamTypeClass::operator delete(void* ptr)
  *=============================================================================================*/
 TeamClass* TeamTypeClass::Create_One_Of(void) const
 {
+    /*
+    **	A team of a player that is not in this game.
+    */
+    if (HouseClass::As_Pointer(House) == NULL) {
+        return (NULL);
+    }
+
     if (ScenarioInit || Number < MaxAllowed) {
         //	if (ScenarioInit || TeamClass::Number[ID] < MaxAllowed) {
         return (new TeamClass(this, HouseClass::As_Pointer(House)));

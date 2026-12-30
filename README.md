@@ -236,6 +236,7 @@ It only changes what you see and hear. Gems, the value of the ore and the radar 
 - The rules come from `spawn.xdp` and `spawnam.xdp` if those files exist, instead of `rules.ini` and `aftrmath.ini`.
 - Network games connect directly, or through a CnCNet tunnel if the `[Tunnel]` section has an address. All players need this version of the game. It can't play together with the original game.
 - Colors 8 to 15 are white, black, flaming blue, bright green, magenta, bright yellow, navy and fire. The sections for houses go up to `Multi16`, and alliances up to `HouseAllyFifteen`. Alliances use house numbers 12 to 27 for `Multi1` to `Multi16`.
+- Maps can give objects, teams and triggers to whoever starts at a waypoint, see [docs/spawn-houses.md](docs/spawn-houses.md).
 - The results of a multiplayer game are written to `stats.dmp`.
 - Cooperative maps with `IsCoopMode=yes` are supported, see [docs/coop-mode.md](docs/coop-mode.md). Saved multiplayer games are not.
 - The game is recorded as a replay, which can be played back from the menu without the client.
