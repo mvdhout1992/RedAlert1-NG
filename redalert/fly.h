@@ -47,6 +47,8 @@ typedef enum ImpactType : unsigned char
 */
 class FlyClass
 {
+    friend class GameChecksumClass;
+
 public:
     /*---------------------------------------------------------------------
     **	Constructors, Destructors, and overloaded operators.

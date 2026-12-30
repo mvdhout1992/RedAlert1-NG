@@ -41,6 +41,8 @@
 
 class CrateClass
 {
+    friend class GameChecksumClass;
+
 public:
     CrateClass(void)
         : Timer(NoInitClass())

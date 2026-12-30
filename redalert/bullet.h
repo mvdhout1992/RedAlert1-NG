@@ -41,6 +41,8 @@
 
 class BulletClass : public ObjectClass, public FlyClass, public FuseClass
 {
+    friend class GameChecksumClass;
+
 public:
     /*
     **	This specifies exactly what kind of bullet this is. All of the static attributes

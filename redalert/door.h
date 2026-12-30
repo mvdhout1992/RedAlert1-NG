@@ -37,6 +37,8 @@
 
 class DoorClass
 {
+    friend class GameChecksumClass;
+
 private:
     /*
     **	This is the animation control handler.

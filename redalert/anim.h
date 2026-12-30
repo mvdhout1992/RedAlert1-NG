@@ -44,6 +44,8 @@
 */
 class AnimClass : public ObjectClass, public StageClass
 {
+    friend class GameChecksumClass;
+
     /*
     **	This points to the type of animation object this is.
     */

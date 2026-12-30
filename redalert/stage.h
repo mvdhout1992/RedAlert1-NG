@@ -40,6 +40,8 @@
 
 class StageClass
 {
+    friend class GameChecksumClass;
+
 
     /*
     **	This handles the animation stage of the object. This includes smoke, walking,

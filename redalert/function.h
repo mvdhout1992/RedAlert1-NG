@@ -512,6 +512,7 @@ bool Save_MPlayer_Values(Pipe& file);
 bool Get_Savefile_Info(int id, char* buf, unsigned* scenp, HousesType* housep);
 bool Load_Game(int id);
 bool Load_Game(const char* file_name);
+void Clear_Extra_Values(void);
 // bool Read_Object (void * ptr, int base_size, int class_size, FileClass & file, void * vtable);  // Original
 // Read_Object prototype. ST - 9/17/2019 12:50PM
 bool Read_Object(void* ptr, int class_size, FileClass& file, bool has_vtable);
@@ -531,6 +532,8 @@ void Disect_Scenario_Name(char const* name,
                           ScenarioDirType& dir,
                           ScenarioVarType& var);
 void Post_Load_Game(int load_net);
+void Keep_Scenario_File(CCFileClass& file);
+int Load_Scenario_File(CCINIClass& ini);
 bool End_Game(void);
 bool Read_Scenario(char* root);
 bool Start_Scenario(char* root, bool briefing = true);

@@ -38,7 +38,11 @@ struct ReplayHeaderType
 };
 
 static char const ReplayMagic[4] = {'R', 'A', 'R', 'P'};
-static unsigned int const REPLAY_VERSION = 1;
+/*
+** Version 1 has another checksum of the game, so those replays play without a check.
+*/
+static unsigned int const REPLAY_VERSION_OLD_CHECKSUM = 1;
+static unsigned int const REPLAY_VERSION = 2;
 
 /*
 ** Is the current file one that was named by Start_Recording()?
@@ -47,6 +51,7 @@ static bool IsAutoSaved = false;
 
 static bool IsPlaybackContinued = false;
 static bool IsPlaybackOutOfSync = false;
+static bool IsPlaybackChecked = true;
 static bool HasPlaybackFrame = false;
 static ReplayFrameType PlaybackFrame;
 
@@ -155,7 +160,8 @@ static bool Transfer_Scenario_State(CCFileClass& file, bool write, bool& is_cont
 static bool Read_Header(CCFileClass& file, ReplayHeaderType& header)
 {
     if (!Transfer(file, false, header) || memcmp(header.Magic, ReplayMagic, sizeof(header.Magic)) != 0
-        || header.Version != REPLAY_VERSION || header.EventSize != sizeof(EventClass)
+        || header.Version < REPLAY_VERSION_OLD_CHECKSUM
+        || header.Version > REPLAY_VERSION || header.EventSize != sizeof(EventClass)
         || header.PlayerSize != sizeof(NodeNameType)) {
         return false;
     }
@@ -246,6 +252,7 @@ bool Start_Playback(void)
         Stop_Playback();
         return false;
     }
+    IsPlaybackChecked = header.Version > REPLAY_VERSION_OLD_CHECKSUM;
     return true;
 }
 
@@ -284,9 +291,12 @@ void Finish_Playback_Frame(void)
 
 void Check_Playback_Sync(unsigned int crc)
 {
-    if (!IsPlaybackOutOfSync && crc != PlaybackFrame.CRC) {
+    if (IsPlaybackChecked && !IsPlaybackOutOfSync && crc != PlaybackFrame.CRC) {
         IsPlaybackOutOfSync = true;
         DBG_WARN("Replay is out of sync since frame %d", Frame);
+#ifdef SAVEGAME_TEST
+        fprintf(stderr, "Replay is out of sync since frame %d\n", Frame);
+#endif
     }
 }
 

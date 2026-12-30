@@ -53,6 +53,8 @@ struct TeamFormDataStruct
 
 class TeamClass : public AbstractClass
 {
+    friend class GameChecksumClass;
+
 public:
     /*
     **	This specifies the type of team this is.

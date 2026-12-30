@@ -41,6 +41,8 @@ struct NoInitClass;
 
 class SuperClass
 {
+    friend class GameChecksumClass;
+
 public:
     SuperClass(NoInitClass const& x)
         : Control(x){};

@@ -75,6 +75,10 @@
  *   Check_Mirror -- Checks mirror memory                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 #include "function.h"
+#include "checksum.h"
+#ifdef SAVEGAME_TEST
+#include "savetest.h"
+#endif
 #include "replay.h"
 #include "spawner.h"
 #include "msgbox.h"
@@ -204,6 +208,12 @@ static void Queue_Playback(void);
 static void Compute_Game_CRC(void);
 void Add_CRC(unsigned int* crc, unsigned int val);
 static void Print_CRCs(EventClass* ev);
+
+/*
+**	The checksums of the last frames. A difference with another player is only found some frames later.
+*/
+static GameChecksumClass ChecksumHistory[32];
+static int ChecksumFrames[32];
 static void Init_Queue_Mono(ConnManClass* net);
 static void Update_Queue_Mono(ConnManClass* net, int flow_index);
 static void Print_Framesync_Values(int curframe,
@@ -3348,6 +3358,11 @@ static int Execute_DoList(int max_houses,
                         index = ((DoList[j].Frame - DoList[j].Data.FrameInfo.Delay) & 0x001f);
                         if (CRC[index] != DoList[j].Data.FrameInfo.CRC) {
                             Print_CRCs(&DoList[j]);
+#ifdef SAVEGAME_TEST
+                            if (SaveTest.IsActive) {
+                                SaveTest.Finish("OUT OF SYNC");
+                            }
+#endif
                             Spawner.On_Out_Of_Sync();
 
 #ifdef NETWORKING
@@ -3615,85 +3630,11 @@ static void Queue_Playback(void)
  *=========================================================================*/
 static void Compute_Game_CRC(void)
 {
-    int i, j;
-    VesselClass* vessp;
-    InfantryClass* infp;
-    UnitClass* unitp;
-    BuildingClass* bldgp;
-    ObjectClass* objp;
-    HouseClass* housep;
+    GameChecksumClass checksum;
 
-    GameCRC = 0;
-
-    //------------------------------------------------------------------------
-    //	Infantry
-    //------------------------------------------------------------------------
-    for (i = 0; i < Infantry.Count(); i++) {
-        infp = (InfantryClass*)Infantry.Active_Ptr(i);
-        Add_CRC(&GameCRC, (int)infp->Coord + (int)infp->PrimaryFacing.Current());
-        Add_CRC(&GameCRC, (int)infp->Speed + (int)infp->NavCom);
-        Add_CRC(&GameCRC, (int)infp->Mission + (int)infp->TarCom);
-    }
-
-    //------------------------------------------------------------------------
-    //	Units
-    //------------------------------------------------------------------------
-    for (i = 0; i < Units.Count(); i++) {
-        unitp = (UnitClass*)Units.Active_Ptr(i);
-        Add_CRC(&GameCRC,
-                (int)unitp->Coord + (int)unitp->PrimaryFacing.Current() + (int)unitp->SecondaryFacing.Current());
-    }
-
-    //------------------------------------------------------------------------
-    //	Shippies
-    //------------------------------------------------------------------------
-    for (i = 0; i < Vessels.Count(); i++) {
-        vessp = (VesselClass*)Vessels.Active_Ptr(i);
-        Add_CRC(&GameCRC, (int)vessp->Coord + (int)vessp->PrimaryFacing.Current());
-        Add_CRC(&GameCRC, (int)vessp->Speed + (int)vessp->NavCom);
-        Add_CRC(&GameCRC, (int)vessp->Strength);
-        Add_CRC(&GameCRC, (int)vessp->Mission + (int)vessp->TarCom);
-    }
-
-    //------------------------------------------------------------------------
-    //	Buildings
-    //------------------------------------------------------------------------
-    for (i = 0; i < Buildings.Count(); i++) {
-        bldgp = (BuildingClass*)Buildings.Active_Ptr(i);
-        Add_CRC(&GameCRC, (int)bldgp->Coord + (int)bldgp->PrimaryFacing.Current());
-    }
-
-    //------------------------------------------------------------------------
-    //	Houses
-    //------------------------------------------------------------------------
-    for (i = 0; i < Houses.Count(); i++) {
-        housep = (HouseClass*)Houses.Active_Ptr(i);
-        Add_CRC(&GameCRC, (int)housep->Credits + (int)housep->Power + (int)housep->Drain);
-    }
-
-    //------------------------------------------------------------------------
-    //	Map Layers
-    //------------------------------------------------------------------------
-    for (i = 0; i < LAYER_COUNT; i++) {
-        for (j = 0; j < Map.Layer[i].Count(); j++) {
-            objp = Map.Layer[i][j];
-            Add_CRC(&GameCRC, (int)objp->Coord + (int)objp->What_Am_I());
-        }
-    }
-
-    //------------------------------------------------------------------------
-    //	Logic Layers
-    //------------------------------------------------------------------------
-    for (i = 0; i < Logic.Count(); i++) {
-        objp = Logic[i];
-        Add_CRC(&GameCRC, (int)objp->Coord + (int)objp->What_Am_I());
-    }
-
-    //------------------------------------------------------------------------
-    //	A random #
-    //------------------------------------------------------------------------
-    // Capture the current internal value, don't roll the random, otherwise playbacks desync.
-    Add_CRC(&GameCRC, Scen.RandomNumber.Seed);
+    GameCRC = checksum.Compute();
+    ChecksumHistory[Frame & 0x001f] = checksum;
+    ChecksumFrames[Frame & 0x001f] = Frame;
 
 } /* end of Compute_Game_CRC */
 
@@ -3769,6 +3710,25 @@ static void Print_CRCs(EventClass* ev)
     for (i = 0; i < 32; i++) {
         snprintf(buffer, sizeof(buffer), "CRC[%d]=%08x\n", i, CRC[i]);
         fc.Write(buffer, strlen(buffer));
+    }
+
+    //
+    // The parts of the checksum. Compare the files of two players: the first frame and part that are not
+    // the same tell what went wrong.
+    //
+    for (i = 0; i < 32; i++) {
+        int slot = (Frame + 1 + i) & 0x001f;
+        snprintf(buffer, sizeof(buffer), "Frame %d:", ChecksumFrames[slot]);
+        fc.Write(buffer, strlen(buffer));
+        for (j = 0; j < GameChecksumClass::SECTION_COUNT; j++) {
+            snprintf(buffer,
+                     sizeof(buffer),
+                     " %s=%08x",
+                     GameChecksumClass::Section_Name(j),
+                     ChecksumHistory[slot].Section(j));
+            fc.Write(buffer, strlen(buffer));
+        }
+        fc.Write("\n", 1);
     }
 
     //

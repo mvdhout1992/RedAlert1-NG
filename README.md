@@ -145,6 +145,10 @@ Replays only work with the version of the game that recorded them. To turn off r
 AutoSaveReplays=no
 ```
 
+#### Testing saved games and multiplayer
+
+[docs/savegame-tests.md](docs/savegame-tests.md) describes the tests that check that saved games, replays and network games stay exact, and what to do when you add something to the game state.
+
 ### Starting Red Alert from a client
 
 `vanillara.exe -SPAWN` starts the game that is described in `spawn.ini`, without showing the menu. The file has the format that the CnCNet 5 client writes. The game exits when the match is over.

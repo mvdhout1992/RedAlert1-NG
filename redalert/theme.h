@@ -78,6 +78,14 @@ public:
         return (theme != THEME_NONE && _themes[theme].Normal);
     }
     char const* Base_Name(ThemeType index) const;
+
+    /*
+    **	Hands the values that a rules file can change to the function.
+    */
+    void Keep_Theme_Data(void (*keep)(void*, size_t))
+    {
+        keep(_themes, sizeof(_themes));
+    }
     char const* Full_Name(ThemeType index) const;
     int Max_Themes(void) const
     {

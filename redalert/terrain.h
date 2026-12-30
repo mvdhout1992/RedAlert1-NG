@@ -44,6 +44,8 @@ class ObjectTypeClass;
 */
 class TerrainClass : public ObjectClass, public StageClass
 {
+    friend class GameChecksumClass;
+
 public:
     /*
     **	This points to the constant terrain data (for this type) that gives this

@@ -456,12 +456,14 @@ public:
 private:
     unsigned int DelayTime; // Ticks remaining before countdown timer expires.
     bool WasStarted;
+#ifdef SAVEGAME_TEST
+    char Padding[3] = {0, 0, 0}; // Has no random value, so that timers can be compared.
+#endif
 };
 
 template <class T>
 inline CDTimerClass<T>::CDTimerClass(NoInitClass const& x)
     : BasicTimerClass<T>(x)
-    , WasStarted(false)
 {
 }
 

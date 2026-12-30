@@ -48,6 +48,8 @@ class ObjectClass;
 */
 class FootClass : public TechnoClass
 {
+    friend class GameChecksumClass;
+
 public:
     /*
     **	This flag controls whether a range limiting effect should be in place. If

@@ -37,6 +37,8 @@
 
 class InfantryClass : public FootClass
 {
+    friend class GameChecksumClass;
+
 public:
     CCPtr<InfantryTypeClass> Class;
 

@@ -852,6 +852,10 @@ public:
     {
         return (BuildupData);
     };
+    void Set_Buildup_Data(void const* data)
+    {
+        ((void const*&)BuildupData) = data;
+    }
 
     bool Is_Factory(void) const
     {

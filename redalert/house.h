@@ -115,6 +115,8 @@ public:
 */
 class HouseClass
 {
+    friend class GameChecksumClass;
+
 public:
     RTTIType RTTI;
     int ID;
@@ -664,6 +666,7 @@ public:
     HouseClass(NoInitClass const& x)
         : Class(x)
         , Control(x)
+        , RepairTimer(x)
         , AlertTime(x)
         , BorrowedTime(x)
         , Attack(x)
@@ -674,7 +677,9 @@ public:
         , SpeakAttackDelay(x)
         , SpeakPowerDelay(x)
         , SpeakMoneyDelay(x)
-        , SpeakMaxedDelay(x){};
+        , SpeakMaxedDelay(x)
+        , ScreenShakeTime(x)
+        , VisibleCredits(x){};
     ~HouseClass(void);
     operator HousesType(void) const;
 

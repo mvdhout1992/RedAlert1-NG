@@ -39,6 +39,8 @@
 
 class FactoryClass : private StageClass
 {
+    friend class GameChecksumClass;
+
 public:
     RTTIType RTTI;
     int ID;
