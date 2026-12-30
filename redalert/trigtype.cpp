@@ -262,7 +262,7 @@ bool TriggerTypeClass::Edit(void)
         */
         GENERAL_SIZE = 10, // Text length for general data entry fields.
         ENTRY_SIZE = 35,   // Maximum size of event or action description text.
-        WAYPOINT_SIZE = 3, // Text length maximum for waypoint entry.
+        WAYPOINT_SIZE = WAYPOINT_NAME_SIZE, // Text length maximum for waypoint entry.
         TEAM_SIZE = 10,    // Team name text entry field length.
         DESC_SIZE = 35     // Maximum length of object full name description.
     };
@@ -422,44 +422,28 @@ bool TriggerTypeClass::Edit(void)
     EditClass way1data(
         DATA_EDIT, way1, sizeof(way1), TPF_EFNT | TPF_NOSHADOW, ED1_X, ED1_Y, ED_WIDTH, 9, EditClass::ALPHA);
     if (Event_Needs(Event1.Event) == NEED_WAYPOINT) {
-        if (Event1.Data.Value < 26) {
-            sprintf(way1data.Get_Text(), "%c", Event1.Data.Value + 'A');
-        } else {
-            sprintf(way1data.Get_Text(), "%c%c", (Event1.Data.Value / 26) + 'A' - 1, (Event1.Data.Value % 26) + 'A');
-        }
+        Scen.Waypoint_Name(Event1.Data.Value, way1data.Get_Text());
     }
 
     char way2[WAYPOINT_SIZE] = "A";
     EditClass way2data(
         DATA_EDIT2, way2, sizeof(way2), TPF_EFNT | TPF_NOSHADOW, ED2_X, ED2_Y, ED_WIDTH, 9, EditClass::ALPHA);
     if (Event_Needs(Event2.Event) == NEED_WAYPOINT) {
-        if (Event2.Data.Value < 26) {
-            sprintf(way2data.Get_Text(), "%c", Event2.Data.Value + 'A');
-        } else {
-            sprintf(way2data.Get_Text(), "%c%c", (Event2.Data.Value / 26) + 'A' - 1, (Event2.Data.Value % 26) + 'A');
-        }
+        Scen.Waypoint_Name(Event2.Data.Value, way2data.Get_Text());
     }
 
     char way3[WAYPOINT_SIZE] = "A";
     EditClass way3data(
         DATA_EDIT3, way3, sizeof(way3), TPF_EFNT | TPF_NOSHADOW, AD1_X, AD1_Y, ED_WIDTH, 9, EditClass::ALPHA);
     if (Action_Needs(Action1.Action) == NEED_WAYPOINT) {
-        if (Action1.Data.Value < 26) {
-            sprintf(way3data.Get_Text(), "%c", Action1.Data.Value + 'A');
-        } else {
-            sprintf(way3data.Get_Text(), "%c%c", (Action1.Data.Value / 26) + 'A' - 1, (Action1.Data.Value % 26) + 'A');
-        }
+        Scen.Waypoint_Name(Action1.Data.Value, way3data.Get_Text());
     }
 
     char way4[WAYPOINT_SIZE] = "A";
     EditClass way4data(
         DATA_EDIT4, way4, sizeof(way4), TPF_EFNT | TPF_NOSHADOW, AD2_X, AD2_Y, ED_WIDTH, 9, EditClass::ALPHA);
     if (Action_Needs(Action2.Action) == NEED_WAYPOINT) {
-        if (Action2.Data.Value < 26) {
-            sprintf(way4data.Get_Text(), "%c", Action2.Data.Value + 'A');
-        } else {
-            sprintf(way4data.Get_Text(), "%c%c", (Action2.Data.Value / 26) + 'A' - 1, (Action2.Data.Value % 26) + 'A');
-        }
+        Scen.Waypoint_Name(Action2.Data.Value, way4data.Get_Text());
     }
 
     /*
@@ -1731,11 +1715,7 @@ bool TriggerTypeClass::Edit(void)
                 break;
 
             case NEED_WAYPOINT:
-                Event1.Data.Value = toupper(way1[0]) - 'A';
-                if (way1[1] != '\0') {
-                    Event1.Data.Value = (Event1.Data.Value + 1) * 26;
-                    Event1.Data.Value += toupper(way1[1]) - 'A';
-                }
+                Event1.Data.Value = max(Scen.Waypoint_From_Name(way1), 0);
                 break;
 
             case NEED_TEAM:
@@ -1777,11 +1757,7 @@ bool TriggerTypeClass::Edit(void)
                 break;
 
             case NEED_WAYPOINT:
-                Event2.Data.Value = toupper(way2[0]) - 'A';
-                if (way2[1] != '\0') {
-                    Event2.Data.Value = (Event2.Data.Value + 1) * 26;
-                    Event2.Data.Value += toupper(way2[1]) - 'A';
-                }
+                Event2.Data.Value = max(Scen.Waypoint_From_Name(way2), 0);
                 break;
 
             case NEED_TEAM:
@@ -1816,11 +1792,7 @@ bool TriggerTypeClass::Edit(void)
                 break;
 
             case NEED_WAYPOINT:
-                Action1.Data.Value = toupper(way3[0]) - 'A';
-                if (way3[1] != '\0') {
-                    Action1.Data.Value = (Action1.Data.Value + 1) * 26;
-                    Action1.Data.Value += toupper(way3[1]) - 'A';
-                }
+                Action1.Data.Value = max(Scen.Waypoint_From_Name(way3), 0);
                 break;
 
             case NEED_BOOL:
@@ -1874,11 +1846,7 @@ bool TriggerTypeClass::Edit(void)
                 break;
 
             case NEED_WAYPOINT:
-                Action2.Data.Value = toupper(way4[0]) - 'A';
-                if (way4[1] != '\0') {
-                    Action2.Data.Value = (Action2.Data.Value + 1) * 26;
-                    Action2.Data.Value += toupper(way4[1]) - 'A';
-                }
+                Action2.Data.Value = max(Scen.Waypoint_From_Name(way4), 0);
                 break;
 
             case NEED_BOOL:
@@ -2001,11 +1969,9 @@ char const* TriggerTypeClass::Description(void) const
         break;
 
     case NEED_WAYPOINT:
-        if (Event1.Data.Value < 26) {
-            sprintf(tbuf, "'%c'", Event1.Data.Value + 'A');
-        } else {
-            sprintf(tbuf, "'%c%c'", (Event1.Data.Value / 26) + 'A' - 1, (Event1.Data.Value % 26) + 'A');
-        }
+        Scen.Waypoint_Name(Event1.Data.Value, tbuf + 1);
+        tbuf[0] = '\'';
+        strcat(tbuf, "'");
         added = tbuf;
         break;
 

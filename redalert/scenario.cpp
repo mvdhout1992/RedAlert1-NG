@@ -118,6 +118,45 @@ bool Is_Mission_Counterstrike(char* file_name);
 bool Is_Mission_Aftermath(char* file_name);
 #endif
 
+NumberListClass<CELL> ScenarioClass::Waypoint(-1);
+NumberListClass<unsigned char> ScenarioClass::GlobalFlags(0);
+
+/*
+**	Makes the letters of a waypoint: A to Z, AA to ZZ, AAA and so on.
+*/
+void ScenarioClass::Waypoint_Name(int number, char* name)
+{
+    char letters[WAYPOINT_NAME_SIZE];
+    int count = 0;
+    while (number >= 0 && count < WAYPOINT_NAME_SIZE - 1) {
+        letters[count++] = (char)('A' + number % 26);
+        number = number / 26 - 1;
+    }
+    while (count > 0) {
+        *name++ = letters[--count];
+    }
+    *name = '\0';
+}
+
+/*
+**	Returns the waypoint with these letters, or -1 if there is no such waypoint.
+*/
+int ScenarioClass::Waypoint_From_Name(char const* name)
+{
+    int number = -1;
+    for (; *name != '\0'; name++) {
+        int letter = toupper((unsigned char)*name) - 'A';
+        if (letter < 0 || letter >= 26) {
+            break;
+        }
+        number = (number + 1) * 26 + letter;
+        if (number >= MAX_TYPES) {
+            return (-1);
+        }
+    }
+    return (Has_Waypoint_Name(number) ? number : -1);
+}
+
 /***********************************************************************************************
  * ScenarioClass::ScenarioClass -- Constructor for the scenario control object.                *
  *                                                                                             *
@@ -183,13 +222,9 @@ ScenarioClass::ScenarioClass(void)
 #endif
     FadeTimer(0)
 {
-    for (int index = 0; index < ARRAY_SIZE(Waypoint); index++) {
-        Waypoint[index] = -1;
-    }
     strcpy(Description, "");
     strcpy(ScenarioName, "");
     strcpy(BriefingText, "");
-    memset(GlobalFlags, '\0', sizeof(GlobalFlags));
     memset(Views, '\0', sizeof(Views));
 }
 
@@ -274,11 +309,11 @@ void ScenarioClass::Do_Fade_AI(void)
  *=============================================================================================*/
 bool ScenarioClass::Set_Global_To(int global, bool value)
 {
-    if ((unsigned)global < ARRAY_SIZE(Scen.GlobalFlags)) {
+    if ((unsigned)global < MAX_TYPES) {
 
-        bool previous = GlobalFlags[global];
+        bool previous = GlobalFlags[global] != 0;
         if (previous != value) {
-            GlobalFlags[global] = value;
+            GlobalFlags.Set(global, value);
             IsGlobalChanged = true;
 
             /*
@@ -884,7 +919,7 @@ void Clear_Scenario(void)
     Scen.EnableEvac = Session.Type == GAME_NORMAL ? true : false;
     Scen.IsCoopMode = false;
 
-    memset(Scen.GlobalFlags, 0, sizeof(Scen.GlobalFlags));
+    Scen.GlobalFlags.Clear();
 
     MapTriggers.Clear();
     LogicTriggers.Clear();
@@ -928,9 +963,7 @@ void Clear_Scenario(void)
 
     CurrentObject.Clear_All();
 
-    for (int index = 0; index < WAYPT_COUNT; index++) {
-        Scen.Waypoint[index] = -1;
-    }
+    Scen.Waypoint.Clear();
 
 #ifdef FIXIT_VERSION_3 //	For endgame auto-sonar pulse.
     bAutoSonarPulse = false;
@@ -2679,8 +2712,8 @@ bool Read_Scenario_INI(char* fname, bool)
     }
 
     if (_stricmp(Scen.ScenarioName, "scu46ea.ini") == 0) {
-        Scen.Waypoint[20] = 9915;
-        Scen.Waypoint[21] = 9919;
+        Scen.Waypoint.Set(20, 9915);
+        Scen.Waypoint.Set(21, 9919);
         Map[Scen.Waypoint[20]].IsWaypoint = 1;
         Map[Scen.Waypoint[21]].IsWaypoint = 1;
 
@@ -2765,7 +2798,7 @@ bool Read_Scenario_INI(char* fname, bool)
         for (int i = 0; i < ARRAY_SIZE(Scen.Views); ++i) {
             Scen.Views[i] = XY_Cell(start_x, start_y);
         }
-        Scen.Waypoint[98] = XY_Cell(start_x, start_y);
+        Scen.Waypoint.Set(98, XY_Cell(start_x, start_y));
         COORDINATE pos = Cell_Coord(XY_Cell(start_x, start_y));
         Map.Set_Tactical_Position(pos);
         Map.Center_Map(pos);

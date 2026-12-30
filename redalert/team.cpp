@@ -718,7 +718,7 @@ void TeamClass::AI(void)
                 break;
 
             case TMISSION_MOVE:
-                if ((unsigned)mission->Data.Value < WAYPT_COUNT && Member != nullptr) {
+                if (Scen.Is_Waypoint(mission->Data.Value) && Member != nullptr) {
                     FootClass* leader = Fetch_A_Leader();
                     CELL movecell = Scen.Waypoint[mission->Data.Value];
                     if (!Is_Leaving_Map()) {
@@ -734,7 +734,7 @@ void TeamClass::AI(void)
             case TMISSION_ATT_WAYPT:
             case TMISSION_PATROL:
             case TMISSION_SPY:
-                if ((unsigned)mission->Data.Value < WAYPT_COUNT) {
+                if (Scen.Is_Waypoint(mission->Data.Value)) {
                     Assign_Mission_Target(::As_Target(Scen.Waypoint[mission->Data.Value]));
                 }
                 break;
@@ -2918,7 +2918,7 @@ int TeamClass::TMission_Patrol(void)
     */
     if (!Target_Legal(Target)) {
         TeamMissionClass const* mission = &Class->MissionList[CurrentMission];
-        if ((unsigned)mission->Data.Value < WAYPT_COUNT) {
+        if (Scen.Is_Waypoint(mission->Data.Value)) {
             Assign_Mission_Target(::As_Target(Scen.Waypoint[mission->Data.Value]));
         }
     }

@@ -109,6 +109,8 @@ static void Put_All(Pipe& pipe, int save_net)
     **	Save the scenario global information.
     */
     pipe.Put(&Scen, sizeof(Scen));
+    Scen.Waypoint.Save(pipe);
+    Scen.GlobalFlags.Save(pipe);
 
     /*
     **	Save the map.  The map must be saved first, since it saves the Theater.
@@ -470,6 +472,8 @@ static void Get_All(Straw& straw, int& load_net)
     **	Load the scenario global information.
     */
     straw.Get(&Scen, sizeof(Scen));
+    Scen.Waypoint.Load(straw);
+    Scen.GlobalFlags.Load(straw);
 
     /*
     **	Fixup the Sessionclass scenario info so we can work out which

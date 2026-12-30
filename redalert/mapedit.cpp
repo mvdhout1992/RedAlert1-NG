@@ -118,7 +118,7 @@ MapEditClass::MapEditClass(void)
         NumType[i] = 0;
         TypeOffset[i] = 0;
     }
-    Scen.Waypoint[WAYPT_HOME] = 0;
+    Scen.Waypoint.Set(WAYPT_HOME, 0);
     CurrentCell = 0;
     CurTeam = NULL;
     CurTrigger = NULL;
@@ -439,7 +439,7 @@ void MapEditClass::AI(KeyNumType& input, int x, int y)
     int waypt_idx;       // for labelling a waypoint
     BaseNodeClass* node; // for removing from an AI Base
     HousesType house;
-    char wayname[4];
+    char wayname[WAYPOINT_NAME_SIZE];
 
     /*
     **	Trap 'F2' regardless of whether we're in game or editor mode
@@ -790,7 +790,7 @@ void MapEditClass::AI(KeyNumType& input, int x, int y)
 
             if (cell != -1) {
                 found = 0;
-                for (i = 0; i < WAYPT_COUNT; i++) {
+                for (i = 0; i < Scen.Waypoint.Count(); i++) {
                     if (i != WAYPT_HOME && Scen.Waypoint[i] == cell) {
                         found = 1;
                     }
@@ -805,10 +805,10 @@ void MapEditClass::AI(KeyNumType& input, int x, int y)
             /*
             ** Now set the new Home cell
             */
-            //			Scen.Waypoint[WAYPT_HOME] = Coord_Cell(TacticalCoord);
+            //			Scen.Waypoint.Set(WAYPT_HOME, Coord_Cell(TacticalCoord));
             //			(*this)[TacticalCoord].IsWaypoint = 1;
             //			Flag_Cell(Coord_Cell(TacticalCoord));
-            Scen.Waypoint[WAYPT_HOME] = CurrentCell;
+            Scen.Waypoint.Set(WAYPT_HOME, CurrentCell);
             (*this)[CurrentCell].IsWaypoint = 1;
             Flag_Cell(CurrentCell);
 
@@ -834,7 +834,7 @@ void MapEditClass::AI(KeyNumType& input, int x, int y)
 
         if (cell != -1) {
             found = 0;
-            for (i = 0; i < WAYPT_COUNT; i++) {
+            for (i = 0; i < Scen.Waypoint.Count(); i++) {
                 if (i != WAYPT_REINF && Scen.Waypoint[i] == cell) {
                     found = 1;
                 }
@@ -848,7 +848,7 @@ void MapEditClass::AI(KeyNumType& input, int x, int y)
         /*
         ** Now set the new Reinforcement cell
         */
-        Scen.Waypoint[WAYPT_REINF] = CurrentCell;
+        Scen.Waypoint.Set(WAYPT_REINF, CurrentCell);
         (*this)[CurrentCell].IsWaypoint = 1;
         Flag_Cell(CurrentCell);
         Changed = 1;
@@ -892,23 +892,14 @@ void MapEditClass::AI(KeyNumType& input, int x, int y)
         break;
 
     /*
-    ** ALT-. : Designate an extended (2-letter) waypoint name
+    ** ALT-. : Designate an extended (more than one letter) waypoint name
     */
     case KN_PERIOD:
     case ((int)KN_PERIOD | (int)KN_ALT_BIT):
         if (CurrentCell != 0 && Get_Waypoint_Name(wayname)) {
-            int waynm = 0;
-            if (strlen(wayname)) {
-                wayname[0] = toupper(wayname[0]);
-                wayname[1] = toupper(wayname[1]);
-                if (wayname[0] >= 'A' && wayname[0] <= 'Z') {
-                    waynm = wayname[0] - 'A';
-                    if (wayname[1] >= 'A' && wayname[1] <= 'Z') {
-                        waynm = (waynm + 1) * 26 + (wayname[1] - 'A');
-                    }
-                    if (waynm < WAYPT_HOME)
-                        Update_Waypoint(waynm);
-                }
+            int waynm = Scen.Waypoint_From_Name(wayname);
+            if (waynm != -1) {
+                Update_Waypoint(waynm);
             }
         }
         input = KN_NONE;
@@ -961,9 +952,9 @@ void MapEditClass::AI(KeyNumType& input, int x, int y)
             **	Loop through letter waypoints; if this cell is one of them,
             **	clear that waypoint.
             */
-            for (i = 0; i < WAYPT_HOME; i++) {
-                if (Scen.Waypoint[i] == CurrentCell)
-                    Scen.Waypoint[i] = -1;
+            for (i = 0; i < Scen.Waypoint.Count(); i++) {
+                if (Scen.Has_Waypoint_Name(i) && Scen.Waypoint[i] == CurrentCell)
+                    Scen.Waypoint.Set(i, -1);
             }
 
             /*
@@ -1971,8 +1962,15 @@ bool MapEditClass::Get_Waypoint_Name(char wayptname[])
 
     TextButtonClass button(BUTTON_OK, TXT_OK, TPF_EBUTTON, D_BUTTON_X, D_BUTTON_Y, D_BUTTON_W);
     TextButtonClass cancelbtn(BUTTON_CANCEL, TXT_CANCEL, TPF_EBUTTON, D_CANCEL_X, D_CANCEL_Y, D_CANCEL_W);
-    EditClass editbtn(
-        BUTTON_EDIT, wayptname, 3, TPF_EFNT | TPF_NOSHADOW, D_EDIT_X, D_EDIT_Y, D_EDIT_W, -1, EditClass::ALPHANUMERIC);
+    EditClass editbtn(BUTTON_EDIT,
+                      wayptname,
+                      WAYPOINT_NAME_SIZE,
+                      TPF_EFNT | TPF_NOSHADOW,
+                      D_EDIT_X,
+                      D_EDIT_Y,
+                      D_EDIT_W,
+                      -1,
+                      EditClass::ALPHANUMERIC);
 
     /*
     **	Initialize.
@@ -2113,7 +2111,7 @@ void MapEditClass::Update_Waypoint(int waypt_idx)
         }
         Flag_Cell(cell);
     }
-    Scen.Waypoint[waypt_idx] = CurrentCell;
+    Scen.Waypoint.Set(waypt_idx, CurrentCell);
     (*this)[CurrentCell].IsWaypoint = 1;
     Changed = 1;
     Flag_Cell(CurrentCell);

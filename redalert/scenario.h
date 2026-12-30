@@ -35,6 +35,8 @@
 #ifndef SCENARIO_H
 #define SCENARIO_H
 
+#include "numberlist.h"
+
 /*
 **	This class holds the information about the current game being played. This information is
 **	global to the scenario and is generally of a similar nature to the information that was held
@@ -72,6 +74,25 @@ public:
                            ScenarioVarType var = SCEN_VAR_NONE);
     void Set_Scenario_Name(char const* name);
 
+    /*
+    **	Can a team use this waypoint? Some old maps have numbers after the original waypoints that mean nothing.
+    */
+    static bool Is_Waypoint(int number)
+    {
+        return ((unsigned)number < WAYPT_COUNT || Waypoint[number] != -1);
+    }
+
+    /*
+    **	The waypoints that the game uses itself have no letters.
+    */
+    static bool Has_Waypoint_Name(int number)
+    {
+        return ((unsigned)number < MAX_TYPES && (number < WAYPT_HOME || number >= WAYPT_COUNT));
+    }
+
+    static void Waypoint_Name(int number, char* name);
+    static int Waypoint_From_Name(char const* name);
+
     bool Set_Global_To(int global, bool value);
     void Do_BW_Fade(void);
     void Do_Fade_AI(void);
@@ -97,12 +118,13 @@ public:
 
     /*
     **	This is an array of waypoints; each waypoint corresponds to a letter of
-    ** the alphabet, and points to a cell number.  -1 means unassigned.
+    ** the alphabet, and points to a cell number.  -1 means unassigned.  After Z come AA to ZZ, AAA and so on.
     ** The CellClass has a bit that tells if that cell has a waypoint attached to
     ** it; the only way to find which waypoint it is, is to scan this array.  This
     ** shouldn't be needed often; usually, you know the waypoint & you want the CELL.
+    **	It is static because the rest of this object is saved as raw memory.
     */
-    CELL Waypoint[WAYPT_COUNT];
+    static NumberListClass<CELL> Waypoint;
 
     /*
     **	This holds the system wide mission countdown timer. Time based missions
@@ -222,9 +244,9 @@ public:
 
     /*
     **	Global flags that are used in the trigger system and are persistent
-    **	over the course of the game.
+    **	over the course of the game. They are static because the rest of this object is saved as raw memory.
     */
-    bool GlobalFlags[30];
+    static NumberListClass<unsigned char> GlobalFlags;
 
     /*
     **	This records the bookmark view locations the player has recorded.

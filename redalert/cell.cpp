@@ -1126,7 +1126,7 @@ void CellClass::Draw_It(int x, int y, bool objects) const
         TemplateTypeClass* tptr;
         //		TriggerClass * trig;
         int i;
-        char waypt[3];
+        char waypt[WAYPOINT_NAME_SIZE];
 #endif
 
         CellCount++;
@@ -1261,16 +1261,9 @@ void CellClass::Draw_It(int x, int y, bool objects) const
                 **	Draw the cell's Waypoint designation if there is one.
                 */
                 if (IsWaypoint) {
-                    for (i = 0; i < WAYPT_HOME; i++) {
-                        if (Scen.Waypoint[i] == Cell_Number()) {
-                            if (i < 26) {
-                                waypt[0] = 'A' + i;
-                                waypt[1] = 0;
-                            } else {
-                                waypt[0] = 'A' + (i / 26) - 1;
-                                waypt[1] = 'A' + (i % 26);
-                                waypt[2] = 0;
-                            }
+                    for (i = 0; i < Scen.Waypoint.Count(); i++) {
+                        if (Scen.Has_Waypoint_Name(i) && Scen.Waypoint[i] == Cell_Number()) {
+                            Scen.Waypoint_Name(i, waypt);
                             Fancy_Text_Print(waypt,
                                              Map.TacPixelX + x + CELL_PIXEL_W / 2,
                                              Map.TacPixelY + y + (CELL_PIXEL_H / 2) - 3,

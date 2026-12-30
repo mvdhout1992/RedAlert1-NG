@@ -815,7 +815,7 @@ bool TeamTypeClass::Edit(void)
     /*
     **	Waypoint preference to create/reinforce this team.
     */
-    char origin[4];
+    char origin[WAYPOINT_NAME_SIZE];
     EditClass originbtn(BUTTON_ORIGIN,
                         origin,
                         sizeof(origin),
@@ -827,11 +827,7 @@ bool TeamTypeClass::Edit(void)
                         EditClass::ALPHA);
     *originbtn.Get_Text() = '\0';
     if (Origin != -1) {
-        if (Origin < 26) {
-            sprintf(originbtn.Get_Text(), "%c", Origin + 'A');
-        } else {
-            sprintf(originbtn.Get_Text(), "%c%c", (Origin / 26) + 'A' - 1, Origin % 26 + 'A');
-        }
+        Scen.Waypoint_Name(Origin, originbtn.Get_Text());
     }
     originbtn.Add(*commands);
 
@@ -1215,14 +1211,7 @@ bool TeamTypeClass::Edit(void)
                     break;
 
                 case NEED_WAYPOINT:
-                    if (missionlist2.Current_Item()->Data.Value < 26) {
-                        sprintf(arg_edt.Get_Text(), "%c", missionlist2.Current_Item()->Data.Value + 'A');
-                    } else {
-                        sprintf(arg_edt.Get_Text(),
-                                "%c%c",
-                                (missionlist2.Current_Item()->Data.Value) / 26 + 'A' - 1,
-                                (missionlist2.Current_Item()->Data.Value % 26) + 'A');
-                    }
+                    Scen.Waypoint_Name(missionlist2.Current_Item()->Data.Value, arg_edt.Get_Text());
                     break;
                 }
             }
@@ -1262,13 +1251,8 @@ bool TeamTypeClass::Edit(void)
                     break;
 
                 case NEED_WAYPOINT:
-                    tm->Data.Value = toupper(*arg_edt.Get_Text()) - 'A';
-                    if (*((arg_edt.Get_Text()) + 1)) {
-                        tm->Data.Value = (tm->Data.Value + 1) * 26;
-                        tm->Data.Value += toupper(*((arg_edt.Get_Text()) + 1)) - 'A';
-                        ;
-                    }
-                    if ((unsigned)tm->Data.Value >= WAYPT_HOME) {
+                    tm->Data.Value = Scen.Waypoint_From_Name(arg_edt.Get_Text());
+                    if (tm->Data.Value == -1) {
                         tm->Data.Value = 0;
                     }
                     break;
@@ -1312,14 +1296,8 @@ bool TeamTypeClass::Edit(void)
                     break;
 
                 case NEED_WAYPOINT:
-                    tm->Data.Value = toupper(*arg_edt.Get_Text()) - 'A';
-                    ;
-                    if (*((arg_edt.Get_Text()) + 1)) {
-                        tm->Data.Value = (tm->Data.Value + 1) * 26;
-                        tm->Data.Value += toupper(*((arg_edt.Get_Text()) + 1)) - 'A';
-                        ;
-                    }
-                    if ((unsigned)tm->Data.Value >= WAYPT_HOME) {
+                    tm->Data.Value = Scen.Waypoint_From_Name(arg_edt.Get_Text());
+                    if (tm->Data.Value == -1) {
                         tm->Data.Value = 0;
                     }
                     break;
@@ -1363,12 +1341,8 @@ bool TeamTypeClass::Edit(void)
                     break;
 
                 case NEED_WAYPOINT:
-                    tm->Data.Value = toupper(*arg_edt.Get_Text()) - 'A';
-                    if (*((arg_edt.Get_Text()) + 1)) {
-                        tm->Data.Value = (tm->Data.Value + 1) * 26;
-                        tm->Data.Value += toupper(*((arg_edt.Get_Text()) + 1)) - 'A';
-                    }
-                    if ((unsigned)tm->Data.Value >= WAYPT_HOME) {
+                    tm->Data.Value = Scen.Waypoint_From_Name(arg_edt.Get_Text());
+                    if (tm->Data.Value == -1) {
                         tm->Data.Value = 0;
                     }
                     break;
@@ -1452,16 +1426,7 @@ bool TeamTypeClass::Edit(void)
 // the mission class objects pointed to in the list should be deleted?
 #endif
 
-            if (strlen(originbtn.Get_Text())) {
-                if (strlen(originbtn.Get_Text()) == 1) {
-                    Origin = toupper(*originbtn.Get_Text()) - 'A';
-                } else {
-                    Origin = (toupper(*originbtn.Get_Text()) + 1 - 'A') * 26;
-                    Origin += toupper(*(originbtn.Get_Text() + 1)) - 'A';
-                }
-            } else {
-                Origin = -1;
-            }
+            Origin = Scen.Waypoint_From_Name(originbtn.Get_Text());
             cancel = false;
             process = false;
             break;
@@ -1594,19 +1559,14 @@ char const* TeamTypeClass::Description(void) const
 {
     static char _buffer[128];
     char extra = ' ';
-    char loc[3];
+    char loc[WAYPOINT_NAME_SIZE];
 
     loc[0] = loc[1] = loc[2] = 0;
     if (IsAutocreate)
         extra = '*';
     if (Origin > -1) {
         //	if (Origin != -1) {
-        if (Origin < 26) {
-            loc[0] = 'A' + Origin;
-        } else {
-            loc[0] = Origin / 26 + 'A' - 1;
-            loc[1] = Origin % 26 + 'A';
-        }
+        Scen.Waypoint_Name(Origin, loc);
     }
 
     sprintf(_buffer,
@@ -1664,11 +1624,7 @@ char const* TeamMissionClass::Description(int index) const
         break;
 
     case NEED_WAYPOINT:
-        if (Data.Value < 26) {
-            sprintf(&buffer[strlen(buffer)], "%c", Data.Value + 'A');
-        } else {
-            sprintf(&buffer[strlen(buffer)], "%c%c", (Data.Value / 26) + 'A' - 1, (Data.Value % 26) + 'A');
-        }
+        Scen.Waypoint_Name(Data.Value, &buffer[strlen(buffer)]);
         break;
     }
 

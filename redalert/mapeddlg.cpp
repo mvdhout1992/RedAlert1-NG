@@ -180,8 +180,8 @@ int MapEditClass::New_Scenario(void)
     /*
     **	Set the Home & Reinforcement Cells to the center of the map
     */
-    Scen.Waypoint[WAYPT_REINF] = XY_Cell(MapCellX + MapCellWidth / 2, MapCellY + MapCellHeight / 2);
-    Scen.Waypoint[WAYPT_HOME] = XY_Cell(MapCellX + MapCellWidth / 2, MapCellY + MapCellHeight / 2);
+    Scen.Waypoint.Set(WAYPT_REINF, XY_Cell(MapCellX + MapCellWidth / 2, MapCellY + MapCellHeight / 2));
+    Scen.Waypoint.Set(WAYPT_HOME, XY_Cell(MapCellX + MapCellWidth / 2, MapCellY + MapCellHeight / 2));
     (*this)[TacticalCoord].IsWaypoint = 1;
     Flag_Cell(Coord_Cell(TacticalCoord));
 
@@ -1610,19 +1610,19 @@ int MapEditClass::Load_Scenario(void)
         **	Clip Home Cell to new map size
         */
         if (Cell_X(Scen.Waypoint[WAYPT_HOME]) < MapCellX) {
-            Scen.Waypoint[WAYPT_HOME] = XY_Cell(MapCellX, Cell_Y(Scen.Waypoint[WAYPT_HOME]));
+            Scen.Waypoint.Set(WAYPT_HOME, XY_Cell(MapCellX, Cell_Y(Scen.Waypoint[WAYPT_HOME])));
         }
 
         if (Cell_X(Scen.Waypoint[WAYPT_HOME]) > MapCellX + MapCellWidth - 1) {
-            Scen.Waypoint[WAYPT_HOME] = XY_Cell(MapCellX + MapCellWidth - 1, Cell_Y(Scen.Waypoint[WAYPT_HOME]));
+            Scen.Waypoint.Set(WAYPT_HOME, XY_Cell(MapCellX + MapCellWidth - 1, Cell_Y(Scen.Waypoint[WAYPT_HOME])));
         }
 
         if (Cell_Y(Scen.Waypoint[WAYPT_HOME]) < MapCellY) {
-            Scen.Waypoint[WAYPT_HOME] = XY_Cell(Cell_X(Scen.Waypoint[WAYPT_HOME]), MapCellY);
+            Scen.Waypoint.Set(WAYPT_HOME, XY_Cell(Cell_X(Scen.Waypoint[WAYPT_HOME]), MapCellY));
         }
 
         if (Cell_Y(Scen.Waypoint[WAYPT_HOME]) > MapCellY + MapCellHeight - 1) {
-            Scen.Waypoint[WAYPT_HOME] = XY_Cell(Cell_X(Scen.Waypoint[WAYPT_HOME]), MapCellY + MapCellHeight - 1);
+            Scen.Waypoint.Set(WAYPT_HOME, XY_Cell(Cell_X(Scen.Waypoint[WAYPT_HOME]), MapCellY + MapCellHeight - 1));
         }
 
         return (0);

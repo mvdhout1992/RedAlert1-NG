@@ -3507,7 +3507,12 @@ typedef struct
 ** These are special indices into the Waypoint array; slots 0-25 are
 ** reserved for letter-designated Waypoints, the others are special.
 */
-typedef enum WaypointEnum : unsigned char
+/*
+**	The size of a buffer for the letters of a waypoint.
+*/
+#define WAYPOINT_NAME_SIZE 5
+
+typedef enum WaypointEnum : int
 {
     WAYPT_HOME = 98, // Home-cell for this scenario
     WAYPT_REINF,     // cell where reinforcements arrive

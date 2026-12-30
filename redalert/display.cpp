@@ -4902,10 +4902,15 @@ void DisplayClass::Read_INI(CCINIClass& ini)
     /*
     **	Read the Waypoint entries.
     */
-    for (int i = 0; i < WAYPT_COUNT; i++) {
+    int waypoints = ini.Entry_Count("Waypoints");
+    for (int i = 0; i < MAX_TYPES && waypoints > 0; i++) {
         char buf[20];
         sprintf(buf, "%d", i);
-        Scen.Waypoint[i] = ini.Get_Int("Waypoints", buf, -1);
+        if (!ini.Is_Present("Waypoints", buf)) {
+            continue;
+        }
+        waypoints--;
+        Scen.Waypoint.Set(i, ini.Get_Int("Waypoints", buf, -1));
 
         if (Scen.Waypoint[i] != -1) {
             (*this)[Scen.Waypoint[i]].IsWaypoint = 1;
@@ -4917,7 +4922,7 @@ void DisplayClass::Read_INI(CCINIClass& ini)
     **	IsWaypoint flags).
     */
     if (Scen.Waypoint[WAYPT_HOME] == -1) {
-        Scen.Waypoint[WAYPT_HOME] = XY_Cell(MapCellX + 5 * RESFACTOR, MapCellY + 4 * RESFACTOR);
+        Scen.Waypoint.Set(WAYPT_HOME, XY_Cell(MapCellX + 5 * RESFACTOR, MapCellY + 4 * RESFACTOR));
     }
 
     Scen.Views[0] = Scen.Views[1] = Scen.Views[2] = Scen.Views[3] = Scen.Waypoint[WAYPT_HOME];
@@ -4991,7 +4996,7 @@ void DisplayClass::Write_INI(CCINIClass& ini)
     */
     static char const* const WAYNAME = "Waypoints";
     ini.Clear(WAYNAME);
-    for (int i = 0; i < WAYPT_COUNT; i++) {
+    for (int i = 0; i < Scen.Waypoint.Count(); i++) {
         if (Scen.Waypoint[i] != -1) {
             sprintf(entry, "%d", i);
             ini.Put_Int(WAYNAME, entry, Scen.Waypoint[i]);

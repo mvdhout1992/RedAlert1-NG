@@ -437,7 +437,7 @@ void HouseClass::Debug_Dump(MonoClass* mono) const
     mono->Set_Cursor(71, 11);
     mono->Printf("%5d", (int)DamageTime);
 
-    for (int index = 0; index < ARRAY_SIZE(Scen.GlobalFlags); index++) {
+    for (int index = 0; index < Scen.GlobalFlags.Count(); index++) {
         mono->Set_Cursor(1 + index, 15);
         if (Scen.GlobalFlags[index] != 0) {
             mono->Print("1");
@@ -2949,7 +2949,7 @@ bool HouseClass::Place_Special_Blast(SpecialWeaponType id, CELL cell)
 
             if (ttype != NULL) {
                 ttype->House = Class->House;
-                Scen.Waypoint[WAYPT_SPECIAL] = Map.Nearby_Location(cell, SPEED_FOOT);
+                Scen.Waypoint.Set(WAYPT_SPECIAL, Map.Nearby_Location(cell, SPEED_FOOT));
                 Do_Reinforcements(ttype);
             }
 
