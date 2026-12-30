@@ -136,7 +136,7 @@ bool INIClass::Clear(char const* section, char const* entry)
                     /*
                     **	Remove the entry from the entry index list.
                     */
-                    secptr->EntryIndex.Remove_Index(entptr->Index_ID());
+                    secptr->EntryIndex.Remove_Index(entptr->Entry);
 
                     delete entptr;
                 }
@@ -144,7 +144,7 @@ bool INIClass::Clear(char const* section, char const* entry)
                 /*
                 **	Remove this section index from the section index list.
                 */
-                SectionIndex.Remove_Index(secptr->Index_ID());
+                SectionIndex.Remove_Index(secptr->Section);
 
                 delete secptr;
             }
@@ -222,11 +222,8 @@ bool INIClass::Load(Straw& file)
         if (ptr != nullptr)
             *ptr = '\0';
         strtrim(buffer);
-        int32_t section_id = CRC(buffer);
-        if (SectionIndex.Is_Present(section_id)) {
-            DBG_WARN("[%s] hash collision with existing section [%s].",
-                     buffer,
-                     SectionIndex.Fetch_Index(section_id)->Section);
+        if (SectionIndex.Fetch_Index(buffer) != NULL) {
+            DBG_WARN("Section [%s] is in the file twice.", buffer);
             section_found = true;
         }
         INISection* secptr = new INISection(strdup(buffer));
@@ -277,11 +274,8 @@ bool INIClass::Load(Straw& file)
             if (!strlen(divider))
                 continue;
 
-            int32_t entry_id = CRC(buffer);
-            if (secptr->EntryIndex.Is_Present(entry_id)) {
-                DBG_WARN("'%s' hash collision with existing entry key '%s'.",
-                         buffer,
-                         secptr->EntryIndex.Fetch_Index(entry_id)->Entry);
+            if (secptr->EntryIndex.Fetch_Index(buffer) != NULL) {
+                DBG_WARN("'%s' is twice in section [%s].", buffer, secptr->Section);
             } else {
                 INIEntry* entryptr = new INIEntry(strdup(buffer), strdup(divider));
                 if (entryptr == NULL) {
@@ -290,19 +284,19 @@ bool INIClass::Load(Straw& file)
                     return (false);
                 }
 
-                secptr->EntryIndex.Add_Index(entryptr->Index_ID(), entryptr);
+                secptr->EntryIndex.Add_Index(entryptr->Entry, entryptr);
                 secptr->EntryList.Add_Tail(entryptr);
             }
         }
 
         /*
         **	All the entries for this section have been parsed. If this section is blank, then
-        **	don't bother storing it. Also don't store if it has a hash collision.
+        **	don't bother storing it. Also don't store a section that is already present.
         */
         if (secptr->EntryList.Is_Empty() || section_found) {
             delete secptr;
         } else {
-            SectionIndex.Add_Index(secptr->Index_ID(), secptr);
+            SectionIndex.Add_Index(secptr->Section, secptr);
             SectionList.Add_Tail(secptr);
         }
     }
@@ -406,12 +400,7 @@ int INIClass::Save(Pipe& pipe) const
 INIClass::INISection* INIClass::Find_Section(char const* section) const
 {
     if (section != NULL) {
-
-        int32_t crc = CRC(section);
-
-        if (SectionIndex.Is_Present(crc)) {
-            return (SectionIndex.Fetch_Index(crc));
-        }
+        return (SectionIndex.Fetch_Index(section));
     }
     return (NULL);
 }
@@ -938,7 +927,7 @@ bool INIClass::Put_String(char const* section, char const* entry, char const* st
         if (secptr == NULL)
             return (false);
         SectionList.Add_Tail(secptr);
-        SectionIndex.Add_Index(secptr->Index_ID(), secptr);
+        SectionIndex.Add_Index(secptr->Section, secptr);
     }
 
     /*
@@ -946,7 +935,7 @@ bool INIClass::Put_String(char const* section, char const* entry, char const* st
     */
     INIEntry* entryptr = secptr->Find_Entry(entry);
     if (entryptr != NULL) {
-        secptr->EntryIndex.Remove_Index(entryptr->Index_ID());
+        secptr->EntryIndex.Remove_Index(entryptr->Entry);
         delete entryptr;
     }
 
@@ -960,7 +949,7 @@ bool INIClass::Put_String(char const* section, char const* entry, char const* st
             return (false);
         }
         secptr->EntryList.Add_Tail(entryptr);
-        secptr->EntryIndex.Add_Index(entryptr->Index_ID(), entryptr);
+        secptr->EntryIndex.Add_Index(entryptr->Entry, entryptr);
     }
     return (true);
 }
@@ -1140,10 +1129,7 @@ bool INIClass::Get_Bool(char const* section, char const* entry, bool defvalue) c
 INIClass::INIEntry* INIClass::INISection::Find_Entry(char const* entry) const
 {
     if (entry != NULL) {
-        int crc = CRC(entry);
-        if (EntryIndex.Is_Present(crc)) {
-            return (EntryIndex.Fetch_Index(crc));
-        }
+        return (EntryIndex.Fetch_Index(entry));
     }
     return (NULL);
 }
@@ -1302,13 +1288,4 @@ void INIClass::Strip_Comments(char* buffer)
             strtrim(buffer);
         }
     }
-}
-
-int32_t INIClass::CRC(const char* string)
-{
-    assert((strlen(string) + 1) < MAX_LINE_LENGTH);
-    char buffer[MAX_LINE_LENGTH];
-    strcpy(buffer, string);
-    strupr(buffer);
-    return CRCEngine()(buffer, strlen(buffer));
 }
