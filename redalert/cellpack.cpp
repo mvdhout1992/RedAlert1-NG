@@ -74,8 +74,21 @@ void CellPackClass::Write(CCINIClass& ini, char const* section, bool is_wide, bo
     }
 }
 
+static bool Is_New_Global(TEventClass const& event)
+{
+    return ((event.Event == TEVENT_GLOBAL_SET || event.Event == TEVENT_GLOBAL_CLEAR)
+            && event.Data.Value >= OLD_GLOBAL_COUNT);
+}
+
+static bool Is_New_Global(TActionClass const& action)
+{
+    return ((action.Action == TACTION_SET_GLOBAL || action.Action == TACTION_CLEAR_GLOBAL)
+            && action.Data.Value >= OLD_GLOBAL_COUNT);
+}
+
 /*
-**	A map keeps the newer format if it already has it. It also gets it if an overlay number needs it.
+**	A map keeps the format that it has, since the globals work differently in the newer one. It also gets the newer
+**	format if an overlay number needs it, and if a new map uses globals that the older one does not have.
 */
 int Map_Format_To_Write(void)
 {
@@ -85,6 +98,15 @@ int Map_Format_To_Write(void)
     for (CELL cell = 0; cell < MAP_CELL_TOTAL; cell++) {
         if (Map[cell].Overlay >= NARROW_NONE) {
             return (CELL_PACK_FORMAT);
+        }
+    }
+    if (NewINIFormat == 0) {
+        for (int index = 0; index < TriggerTypes.Count(); index++) {
+            TriggerTypeClass const* trigger = TriggerTypes.Ptr(index);
+            if (Is_New_Global(trigger->Event1) || Is_New_Global(trigger->Event2) || Is_New_Global(trigger->Action1)
+                || Is_New_Global(trigger->Action2)) {
+                return (CELL_PACK_FORMAT);
+            }
         }
     }
     return (3);
