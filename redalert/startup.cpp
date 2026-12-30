@@ -35,6 +35,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "crashreport.h"
 #include "language.h"
 #include "settings.h"
 #include "common/paths.h"
@@ -173,6 +174,18 @@ BOOL WINAPI DllMain(HINSTANCE instance, unsigned int fdwReason, void* lpvReserve
 }
 #endif
 
+/*
+**	Tells the player why the game can't start.
+*/
+static void Startup_Error(char const* message)
+{
+#ifdef _WIN32
+    MessageBoxA(MainWindow, message, TEXT_SHORT_TITLE, MB_ICONEXCLAMATION | MB_OK);
+#else
+    fprintf(stderr, "%s\n", message);
+#endif
+}
+
 /***********************************************************************************************
  * main -- Initial startup routine (preps library systems).                                    *
  *                                                                                             *
@@ -295,6 +308,7 @@ int main(int argc, char* argv[])
     */
     Paths.Init("vanillara", CONFIG_FILE_NAME, "REDALERT.MIX", args.ArgV[0]);
     CDFileClass::Refresh_Search_Drives();
+    Install_Crash_Handler();
 
     if (Parse_Command_Line(args.ArgC, args.ArgV)) {
 
@@ -373,9 +387,7 @@ int main(int argc, char* argv[])
 #endif
 
         if (!video_success) {
-#ifdef _WIN32
-            MessageBoxA(MainWindow, TEXT_VIDEO_ERROR, TEXT_SHORT_TITLE, MB_ICONEXCLAMATION | MB_OK);
-#endif
+            Startup_Error(TEXT_VIDEO_ERROR);
             // if (Palette) delete Palette;
             return (EXIT_FAILURE);
         }
@@ -397,9 +409,7 @@ int main(int argc, char* argv[])
             */
             WWDebugString(TEXT_DDRAW_ERROR);
             WWDebugString("\n");
-#ifdef _WIN32
-            MessageBoxA(MainWindow, TEXT_DDRAW_ERROR, TEXT_SHORT_TITLE, MB_ICONEXCLAMATION | MB_OK);
-#endif
+            Startup_Error(TEXT_DDRAW_ERROR);
             return (EXIT_FAILURE);
         }
 
@@ -560,9 +570,7 @@ bool InitDDraw(void)
     }
 
     if (!video_success) {
-#ifdef _WIN32
-        MessageBoxA(MainWindow, TEXT_VIDEO_ERROR, TEXT_SHORT_TITLE, MB_ICONEXCLAMATION | MB_OK);
-#endif
+        Startup_Error(TEXT_VIDEO_ERROR);
         return false;
     }
 
@@ -577,9 +585,7 @@ bool InitDDraw(void)
             /* Aaaarrgghh! */
             WWDebugString(TEXT_DDRAW_ERROR);
             WWDebugString("\n");
-#ifdef _WIN32
-            MessageBoxA(MainWindow, TEXT_DDRAW_ERROR, TEXT_SHORT_TITLE, MB_ICONEXCLAMATION | MB_OK);
-#endif
+            Startup_Error(TEXT_DDRAW_ERROR);
             return false;
         }
 

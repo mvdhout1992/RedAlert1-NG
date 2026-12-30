@@ -28,6 +28,7 @@ set(REDALERT_SRC
     const.cpp
     coord.cpp
     crate.cpp
+    crashreport.cpp
     credits.cpp
     debug.cpp
     dial8.cpp

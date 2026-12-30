@@ -688,7 +688,9 @@ void LoadOptionsClass::Fill_List(ListClass* list)
             if (!ok) {
                 strcpy(fdata->Descr, Text_String(TXT_OLD_GAME));
             } else {
-                if (house == HOUSE_USSR || house == HOUSE_UKRAINE) {
+                if (house == HOUSE_SAVED_SKIRMISH) {
+                    sprintf(fdata->Descr, "(%s) ", Text_String(TXT_SKIRMISH));
+                } else if (house == HOUSE_USSR || house == HOUSE_UKRAINE) {
                     sprintf(fdata->Descr, "(%s) ", Text_String(TXT_SOVIET));
                 } else {
                     sprintf(fdata->Descr, "(%s) ", Text_String(TXT_ALLIES));

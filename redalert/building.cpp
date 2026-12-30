@@ -529,7 +529,7 @@ void BuildingClass::Draw_It(int x, int y, WindowNumberType window) const
     /*
     ** If this is a factory that we're spying on, show what it's producing
     */
-    if ((Spied_By().Has(PlayerPtr->Class->House) && Is_Selected_By_Player())
+    if ((Is_Info_Visible_To_Player() && Is_Selected_By_Player())
         || ((window == WINDOW_VIRTUAL) && (Session.Type != GAME_NORMAL))) {
 
         /*
@@ -6149,7 +6149,7 @@ void BuildingClass::Remove_Gap_Effect(void)
 
 short const* BuildingClass::Overlap_List(bool redraw) const
 {
-    if (Spied_By().Has(PlayerPtr->Class->House) && Is_Selected_By_Player()) {
+    if (Is_Info_Visible_To_Player() && Is_Selected_By_Player()) {
         if (*this == STRUCT_BARRACKS || *this == STRUCT_TENT) {
             static short const _list[] = {-1, 2, (MAP_CELL_W * 1) - 1, (MAP_CELL_W * 1) + 2, REFRESH_EOL};
             return (_list);

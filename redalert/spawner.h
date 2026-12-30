@@ -58,6 +58,17 @@ public:
     void Stop_Playback();
 
     /*
+    ** Stores the settings of a skirmish in a saved game, and applies those of the one that is loaded.
+    */
+    void Save_Skirmish(Pipe& pipe) const;
+    void Load_Skirmish(Straw& straw);
+
+    /*
+    ** Call if a saved mission was loaded during a skirmish. Turns off the settings of the skirmish.
+    */
+    void On_Mission_Loaded();
+
+    /*
     ** Applies the settings of the houses, once the players have been assigned to them.
     */
     void Setup_Houses();
