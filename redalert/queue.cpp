@@ -766,7 +766,10 @@ static void Queue_AI_Multiplayer(void)
                 Register_Game_End_Time();
             }
 
-            if (rc == RC_NOT_RESPONDING) {
+            if (rc == RC_NOT_RESPONDING && Spawner.IsActive) {
+                WWMessageBox().Process(
+                    "Failed to connect... Please check your connection, Anti-Virus and Firewall settings!");
+            } else if (rc == RC_NOT_RESPONDING) {
                 WWMessageBox().Process(TXT_SYSTEM_NOT_RESPONDING);
             } else if (rc == RC_SCENARIO_MISMATCH) {
                 Report_Mismatch();
