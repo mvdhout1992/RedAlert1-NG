@@ -2765,6 +2765,11 @@ bool Read_Scenario_INI(char* fname, bool)
         if (Spawner.Is_Spectator(PlayerPtr->Class->House)) {
             start_x = Map.MapCellX + Map.MapCellWidth / 2;
             start_y = Map.MapCellY + Map.MapCellHeight / 2;
+
+            /*
+            ** The sidebar opens with the first factory, but theirs shows the statistics of the players.
+            */
+            Map.SidebarClass::Activate(1);
         }
         for (int i = 0; i < ARRAY_SIZE(Scen.Views); ++i) {
             Scen.Views[i] = XY_Cell(start_x, start_y);
