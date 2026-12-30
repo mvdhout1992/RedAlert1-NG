@@ -69,7 +69,7 @@
 
 bool MonoClass::Enabled = false;
 MonoClass* MonoClass::PageUsage[MonoClass::MAX_MONO_PAGES];
-// MonoClass::MonoPageType * MonoClass::MonoRAM = (MonoClass::MonoPageType *) 0xB0000;
+MonoClass::MonoPageType MonoClass::MonoRAM[MonoClass::MAX_MONO_PAGES];
 
 /*
 **	These are the IBM linedraw characters.
@@ -421,7 +421,7 @@ void MonoClass::Clear(void)
 
     for (int rows = 0; rows < SubH; rows++) {
         for (int cols = 0; cols < SubW; cols++) {
-            Page_Ptr()->Data[rows + SubX][cols + SubY] = cell;
+            Page_Ptr()->Data[rows + SubY][cols + SubX] = cell;
         }
     }
 }

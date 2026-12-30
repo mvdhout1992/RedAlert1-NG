@@ -107,7 +107,8 @@ template class TFixedIHeapClass<WeaponTypeClass>;
  *   02/21/1995 JLB : Created.                                                                 *
  *=============================================================================================*/
 FixedHeapClass::FixedHeapClass(int size)
-    : IsAllocated(false)
+    : IsGrowable(false)
+    , IsAllocated(false)
     , Size(size)
     , TotalCount(0)
     , ActiveCount(0)
@@ -182,7 +183,7 @@ int FixedHeapClass::Set_Heap(int count, void* buffer)
     */
     if (FreeFlag.Resize(count)) {
         if (!buffer) {
-            buffer = new char[count * Size];
+            buffer = new char[count * Size]();
             if (!buffer) {
                 FreeFlag.Clear();
                 return (false);
@@ -214,6 +215,10 @@ int FixedHeapClass::Set_Heap(int count, void* buffer)
  *=============================================================================================*/
 void* FixedHeapClass::Allocate(void)
 {
+    if (ActiveCount == TotalCount && IsGrowable) {
+        Grow(TotalCount + 1);
+    }
+
     if (ActiveCount < TotalCount) {
         int index = FreeFlag.First_False();
 
@@ -224,6 +229,41 @@ void* FixedHeapClass::Allocate(void)
         }
     }
     return (0);
+}
+
+/***********************************************************************************************
+ * FixedHeapClass::Grow -- Adds memory to the heap.                                            *
+ *                                                                                             *
+ *    The new memory is a separate block, so that the existing objects stay where they are.    *
+ *                                                                                             *
+ * INPUT:   count -- The number of sub-blocks that the heap must be able to hold.              *
+ *                                                                                             *
+ * OUTPUT:  bool; Can the heap hold that many sub-blocks now?                                  *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+bool FixedHeapClass::Grow(int count)
+{
+    if (count <= TotalCount) {
+        return (true);
+    }
+    if (!IsGrowable || !Size || !TotalCount || count > MAX_GROWN_COUNT) {
+        return (false);
+    }
+
+    /*
+    **	Double the size, to keep the number of blocks low.
+    */
+    GrownBlock block;
+    block.First = TotalCount;
+    block.Count = min(max(count - TotalCount, TotalCount), MAX_GROWN_COUNT - TotalCount);
+    if (!FreeFlag.Resize(TotalCount + block.Count)) {
+        return (false);
+    }
+    block.Memory = new char[(size_t)block.Count * Size]();
+    GrownBlocks.push_back(block);
+    TotalCount += block.Count;
+    return (true);
 }
 
 /***********************************************************************************************
@@ -247,7 +287,7 @@ int FixedHeapClass::Free(void* pointer)
     if (pointer && ActiveCount) {
         int index = ID(pointer);
 
-        if (index < TotalCount) {
+        if (index >= 0 && index < TotalCount) {
             if (FreeFlag[index]) {
                 ActiveCount--;
                 FreeFlag[index] = false;
@@ -278,6 +318,12 @@ int FixedHeapClass::Free(void* pointer)
 int FixedHeapClass::ID(void const* pointer) const
 {
     if (pointer && Size) {
+        for (size_t i = GrownBlocks.size(); i > 0; i--) {
+            GrownBlock const& block = GrownBlocks[i - 1];
+            if (pointer >= block.Memory && pointer < block.Memory + block.Count * Size) {
+                return (block.First + (int)(((char*)pointer - block.Memory) / Size));
+            }
+        }
         return ((int)(((char*)pointer - (char*)Buffer) / Size));
     }
     return (-1);
@@ -307,6 +353,10 @@ void FixedHeapClass::Clear(void)
     if (Buffer && IsAllocated) {
         delete[] static_cast<char*>(Buffer);
     }
+    for (size_t i = 0; i < GrownBlocks.size(); i++) {
+        delete[] GrownBlocks[i].Memory;
+    }
+    GrownBlocks.clear();
     Buffer = 0;
     IsAllocated = false;
     ActiveCount = 0;
@@ -558,7 +608,7 @@ template <class T> int TFixedIHeapClass<T>::Load(Straw& file)
     /*
     ** Error if more objects than we can hold
     */
-    if (a_count > TotalCount) {
+    if (a_count > TotalCount && !Grow(a_count)) {
         return (false);
     }
 
@@ -570,6 +620,9 @@ template <class T> int TFixedIHeapClass<T>::Load(Straw& file)
         ** Read the object's array index
         */
         if (file.Get(&idx, sizeof(idx)) != sizeof(idx)) {
+            return (false);
+        }
+        if (idx < 0 || (idx >= TotalCount && !Grow(idx + 1))) {
             return (false);
         }
 

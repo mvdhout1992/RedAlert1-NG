@@ -440,7 +440,7 @@ void SidebarClass::Reload_Sidebar(void)
     int houseloaded = 0;
 
     if (PlayerPtr) {
-        houseloaded = PlayerPtr->ActLike;
+        houseloaded = PlayerPtr->Art_House();
     }
 
     /*  Don't have write access to the static char array. ST - 5/20/2019 */
@@ -1398,7 +1398,7 @@ void SidebarClass::StripClass::Reload_LogoShapes(void)
     */
 
     if (PlayerPtr) {
-        houseloaded = PlayerPtr->ActLike;
+        houseloaded = PlayerPtr->Art_House();
     }
     LogoShapes = (void*)MFCD::Retrieve(stripnames[houseloaded]);
 }

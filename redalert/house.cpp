@@ -1874,7 +1874,7 @@ void HouseClass::Super_Weapon_Handler(void)
         }
     } else {
         if ((ActiveBScan & STRUCTF_AIRSTRIP) != 0 && Control.TechLevel >= Rule.ParaBombTechLevel
-            && (Session.Type == GAME_NORMAL || Spawner.IsParabombsInMultiplayer)) {
+            && (Session.Type == GAME_NORMAL || Rule.IsParabombsInMultiplayer || Spawner.IsParabombsInMultiplayer)) {
             SuperWeapon[SPC_PARA_BOMB].Enable(false, this == PlayerPtr, false);
             // Add to Glyphx multiplayer sidebar. ST - 8/7/2019 10:13AM
             if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
@@ -2343,7 +2343,10 @@ void HouseClass::Make_Ally(HousesType house)
                 }
             }
 
-            if (IsHuman) {
+            /*
+            **	Computer players ally with each other in both directions, so show that only once.
+            */
+            if (IsHuman || hptr == NULL || hptr->IsHuman || Class->House < house) {
                 sprintf(buffer, Text_String(TXT_HAS_ALLIED), IniName, HouseClass::As_Pointer(house)->IniName);
                 //				sprintf(buffer, Text_String(TXT_HAS_ALLIED), Session.Players[Class->House -
                 //HOUSE_MULTI1]->Name, Session.Players[((HouseClass::As_Pointer(house))->Class->House) -
@@ -5942,7 +5945,7 @@ int HouseClass::AI_Building(void)
             if (!airthreat) {
                 for (HousesType house = HOUSE_FIRST; house < HOUSE_COUNT; house++) {
                     HouseClass* h = HouseClass::As_Pointer(house);
-                    if (h != NULL && !Is_Ally(house) && h->AScan != 0) {
+                    if (h != NULL && !Is_Ally(house) && (h->AScan != 0 || Rule.IsNoAirThreatCheck)) {
                         airthreat = true;
                         break;
                     }
@@ -5951,7 +5954,7 @@ int HouseClass::AI_Building(void)
 
             if (airthreat) {
 
-                if (BQuantity[STRUCT_RADAR] == 0) {
+                if (BQuantity[STRUCT_RADAR] == 0 && (!Rule.IsNoAirThreatCheck || BQuantity[STRUCT_WEAP] > 0)) {
                     b = &BuildingTypeClass::As_Reference(STRUCT_RADAR);
                     if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome)) {
                         choiceptr = BuildChoice.Alloc();
@@ -7217,7 +7220,22 @@ CELL HouseClass::Where_To_Go(FootClass const* object) const
     CELL cell = Random_Cell_In_Zone(zone);
     assert(cell != 0);
 
-    return (Map.Nearby_Location(cell, SPEED_TRACK, Map[cell].Zones[MZONE_NORMAL], MZONE_NORMAL));
+    CELL result = Map.Nearby_Location(cell, SPEED_TRACK, Map[cell].Zones[MZONE_NORMAL], MZONE_NORMAL);
+
+    /*
+    **	Without a clear cell the result is cell 0, which is the top left corner of the map. Try other
+    **	cells then. Limit the tries, as there might be no clear cell around the base at all.
+    */
+    if (Rule.IsFixTopLeft || Spawner.IsActive || Session.Type == GAME_SKIRMISH) {
+        for (int tries = 0; result == 0 && tries < 20; tries++) {
+            cell = Random_Cell_In_Zone(tries < 10 ? Random_Pick(ZONE_NORTH, ZONE_WEST) : ZONE_CORE);
+            result = Map.Nearby_Location(cell, SPEED_TRACK, Map[cell].Zones[MZONE_NORMAL], MZONE_NORMAL);
+        }
+        if (result == 0) {
+            result = Map.Nearby_Location(Coord_Cell(Center), SPEED_TRACK);
+        }
+    }
+    return (result);
 }
 
 /***********************************************************************************************
@@ -7502,11 +7520,17 @@ void HouseClass::Read_INI(CCINIClass& ini)
         p->Control.Edge = ini.Get_SourceType(hname, "Edge", SOURCE_NORTH);
         p->IsPlayerControl = ini.Get_Bool(hname, "PlayerControl", false);
 
+        /*
+        **	All houses are allied with the neutral house, unless the scenario turns that off.
+        */
+        bool allyneutral = ini.Get_Bool(hname, "AllyTheNeutralHouse", true);
         int owners = ini.Get_Owners(hname, "Allies", (1 << HOUSE_NEUTRAL));
         p->Make_Ally(index);
-        p->Make_Ally(HOUSE_NEUTRAL);
+        if (allyneutral) {
+            p->Make_Ally(HOUSE_NEUTRAL);
+        }
         for (HousesType h = HOUSE_FIRST; h < HOUSE_COUNT; h++) {
-            if ((owners & (1 << h)) != 0) {
+            if ((owners & (1 << h)) != 0 && (h != HOUSE_NEUTRAL || allyneutral)) {
                 p->Make_Ally(h);
             }
         }
@@ -7581,6 +7605,10 @@ void HouseClass::Write_INI(CCINIClass& ini)
 
             if (p->IsPlayerControl != false && p != PlayerPtr) {
                 ini.Put_Bool(name, "PlayerControl", p->IsPlayerControl);
+            }
+
+            if (i != HOUSE_NEUTRAL && !p->Is_Ally(HOUSE_NEUTRAL)) {
+                ini.Put_Bool(name, "AllyTheNeutralHouse", false);
             }
 
             ini.Put_Owners(name, "Allies", p->Control.Allies & ~((1 << p->Class->House) | (1 << HOUSE_NEUTRAL)));

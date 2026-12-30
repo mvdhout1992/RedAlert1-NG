@@ -512,7 +512,9 @@ bool TActionClass::operator()(HousesType house, ObjectClass* object, int id, CEL
     case TACTION_PLAY_MOVIE:
         Hide_Mouse();
         SeenPage.Clear();
-        Play_Movie(VQType(char(Data.Movie)), THEME_NONE, true, true);
+        if (Data.Movie >= VQ_FIRST && Data.Movie < VQ_COUNT) {
+            Play_Movie(Data.Movie, THEME_NONE, true, true);
+        }
         GamePalette.Set();
         Map.Flag_To_Redraw(true);
         Show_Mouse();

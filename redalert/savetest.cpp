@@ -84,22 +84,31 @@ struct RegionType
     uintptr_t Start;
     uintptr_t End;
     size_t ObjectSize;
+    int Block;        // The objects of a type can be in more than one block of memory.
+    uintptr_t Offset; // Offset of this memory in the block.
 };
 
 static std::vector<RegionType> Regions;
+static int BlockCount;
 
 static void Add_Region(void const* start, size_t size, size_t object_size)
 {
-    RegionType region = {(uintptr_t)start, (uintptr_t)start + size, object_size};
+    RegionType region = {(uintptr_t)start, (uintptr_t)start + size, object_size, BlockCount++, 0};
     Regions.push_back(region);
 }
 
 template <class T> static void Add_Heap(TFixedIHeapClass<T>& heap)
 {
-    if (heap.Length() > 0) {
-        Add_Region(heap.Raw_Ptr(0), sizeof(T) * heap.Length(), sizeof(T));
-    } else {
-        Add_Region(NULL, 0, 1);
+    int block = BlockCount++;
+    for (int index = 0; index < heap.Length();) {
+        int first = index;
+        char const* start = (char const*)heap.Raw_Ptr(first);
+        while (index < heap.Length() && (char const*)heap.Raw_Ptr(index) == start + (index - first) * sizeof(T)) {
+            index++;
+        }
+        RegionType region = {
+            (uintptr_t)start, (uintptr_t)start + (index - first) * sizeof(T), sizeof(T), block, first * sizeof(T)};
+        Regions.push_back(region);
     }
 }
 
@@ -113,7 +122,8 @@ static uintptr_t Normalize(uintptr_t value)
             if ((value - Regions[index].Start) % Regions[index].ObjectSize != 0) {
                 return value;
             }
-            return ((uintptr_t)(0xB0 + index) << (sizeof(uintptr_t) * 8 - 8)) + (value - Regions[index].Start);
+            return ((uintptr_t)(0xB0 + Regions[index].Block) << (sizeof(uintptr_t) * 8 - 8)) + Regions[index].Offset
+                   + (value - Regions[index].Start);
         }
     }
     return value;
@@ -262,6 +272,7 @@ static void Write_State(void)
     **	The heaps can move between scenarios, so find the regions again. The order is fixed.
     */
     Regions.clear();
+    BlockCount = 0;
     IMAGE_NT_HEADERS const* nt = (IMAGE_NT_HEADERS const*)((char const*)&__ImageBase + __ImageBase.e_lfanew);
     Add_Region(&__ImageBase, nt->OptionalHeader.SizeOfImage, 1);
     Add_Region(&Map[(CELL)0], sizeof(CellClass) * MAP_CELL_TOTAL, sizeof(CellClass));

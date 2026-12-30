@@ -41,6 +41,11 @@ void Stop_Playback(void);
 bool Get_Playback_Map(char const* filename, void const*& data, int& size);
 
 /*
+** True if the replay that is being played back has its own rules. RuleINI and AftermathINI hold them.
+*/
+bool Has_Playback_Rules(void);
+
+/*
 ** True if the replay that is being played back is of a scenario that followed on from another one.
 */
 bool Is_Playback_Continued(void);

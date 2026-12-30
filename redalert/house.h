@@ -745,6 +745,16 @@ public:
             Make_Enemy(object->Owner());
     };
     bool Is_Ally(HousesType house) const;
+
+    /*
+    **	The house whose sidebar and radar art to use. There is only art for the countries, GoodGuy and
+    **	BadGuy, so the other houses use the Allied art.
+    */
+    HousesType Art_House(void) const
+    {
+        return (ActLike >= HOUSE_FIRST && ActLike <= HOUSE_BAD) ? (HousesType)ActLike : HOUSE_SPAIN;
+    }
+
     bool Is_Ally(HouseClass const* house) const;
     bool Is_Ally(ObjectClass const* object) const;
     unsigned int Get_Allies(void) const

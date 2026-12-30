@@ -114,12 +114,18 @@ public:
     bool Can_Ally_With_Computer() const;
 
     /*
+    ** Must this player leave the game speed to the host?
+    */
+    bool Is_Speed_Locked() const;
+
+    /*
     ** Do the computer players keep their alliances, instead of all turning against the human players?
     */
     bool Is_Paranoia_Disabled() const;
 
     bool IsRequested; // Was -SPAWN given?
     bool IsActive;    // Is the game being run by the spawner?
+    bool IsHost;      // Is this player the host of the game?
 
     /*
     ** Gameplay options. All are off when the spawner isn't active.

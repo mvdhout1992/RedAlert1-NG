@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks that a replay gives the same game as the one that was recorded.
 
-    python tests/savegame/replay.py --exe build/RelWithDebInfo/vanillara.exe --data <folder with the .mix files>
+    python tests/savegame/replay.py --exe build/test-game/Debug/vanillara.exe --data <folder with the .mix files>
 
 Scenarios with a name that starts with SCM are played as a skirmish game. The state of every frame has to be
 the same, and so does the checksum in the replay.

@@ -6035,7 +6035,10 @@ bool DLLExportClass::Get_Shroud_State(uint64 player_id, unsigned char* buffer_in
     /*
     ** Apply mobile gap generators
     */
-    static unsigned int _shroud_bits[UNIT_MAX];
+    static VectorClass<unsigned int> _shroud_bits;
+    if ((int)_shroud_bits.Length() < Units.Count()) {
+        _shroud_bits.Resize(Units.Count());
+    }
 
     if (GAME_TO_PLAY == GAME_GLYPHX_MULTIPLAYER) {
         for (int index = 0; index < Units.Count(); index++) {

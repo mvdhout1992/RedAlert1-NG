@@ -333,6 +333,10 @@ static unsigned char const _yellowpal[] =
 void ScoreClass::Presentation(void)
 {
 #ifndef REMASTER_BUILD
+    if (Settings.Options.SkipScoreScreen) {
+        return;
+    }
+
     static int const _casuax[2] = {144, 150};
     static int const _casuay[2] = {78, 78};
     static int const _gditxy[2] = {90, 90};
@@ -1682,6 +1686,10 @@ char* Int_Print(int a)
 void Multi_Score_Presentation(void)
 {
 #ifndef REMASTER_BUILD
+    if (Settings.Options.SkipScoreScreen) {
+        return;
+    }
+
     char remap[16];
     GraphicBufferClass* pseudoseenbuff = new GraphicBufferClass(320, 200, (void*)NULL);
     PseudoSeenBuff = new GraphicBufferClass(320 * RESFACTOR, 200 * RESFACTOR, (void*)NULL);

@@ -6,8 +6,8 @@ compute the same game. These tests play real missions and compare the state of t
 They need Windows, the data files of the game, Python 3 and a build with the test driver:
 
 ```sh
-cmake -S . -B build -DSAVEGAME_TEST=ON
-cmake --build build --config RelWithDebInfo --target VanillaRA
+cmake --preset vanillara-debug -B build/test-game -DSAVEGAME_TEST=ON
+cmake --build build/test-game --config Debug --target VanillaRA
 ```
 
 Don't release a build with `SAVEGAME_TEST`.
@@ -19,7 +19,7 @@ Don't release a build with `SAVEGAME_TEST`.
 | `tests/savegame/network.py` | 2 or more copies of the game on this computer stay in sync |
 
 ```sh
-python tests/savegame/run.py --exe build/RelWithDebInfo/vanillara.exe --data <folder with the .mix files> SCG01EA.INI
+python tests/savegame/run.py --exe build/test-game/Debug/vanillara.exe --data <folder with the .mix files> SCG01EA.INI
 ```
 
 Each script has `--help`. The test gives orders to random units, so that a mission without a player still has
@@ -32,8 +32,9 @@ battles and production.
   value to `ExtraValues` in `redalert/saveload.cpp`, and raise the version of the file.
 - **Checksum:** add everything that can change the game to `redalert/checksum.cpp`. Leave out what differs
   between the players, such as the selection and what they have discovered.
-- **Rules:** a type or rule value that a map can change must be restored by `Save_Rule_Defaults()` and
-  `Read_Rules()` in `redalert/rulebase.cpp`.
+- **Rules:** a type or rule value that a map can change must be saved by `RulesClass::Save_Defaults()`
+  and restored by `RulesClass::Reset()` in `redalert/rules.cpp`. That happens by itself for members of the rules
+  and type classes.
 
 When a network game goes out of sync, `DESYNCLOG.TXT` lists the checksum of each part of the game for the last
 32 frames. Compare the files of two players to find the first part and frame that differ.

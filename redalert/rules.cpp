@@ -50,6 +50,8 @@
 
 #include "function.h"
 #include "vortex.h"
+#include <string>
+#include <vector>
 
 /***********************************************************************************************
  * _Scale_To_256 -- Scales a 1..100 number into a 1..255 number.                               *
@@ -160,7 +162,7 @@ RulesClass::RulesClass(void)
     , IsMPAIPlayers(false)
     , IsMPCaptureTheFlag(false)
     , DropZoneRadius(4 * CELL_LEPTON_W)
-    , MessageDelay(".6")
+    , MessageDelay("1")
     , SavourDelay(".03")
     , AVMineDamage(1200)
     , APMineDamage(1000)
@@ -176,6 +178,11 @@ RulesClass::RulesClass(void)
     , AtomDamage(1000)
     , IsComputerParanoid(true)
     , IsFixAIAlly(false)
+    , IsNoAirThreatCheck(false)
+    , IsFixTopLeft(false)
+    , IsHarvestClosest(false)
+    , IsParabombsInMultiplayer(false)
+    , IsAftermathFastBuild(false)
     , IsCurleyShuffle(false)
     , IsFlashLowPower(true)
     , IsCompEasyBonus(true)
@@ -269,6 +276,11 @@ RulesClass::RulesClass(void)
     , HealthBarDisplayMode(HB_SELECTED)
     , ResourceBarDisplayMode(RB_SELECTED)
 {
+    for (DiffType diff = DIFF_FIRST; diff < DIFF_COUNT; diff++) {
+        AIGoldValue[diff] = -1;
+        AIGemValue[diff] = -1;
+    }
+
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98
     NewUnitsEnabled = SecretUnitsEnabled = false;
     MTankDistance = 30;
@@ -377,6 +389,13 @@ bool RulesClass::Process(CCINIClass& ini)
 bool RulesClass::General(CCINIClass& ini)
 {
     static char const* const GENERAL = "General";
+
+    /*
+    **	A map sets this next to its other options. It is kept here, because the rules are read again
+    **	from the map when a saved game is loaded.
+    */
+    IsHarvestClosest = ini.Get_Bool("Basic", "HarvestClosestGems", IsHarvestClosest);
+
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98
     static char const* const AFTERMATH = "Aftermath";
 
@@ -385,6 +404,7 @@ bool RulesClass::General(CCINIClass& ini)
         NewUnitsEnabled = ini.Get_Int(AFTERMATH, "NewUnitsEnabled", 0);
         // debugprint( "NewUnitsEnabled set to %i by Rules\n", NewUnitsEnabled );
         MTankDistance = ini.Get_Int(AFTERMATH, "MTankDistance", MTankDistance);
+        IsAftermathFastBuild = ini.Get_Bool(AFTERMATH, "AftermathFastBuildSpeed", IsAftermathFastBuild);
         QuakeUnitDamage = ini.Get_Fixed(AFTERMATH, "QuakeUnitDamage", QuakeUnitDamage);
         QuakeBuildingDamage = ini.Get_Fixed(AFTERMATH, "QuakeBuildingDamage", QuakeBuildingDamage);
         QuakeInfantryDamage = ini.Get_Int(AFTERMATH, "QuakeInfantryDamage", QuakeInfantryDamage);
@@ -445,7 +465,6 @@ bool RulesClass::General(CCINIClass& ini)
         IsTreeTarget = ini.Get_Bool(GENERAL, "TreeTargeting", IsTreeTarget);
         IsSeparate = ini.Get_Bool(GENERAL, "SeparateAircraft", IsSeparate);
         DropZoneRadius = ini.Get_Lepton(GENERAL, "DropZoneRadius", DropZoneRadius);
-        MessageDelay = ini.Get_Fixed(GENERAL, "MessageDelay", MessageDelay);
         SavourDelay = ini.Get_Fixed(GENERAL, "SavourDelay", SavourDelay);
         AVMineDamage = ini.Get_Int(GENERAL, "AVMineDamage", AVMineDamage);
         APMineDamage = ini.Get_Int(GENERAL, "APMineDamage", APMineDamage);
@@ -472,6 +491,7 @@ bool RulesClass::General(CCINIClass& ini)
         GapShroudRadius = ini.Get_Int(GENERAL, "GapRadius", GapShroudRadius);
         GemValue = ini.Get_Int(GENERAL, "GemValue", GemValue);
         GoldValue = ini.Get_Int(GENERAL, "GoldValue", GoldValue);
+        IsParabombsInMultiplayer = ini.Get_Bool(GENERAL, "ParabombsInMultiplayer", IsParabombsInMultiplayer);
         Gravity = ini.Get_Int(GENERAL, "Gravity", Gravity);
         GrowthRate = ini.Get_Fixed(GENERAL, "GrowthRate", GrowthRate);
         HomingScatter = ini.Get_Lepton(GENERAL, "HomingScatter", HomingScatter);
@@ -672,6 +692,23 @@ bool RulesClass::Heap_Maximums(CCINIClass& ini)
 }
 
 /*
+**	Applies a rules file of a replay on top of the rules that the game started with.
+*/
+void RulesClass::Playback_Rules(CCINIClass& ini)
+{
+    Object_Maximums(ini);
+    General(ini);
+    Recharge(ini);
+    AI(ini);
+    Powerups(ini);
+    Land_Types(ini);
+    Themes(ini);
+    IQ(ini);
+    Objects(ini);
+    Difficulty(ini);
+}
+
+/*
 **	Fetches the maximum heap sizes, without changing the heaps.
 */
 void RulesClass::Object_Maximums(CCINIClass& ini)
@@ -758,6 +795,17 @@ bool RulesClass::AI(CCINIClass& ini)
         IsCompEasyBonus = ini.Get_Bool(AI, "CompEasyBonus", IsCompEasyBonus);
         IsComputerParanoid = ini.Get_Bool(AI, "Paranoid", IsComputerParanoid);
         IsFixAIAlly = ini.Get_Bool(AI, "FixAIAlly", IsFixAIAlly);
+        IsNoAirThreatCheck = ini.Get_Bool(AI, "RemoveAITechupCheck", IsNoAirThreatCheck);
+        if (ini.Get_Bool(AI, "ReenableAITechUpCheck", false)) {
+            IsNoAirThreatCheck = false;
+        }
+        IsFixTopLeft = ini.Get_Bool(AI, "FixAISendingTanksTopLeft", IsFixTopLeft);
+        AIGoldValue[DIFF_EASY] = ini.Get_Int(AI, "EasyAIGoldValue", AIGoldValue[DIFF_EASY]);
+        AIGemValue[DIFF_EASY] = ini.Get_Int(AI, "EasyAIGemValue", AIGemValue[DIFF_EASY]);
+        AIGoldValue[DIFF_NORMAL] = ini.Get_Int(AI, "NormalAIGoldValue", AIGoldValue[DIFF_NORMAL]);
+        AIGemValue[DIFF_NORMAL] = ini.Get_Int(AI, "NormalAIGemValue", AIGemValue[DIFF_NORMAL]);
+        AIGoldValue[DIFF_HARD] = ini.Get_Int(AI, "HardAIGoldValue", AIGoldValue[DIFF_HARD]);
+        AIGemValue[DIFF_HARD] = ini.Get_Int(AI, "HardAIGemValue", AIGemValue[DIFF_HARD]);
         PowerEmergencyFraction = ini.Get_Fixed(AI, "PowerEmergency", PowerEmergencyFraction);
         return (true);
     }
@@ -1058,4 +1106,462 @@ bool RulesClass::Difficulty(CCINIClass& ini)
 bool Is_MCV_Deploy()
 {
     return Special.UseMCVDeploy ? Special.IsMCVDeploy : Rule.IsMCVDeploy;
+}
+
+/*
+**	A copy of everything that the rules can change, made before the first scenario is read.
+*/
+static struct
+{
+    bool IsSaved;
+    char* Warheads;
+    char* Bullets;
+    char* Weapons;
+    char* Units;
+    char* Infantry;
+    char* Vessels;
+    char* Aircraft;
+    char* Buildings;
+    char* Houses;
+    int CrateShares[CRATE_COUNT];
+    int CrateData[CRATE_COUNT];
+    AnimType CrateAnims[CRATE_COUNT];
+    char Ground[sizeof(::Ground)];
+    char Missions[sizeof(::MissionControl)];
+} _defaults;
+static RulesClass _default_rules;
+
+/*
+**	The rules can change these too, but they aren't part of the rules class. The values are only read
+**	from a rules file that has an [Aftermath] section.
+*/
+static struct
+{
+    int MTankDistance;
+    fixed QuakeUnitDamage;
+    fixed QuakeBuildingDamage;
+    int QuakeInfantryDamage;
+    int QuakeDelay;
+    fixed ChronoTankDuration;
+#ifdef FIXIT_CARRIER
+    int CarrierLaunchDelay;
+#endif
+#ifdef FIXIT_ENGINEER
+    fixed EngineerDamage;
+    fixed EngineerCaptureLevel;
+#endif
+} _default_globals;
+
+static void Save_Globals(void)
+{
+    _default_globals.MTankDistance = MTankDistance;
+    _default_globals.QuakeUnitDamage = QuakeUnitDamage;
+    _default_globals.QuakeBuildingDamage = QuakeBuildingDamage;
+    _default_globals.QuakeInfantryDamage = QuakeInfantryDamage;
+    _default_globals.QuakeDelay = QuakeDelay;
+    _default_globals.ChronoTankDuration = ChronoTankDuration;
+#ifdef FIXIT_CARRIER
+    _default_globals.CarrierLaunchDelay = CarrierLaunchDelay;
+#endif
+#ifdef FIXIT_ENGINEER
+    _default_globals.EngineerDamage = EngineerDamage;
+    _default_globals.EngineerCaptureLevel = EngineerCaptureLevel;
+#endif
+}
+
+static void Restore_Globals(void)
+{
+    MTankDistance = _default_globals.MTankDistance;
+    QuakeUnitDamage = _default_globals.QuakeUnitDamage;
+    QuakeBuildingDamage = _default_globals.QuakeBuildingDamage;
+    QuakeInfantryDamage = _default_globals.QuakeInfantryDamage;
+    QuakeDelay = _default_globals.QuakeDelay;
+    ChronoTankDuration = _default_globals.ChronoTankDuration;
+#ifdef FIXIT_CARRIER
+    CarrierLaunchDelay = _default_globals.CarrierLaunchDelay;
+#endif
+#ifdef FIXIT_ENGINEER
+    EngineerDamage = _default_globals.EngineerDamage;
+    EngineerCaptureLevel = _default_globals.EngineerCaptureLevel;
+#endif
+}
+
+template <class T> static char* Save_Types(TFixedIHeapClass<T>& heap)
+{
+    char* saved = new char[heap.Count() * sizeof(T)];
+    for (int index = 0; index < heap.Count(); index++) {
+        memcpy(saved + index * sizeof(T), (void const*)heap.Ptr(index), sizeof(T));
+    }
+    return (saved);
+}
+
+template <class T> static void Restore_Types(TFixedIHeapClass<T>& heap, char const* saved)
+{
+    for (int index = 0; index < heap.Count(); index++) {
+        memcpy((void*)heap.Ptr(index), saved + index * sizeof(T), sizeof(T));
+    }
+}
+
+/*
+**	The artwork pointers depend on the theater and don't come from the rules. They must keep
+**	their current value.
+*/
+template <class T> static void Restore_Object_Type(T* type, char const* saved)
+{
+    void const* image = type->ImageData;
+    Rect* dimensions = type->DimensionData;
+    void const* radar = type->RadarIcon;
+
+    memcpy((void*)type, saved, sizeof(T));
+
+    type->ImageData = image;
+    type->DimensionData = dimensions;
+    type->RadarIcon = radar;
+}
+
+template <class T> static void Restore_Techno_Types(TFixedIHeapClass<T>& heap, char const* saved)
+{
+    for (int index = 0; index < heap.Count(); index++) {
+        T* type = heap.Ptr(index);
+        void const* cameo = type->CameoData;
+        Restore_Object_Type(type, saved + index * sizeof(T));
+        type->CameoData = cameo;
+    }
+}
+
+/*
+**	The artwork that an object type started with, and the name of what it has now.
+*/
+struct ArtworkType
+{
+    ArtworkType(TechnoTypeClass* type);
+    void Load(TechnoTypeClass* type);
+
+    std::string Name;
+    std::string Current;
+    void const* Image;
+    void const* Cameo;
+    void const* Buildup;
+    BuildingTypeClass::AnimControlType Anim;
+    int MaxSize;
+};
+static std::vector<ArtworkType> _artwork;
+
+static void Set_Image(ObjectTypeClass* type, void const* image)
+{
+    if (type->ImageData != image) {
+        type->ImageData = image;
+
+        /*
+        **	These are the sizes of the frames of the old image.
+        */
+        delete[] type->DimensionData;
+        type->DimensionData = NULL;
+    }
+}
+
+static void const* Find_Shape(std::string const& name, char const* suffix = "SHP")
+{
+    return (MFCD::Retrieve((name + "." + suffix).c_str()));
+}
+
+ArtworkType::ArtworkType(TechnoTypeClass* type)
+    : Name(type->Graphic_Name())
+    , Current(Name)
+    , Image(type->ImageData)
+    , Cameo(type->CameoData)
+    , Buildup(NULL)
+    , MaxSize(0)
+{
+    memset(&Anim, 0, sizeof(Anim));
+    if (type->What_Am_I() == RTTI_BUILDINGTYPE) {
+        Buildup = ((BuildingTypeClass*)type)->BuildupData;
+        Anim = ((BuildingTypeClass*)type)->Anims[BSTATE_CONSTRUCTION];
+    } else if (type->What_Am_I() == RTTI_UNITTYPE) {
+        MaxSize = ((UnitTypeClass*)type)->MaxSize;
+    }
+}
+
+/*
+**	Gives the object type the artwork that belongs to its current name. It keeps the original artwork
+**	for the files that don't exist.
+*/
+void ArtworkType::Load(TechnoTypeClass* type)
+{
+    std::string const name = type->Graphic_Name();
+    BuildingTypeClass* building = type->What_Am_I() == RTTI_BUILDINGTYPE ? (BuildingTypeClass*)type : NULL;
+    UnitTypeClass* unit = type->What_Am_I() == RTTI_UNITTYPE ? (UnitTypeClass*)type : NULL;
+    bool const is_theater = building != NULL && building->IsTheater;
+
+    /*
+    **	The artwork of these buildings can have been loaded for another theater.
+    */
+    if (name == Current && !is_theater) {
+        return;
+    }
+    Current = name;
+
+    void const* image = NULL;
+    void const* cameo = NULL;
+    void const* buildup = NULL;
+    if (is_theater) {
+        char const* suffix = Theaters[Scen.Theater].Suffix;
+        image = Find_Shape(name, suffix);
+        buildup = Find_Shape(name + "MAKE", suffix);
+        if (image == NULL && name != Name) {
+            image = Find_Shape(name);
+            if (image == NULL) {
+                image = Find_Shape(Name, suffix);
+                buildup = Find_Shape(Name + "MAKE", suffix);
+            }
+        }
+    } else {
+        if (name != Name) {
+            image = Find_Shape(name);
+        }
+        if (image == NULL) {
+            image = Image;
+            buildup = Buildup;
+        } else {
+            buildup = Find_Shape(name + "MAKE");
+            if (buildup == NULL) {
+                buildup = Buildup;
+            }
+        }
+    }
+    if (name != Name) {
+        std::string icon = (type->What_Am_I() == RTTI_INFANTRYTYPE ? name.substr(0, 4) : name) + "ICON";
+        if (building != NULL && building->IsFake) {
+            icon[3] = 'F';
+        }
+        cameo = Find_Shape(icon);
+    }
+
+    Set_Image(type, image);
+    type->CameoData = cameo != NULL ? cameo : Cameo;
+
+    if (unit != NULL) {
+        unit->MaxSize = MaxSize;
+        if (image != Image) {
+            unit->MaxSize = max(max((int)Get_Build_Frame_Width(image), (int)Get_Build_Frame_Height(image)), 8);
+        }
+    }
+
+    if (building != NULL) {
+        building->BuildupData = buildup;
+        if (buildup == Buildup && !is_theater) {
+            building->Anims[BSTATE_CONSTRUCTION] = Anim;
+        } else if (buildup != NULL) {
+            int const count = Get_Build_Frame_Count(buildup);
+            int const time = is_theater ? 5 * TICKS_PER_SECOND : (int)(Rule.BuildupTime * TICKS_PER_MINUTE);
+            building->Init_Anim(BSTATE_CONSTRUCTION, 0, count, count > 0 ? time / count : 1);
+        }
+    }
+}
+
+template <class T> static void Save_Artworks(TFixedIHeapClass<T>& heap)
+{
+    for (int index = 0; index < heap.Count(); index++) {
+        _artwork.push_back(ArtworkType(heap.Ptr(index)));
+    }
+}
+
+template <class T> static void Load_Artworks(TFixedIHeapClass<T>& heap, size_t& entry)
+{
+    for (int index = 0; index < heap.Count(); index++) {
+        _artwork[entry++].Load(heap.Ptr(index));
+    }
+}
+
+/***********************************************************************************************
+ * RulesClass::Load_Changed_Artwork -- Load the artwork that the scenario asks for.            *
+ *                                                                                             *
+ *    The artwork of the objects is loaded when the game starts. The rules of a scenario can   *
+ *    change it with the "Image" setting. This also undoes the changes of an earlier scenario. *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   Call this after the rules and the theater of the scenario are set.              *
+ *=============================================================================================*/
+void RulesClass::Load_Changed_Artwork(void)
+{
+    if (!_artwork.empty()) {
+        size_t entry = 0;
+        Load_Artworks(UnitTypes, entry);
+        Load_Artworks(InfantryTypes, entry);
+        Load_Artworks(VesselTypes, entry);
+        Load_Artworks(AircraftTypes, entry);
+        Load_Artworks(BuildingTypes, entry);
+    }
+}
+
+/***********************************************************************************************
+ * RulesClass::Save_Defaults -- Remember the current rules for Reset.                          *
+ *                                                                                             *
+ *    Call this once, when the rules files and the artwork are loaded.                         *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+void RulesClass::Save_Defaults(void)
+{
+    if (_defaults.IsSaved) {
+        return;
+    }
+
+    _defaults.Warheads = Save_Types(Warheads);
+    _defaults.Bullets = Save_Types(BulletTypes);
+    _defaults.Weapons = Save_Types(Weapons);
+    _defaults.Units = Save_Types(UnitTypes);
+    _defaults.Infantry = Save_Types(InfantryTypes);
+    _defaults.Vessels = Save_Types(VesselTypes);
+    _defaults.Aircraft = Save_Types(AircraftTypes);
+    _defaults.Buildings = Save_Types(BuildingTypes);
+    _defaults.Houses = Save_Types(HouseTypes);
+    memcpy(_defaults.CrateShares, CrateShares, sizeof(CrateShares));
+    memcpy(_defaults.CrateData, CrateData, sizeof(CrateData));
+    memcpy(_defaults.CrateAnims, CrateAnims, sizeof(CrateAnims));
+    memcpy(_defaults.Ground, (void const*)Ground, sizeof(Ground));
+    memcpy(_defaults.Missions, (void const*)MissionControl, sizeof(MissionControl));
+    Theme.Save_Theme_Data();
+    Save_Globals();
+    _default_rules = *this;
+    _defaults.IsSaved = true;
+}
+
+/***********************************************************************************************
+ * RulesClass::Reset -- Give all rules their value from the rules files.                       *
+ *                                                                                             *
+ *    A map can change a setting that the rules files don't have. Reading the rules files again*
+ *    would keep that value, and players who played different maps before would lose sync.     *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   Read the rules of the scenario after this.                                      *
+ *=============================================================================================*/
+void RulesClass::Reset(void)
+{
+    if (_defaults.IsSaved) {
+        Restore_Types(Warheads, _defaults.Warheads);
+        Restore_Types(Weapons, _defaults.Weapons);
+        Restore_Types(HouseTypes, _defaults.Houses);
+        for (int index = 0; index < BulletTypes.Count(); index++) {
+            Restore_Object_Type(BulletTypes.Ptr(index), _defaults.Bullets + index * sizeof(BulletTypeClass));
+        }
+        Restore_Techno_Types(UnitTypes, _defaults.Units);
+        Restore_Techno_Types(InfantryTypes, _defaults.Infantry);
+        Restore_Techno_Types(VesselTypes, _defaults.Vessels);
+        Restore_Techno_Types(AircraftTypes, _defaults.Aircraft);
+
+        /*
+        **	The construction animation of a building can depend on the theater too.
+        */
+        for (int index = 0; index < BuildingTypes.Count(); index++) {
+            BuildingTypeClass* type = BuildingTypes.Ptr(index);
+            void const* cameo = type->CameoData;
+            void const* buildup = type->BuildupData;
+            BuildingTypeClass::AnimControlType anim = type->Anims[BSTATE_CONSTRUCTION];
+            Restore_Object_Type(type, _defaults.Buildings + index * sizeof(BuildingTypeClass));
+            type->CameoData = cameo;
+            type->BuildupData = buildup;
+            type->Anims[BSTATE_CONSTRUCTION] = anim;
+        }
+
+        memcpy(CrateShares, _defaults.CrateShares, sizeof(CrateShares));
+        memcpy(CrateData, _defaults.CrateData, sizeof(CrateData));
+        memcpy(CrateAnims, _defaults.CrateAnims, sizeof(CrateAnims));
+        memcpy((void*)Ground, _defaults.Ground, sizeof(Ground));
+        memcpy((void*)MissionControl, _defaults.Missions, sizeof(MissionControl));
+        Theme.Restore_Theme_Data();
+        Restore_Globals();
+
+        /*
+        **	The health and resource bar modes are choices of the player, not rules.
+        */
+        eHealthBarDisplayMode healthbar = HealthBarDisplayMode;
+        eResourceBarDisplayMode resourcebar = ResourceBarDisplayMode;
+        bool issmartdefense = IsSmartDefense;
+        *this = _default_rules;
+        if (RunningAsDLL) {
+            IsSmartDefense = issmartdefense; // The remastered game sets this itself.
+        }
+        HealthBarDisplayMode = healthbar;
+        ResourceBarDisplayMode = resourcebar;
+    }
+
+#ifdef FIXIT_NAME_OVERRIDE
+    for (int index = 0; index < ARRAY_SIZE(NameOverride); index++) {
+        if (NameOverride[index] != NULL) {
+            free((void*)NameOverride[index]);
+        }
+        NameOverride[index] = NULL;
+        NameIDOverride[index] = 0;
+    }
+#endif
+
+#ifdef FIXIT_ANTS
+    WeaponTypeClass::As_Pointer(WEAPON_FLAMER)->Sound = VOC_NONE;
+    InfantryTypeClass::As_Reference(INFANTRY_THIEF).IsDoubleOwned = false;
+    InfantryTypeClass::As_Reference(INFANTRY_E4).IsDoubleOwned = false;
+    InfantryTypeClass::As_Reference(INFANTRY_SPY).PrimaryWeapon = NULL;
+    InfantryTypeClass::As_Reference(INFANTRY_SPY).SecondaryWeapon = NULL;
+    InfantryTypeClass::As_Reference(INFANTRY_GENERAL).IsBomber = false;
+    UnitTypeClass::As_Reference(UNIT_HARVESTER).IsExploding = false;
+    UnitTypeClass::As_Reference(UNIT_ANT1).Level = -1;
+    UnitTypeClass::As_Reference(UNIT_ANT2).Level = -1;
+    UnitTypeClass::As_Reference(UNIT_ANT3).Level = -1;
+    BuildingTypeClass::As_Reference(STRUCT_QUEEN).Level = -1;
+    BuildingTypeClass::As_Reference(STRUCT_LARVA1).Level = -1;
+    BuildingTypeClass::As_Reference(STRUCT_LARVA2).Level = -1;
+#endif
+
+    General(RuleINI);
+    Recharge(RuleINI);
+    AI(RuleINI);
+    Powerups(RuleINI);
+    Land_Types(RuleINI);
+    Themes(RuleINI);
+    IQ(RuleINI);
+    Objects(RuleINI);
+    Difficulty(RuleINI);
+#ifdef FIXIT_CSII //	checked - ajw 9/28/98 - Except does this _change_ any rules, or just add to them? - Just adds.
+    General(AftermathINI);
+    Recharge(AftermathINI);
+    AI(AftermathINI);
+    Powerups(AftermathINI);
+    Land_Types(AftermathINI);
+    Themes(AftermathINI);
+    IQ(AftermathINI);
+    Objects(AftermathINI);
+    Difficulty(AftermathINI);
+#endif
+
+    /*
+    **	For civilians, remove the graphics name override from the base rules (can still be overridden in
+    *scenario-specific INI).
+    */
+    for (int iindex = 0; iindex < InfantryTypes.Count(); iindex++) {
+        InfantryTypeClass* itype = InfantryTypes.Ptr(iindex);
+        if (itype->IsCivilian) {
+            itype->GraphicName[0] = '\0';
+        }
+    }
+
+    /*
+    **	The first scenario hasn't changed the artwork yet.
+    */
+    if (_artwork.empty()) {
+        Save_Artworks(UnitTypes);
+        Save_Artworks(InfantryTypes);
+        Save_Artworks(VesselTypes);
+        Save_Artworks(AircraftTypes);
+        Save_Artworks(BuildingTypes);
+    }
 }

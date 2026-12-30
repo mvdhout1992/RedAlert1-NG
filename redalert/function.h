@@ -353,6 +353,8 @@ int Optimize_Moves(PathType* path, int (*callback)(CELL, FacingType), int thresh
 **	INI.CPP
 */
 void Write_Scenario_INI(char* root);
+#define MAP_SNAPSHOT_FILE_NAME "MAPSNAP.MPR"
+bool Write_Map_Snapshot(void);
 bool Read_Scenario_INI(char* root, bool fresh = true);
 int Scan_Place_Object(ObjectClass* obj, CELL cell);
 void Assign_Houses(void);

@@ -1149,6 +1149,8 @@ bool Load_Game(const char* file_name)
     }
 #endif
 
+    Rule.Load_Changed_Artwork();
+
     if (Scen.TransitTheme == THEME_NONE) {
         Theme.Queue_Song(THEME_FIRST);
     } else {

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Checks that a game loaded from a savegame continues like the game that was saved.
 
-Needs a Windows build of the game with -DSAVEGAME_TEST=ON and the game data files:
+Needs a Debug build of the game with -DSAVEGAME_TEST=ON and the game data files:
 
-    python tests/savegame/run.py --exe build/RelWithDebInfo/vanillara.exe --data <folder with the .mix files>
+    python tests/savegame/run.py --exe build/test-game/Debug/vanillara.exe --data <folder with the .mix files>
 
 For every scenario the game is played without saving, and again with a save every so many frames. Each
 save is then loaded in a new process, and also from within a running game. All of them have to give the

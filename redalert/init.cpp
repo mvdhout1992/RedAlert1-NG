@@ -55,7 +55,6 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
-#include "rulebase.h"
 #ifdef SAVEGAME_TEST
 #include "savetest.h"
 #endif
@@ -369,6 +368,11 @@ bool Init_Game(int, char*[])
     Init_Bulk_Data();
 
     /*
+    **	Remember the rules as they are now, so that every scenario can start with them.
+    */
+    Rule.Save_Defaults();
+
+    /*
     **	Initialize the multiplayer score values
     */
     Session.GamesPlayed = 0;
@@ -411,8 +415,6 @@ bool Init_Game(int, char*[])
         NameIDOverride[index] = 0;
     }
 #endif // FIXIT_NAME_OVERRIDE
-
-    Save_Rule_Defaults();
 
     return (true);
 }
@@ -1027,6 +1029,9 @@ bool Select_Game(bool fade)
                     Keyboard->Clear();
                     Play_Movie(VQ_SIZZLE, THEME_NONE, true);
                     Play_Movie(VQ_SIZZLE2, THEME_NONE, true);
+                    Play_Movie(VQ_SIZZLE3, THEME_NONE, true);
+                    Play_Movie(VQ_SIZZLE4, THEME_NONE, true);
+                    Play_Movie(VQ_INTROX, THEME_NONE, true);
                     //						Play_Movie(VQ_INTRO_MOVIE, THEME_NONE, false);		// has transitino picture to
                     //briefing
                 }
@@ -2156,6 +2161,20 @@ void Update_Object_Heaps(void)
 
 static void Init_Object_Heaps(void)
 {
+    /*
+    **	Initialize the game object heaps.
+    **
+    **	The maximums are only the size to start with for the objects of the players, and for what they
+    **	need to fight and to produce.
+    */
+    Vessels.Allow_Growth();
+    Units.Allow_Growth();
+    Infantry.Allow_Growth();
+    Buildings.Allow_Growth();
+    Aircraft.Allow_Growth();
+    Factories.Allow_Growth();
+    Bullets.Allow_Growth();
+    Anims.Allow_Growth();
     Vessels.Set_Heap(Rule.VesselMax);
     Units.Set_Heap(Rule.UnitMax);
     Factories.Set_Heap(Rule.FactoryMax);
@@ -2498,12 +2517,15 @@ static void Init_Secondary_Mixfiles(void)
     if (GeneralMix == NULL)
         GeneralMix = new MFCD("GENERAL.MIX", &FastKey); // Never cached.
 
+    /*
+    **	Each disc has one of these, but an installation can have both.
+    */
     if (CCFileClass("MOVIES1.MIX").Is_Available()) {
         MoviesMix = new MFCD("MOVIES1.MIX", &FastKey); // Never cached.
-    } else {
-        MoviesMix = new MFCD("MOVIES2.MIX", &FastKey); // Never cached.
     }
-    assert(MoviesMix != NULL);
+    if (CCFileClass("MOVIES2.MIX").Is_Available()) {
+        Movies2Mix = new MFCD("MOVIES2.MIX", &FastKey); // Never cached.
+    }
 
     /*
     **	Register the score mixfile.

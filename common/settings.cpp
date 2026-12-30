@@ -15,6 +15,8 @@ SettingsClass::SettingsClass()
     Mouse.ControllerEnabled = false;
     Mouse.ControllerPointerSpeed = 10;
     Options.MouseWheelScrolling = true;
+    Options.SkipScoreScreen = false;
+    Options.FastAftermathBuild = false;
 
     /*
     ** Video settings
@@ -61,6 +63,8 @@ void SettingsClass::Load(INIClass& ini)
     */
     Options.MouseWheelScrolling = ini.Get_Bool("Options", "MouseWheelScrolling", Options.MouseWheelScrolling);
     Options.MouseWheelScrolling = ini.Get_Bool("Mouse", "MouseWheelScrolling", Options.MouseWheelScrolling);
+    Options.SkipScoreScreen = ini.Get_Bool("Options", "SkipScoreScreen", Options.SkipScoreScreen);
+    Options.FastAftermathBuild = ini.Get_Bool("Options", "FastAMBuildSpeed", Options.FastAftermathBuild);
 
     /*
     ** Video settings

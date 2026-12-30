@@ -790,6 +790,23 @@ int IPXManagerClass::Get_Global_Message(GlobalPacketType* buf,
 
     SwapGlobalPacketType(buf, false);
 
+    //------------------------------------------------------------------------
+    // The strings come from another computer. Make sure that they end, and
+    // that the color of a message exists.
+    //------------------------------------------------------------------------
+    if (rc) {
+        if (*buflen >= 0 && *buflen < (int)sizeof(GlobalPacketType)) {
+            memset((char*)buf + *buflen, 0, sizeof(GlobalPacketType) - *buflen);
+        }
+        buf->Name[sizeof(buf->Name) - 1] = '\0';
+        if (buf->Command == NET_MESSAGE) {
+            buf->Message.Buf[sizeof(buf->Message.Buf) - 1] = '\0';
+            if (buf->Message.Color < PCOLOR_FIRST || buf->Message.Color >= PCOLOR_COUNT) {
+                buf->Message.Color = PCOLOR_FIRST;
+            }
+        }
+    }
+
     return rc;
 } /* end of Get_Global_Message */
 

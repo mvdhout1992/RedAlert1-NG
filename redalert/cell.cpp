@@ -443,6 +443,8 @@ void CellClass::Redraw_Objects(bool forced)
  * INPUT:   loco     -- The locomotion of the object trying to consider if this cell is        *
  *                      generally clear. Buildings use the value of SPEED_NONE.                *
  *                                                                                             *
+ *          ignore   -- An object that doesn't block the cell, or NULL.                        *
+ *                                                                                             *
  * OUTPUT:  bool; Is this cell generally clear (usually for building purposes)?                *
  *                                                                                             *
  * WARNINGS:   none                                                                            *
@@ -452,7 +454,7 @@ void CellClass::Redraw_Objects(bool forced)
  *   06/25/1996 JLB : Handles different locomotion types.                                      *
  *   10/05/1996 JLB : Checks for crushable walls and crushable object.                         *
  *=============================================================================================*/
-bool CellClass::Is_Clear_To_Build(SpeedType loco) const
+bool CellClass::Is_Clear_To_Build(SpeedType loco, ObjectClass const* ignore) const
 {
     assert((unsigned)Cell_Number() <= MAP_CELL_TOTAL);
 
@@ -465,8 +467,16 @@ bool CellClass::Is_Clear_To_Build(SpeedType loco) const
     /*
     **	If there is an object there, then don't allow building.
     */
-    if (Cell_Object() != NULL) {
-        return (false);
+    if (ignore == NULL) {
+        if (Cell_Object() != NULL) {
+            return (false);
+        }
+    } else {
+        for (ObjectClass* object = Cell_Occupier(); object != NULL && object->IsActive; object = object->Next) {
+            if (object != ignore && (object->Is_Techno() || object->What_Am_I() == RTTI_TERRAIN)) {
+                return (false);
+            }
+        }
     }
 
     /*

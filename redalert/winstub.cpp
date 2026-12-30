@@ -45,10 +45,12 @@
 #include "function.h"
 #include "msgbox.h"
 #include "language.h"
+#include <time.h>
 
 #ifdef NETWORKING
 #include "wsproto.h"
 #endif // NETWORKING
+#include "common/settings.h"
 #include "common/vqaaudio.h"
 
 void output(short, short)
@@ -538,60 +540,51 @@ bool Any_Locked()
 
 void Assert_Failure(const char* expression, int line, const char* file)
 {
-    static char filename[11] = "ASSERT.TXT";
-    char assertbuf[256];
-    char timebuff[512];
-#ifdef _WIN32
-    SYSTEMTIME time;
-#endif
+    static bool _failed = false;
+    char assertbuf[512];
 
-    sprintf(assertbuf, "assert '%s' failed at line %d in module %s.\n", expression, line, file);
+    /*
+    **	Showing the message can make another assert fail. Only the first one matters.
+    */
+    if (_failed) {
+        return;
+    }
+    _failed = true;
 
-#ifdef _WIN32
+    snprintf(assertbuf, sizeof(assertbuf), "assert '%s' failed at line %d in module %s.", expression, line, file);
 
-    if (!MonoClass::Is_Enabled())
-        MonoClass::Enable();
-
+    fprintf(stderr, "%s\n", assertbuf);
+    fflush(stderr);
     Mono_Clear_Screen();
-    Mono_Printf("%s", assertbuf);
+    Mono_Printf("%s\n", assertbuf);
 
-    WWDebugString(assertbuf);
-
-    GetLocalTime(&time);
-
-    sprintf(timebuff,
-            "%02d/%02d/%04d %02d:%02d:%02d - %s",
-            time.wMonth,
-            time.wDay,
-            time.wYear,
-            time.wHour,
-            time.wMinute,
-            time.wSecond,
-            assertbuf);
-
-    HMMIO handle = mmioOpenA(filename, NULL, MMIO_WRITE);
-    if (!handle) {
-        handle = mmioOpenA(filename, NULL, MMIO_CREATE | MMIO_WRITE);
-        // mmioClose(handle, 0);
-        // handle = mmioOpen("ASSERT.TXT", NULL, MMIO_WRITE);
+    FILE* handle = fopen("ASSERT.TXT", "w");
+    if (handle != NULL) {
+        char timebuff[32];
+        time_t now = time(NULL);
+        strftime(timebuff, sizeof(timebuff), "%m/%d/%Y %H:%M:%S", localtime(&now));
+        fprintf(handle, "%s - %s\n", timebuff, assertbuf);
+        fclose(handle);
     }
 
-    if (handle) {
-
-        mmioWrite(handle, timebuff, strlen(timebuff));
-        mmioClose(handle, 0);
+    /*
+    **	Nobody would see or close the message in a game that was started minimized. The screen
+    **	is black while a mission loads, so the palette has to be set.
+    */
+    if (!Settings.Startup.Minimized) {
+        CCPalette.Set();
+        WWMessageBox().Process(assertbuf);
     }
 
-    WWMessageBox().Process(assertbuf);
-    //	WWMessageBox().Process("Red Alert demo timed out - Aborting");
-    // Get_Key();
-
-#else
-    fputs(assertbuf, stderr);
-#endif // _WIN32
     Prog_End(assertbuf, false);
-    // PostQuitMessage( 0 );
-    // ExitProcess(0);
+
+    /*
+    **	The game can't go on without the systems that were just shut down.
+    */
+    if (!RunningAsDLL) {
+        exit(EXIT_FAILURE);
+    }
+    _failed = false;
 }
 #endif
 

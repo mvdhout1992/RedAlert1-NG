@@ -10,12 +10,6 @@
 class CCINIClass;
 
 /*
-**	Remembers the rules and the object types as they are at the start of the program, before any
-**	scenario has changed them.
-*/
-void Save_Rule_Defaults(void);
-
-/*
 **	Undoes the changes of earlier scenarios, and reads the rules again followed by the changes in the
 **	scenario file. Starting a scenario and loading a savegame both use this, so that they have the same
 **	rules whatever was played before.

@@ -4,7 +4,7 @@
 Starts a game for every player on this computer. The players give different orders, and select, group and
 scroll differently. Every section of the checksum has to stay the same in every frame.
 
-    python tests/savegame/network.py --exe build/RelWithDebInfo/vanillara.exe --data <folder with the .mix files>
+    python tests/savegame/network.py --exe build/test-game/Debug/vanillara.exe --data <folder with the .mix files>
 """
 
 import argparse

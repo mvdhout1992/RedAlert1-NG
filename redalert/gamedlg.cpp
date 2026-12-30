@@ -39,6 +39,7 @@
 #include "msgbox.h"
 #include "gamedlg.h"
 #include "sounddlg.h"
+#include "spawner.h"
 #include "visudlg.h"
 #include "common/framelimit.h"
 #define GERMAN_OFFSET_Y 4 // VG
@@ -155,6 +156,9 @@ void GameControlsClass::Process(void)
     **	Build button list
     */
     commands = &okbtn;
+    if (Spawner.Is_Speed_Locked()) {
+        gspeed_btn.Disable();
+    }
     gspeed_btn.Add_Tail(*commands);
     scrate_btn.Add_Tail(*commands);
     visual_btn.Add_Tail(*commands);
@@ -311,7 +315,9 @@ void GameControlsClass::Process(void)
 
         case (KN_LEFT):
             if (curbutton == (BUTTON_SPEED - BUTTON_FIRST)) {
-                gspeed_btn.Bump(1);
+                if (!Spawner.Is_Speed_Locked()) {
+                    gspeed_btn.Bump(1);
+                }
             } else if (curbutton == (BUTTON_SCROLLRATE - BUTTON_FIRST)) {
                 scrate_btn.Bump(1);
             }
@@ -319,7 +325,9 @@ void GameControlsClass::Process(void)
 
         case (KN_RIGHT):
             if (curbutton == (BUTTON_SPEED - BUTTON_FIRST)) {
-                gspeed_btn.Bump(0);
+                if (!Spawner.Is_Speed_Locked()) {
+                    gspeed_btn.Bump(0);
+                }
             } else if (curbutton == (BUTTON_SCROLLRATE - BUTTON_FIRST)) {
                 scrate_btn.Bump(0);
             }
@@ -380,7 +388,8 @@ void GameControlsClass::Process(void)
             ** The GameSpeed data member MUST NOT BE SET HERE!  It will cause multiplayer
             ** games to go out of sync.  It's set by virtue of the event being executed.
             */
-            if (gamespeed != ((OptionsClass::MAX_SPEED_SETTING - 1) - gspeed_btn.Get_Value())) {
+            if (!Spawner.Is_Speed_Locked()
+                && gamespeed != ((OptionsClass::MAX_SPEED_SETTING - 1) - gspeed_btn.Get_Value())) {
                 gamespeed = (OptionsClass::MAX_SPEED_SETTING - 1) - gspeed_btn.Get_Value();
                 OutList.Add(EventClass(EventClass::GAMESPEED, gamespeed));
             }

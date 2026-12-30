@@ -31,6 +31,13 @@ git submodule update --init
 
 A [CMakePresets.json](CMakePresets.json) file is provided that contains presets for common build configurations and is used by our CI scripts to build the release builds. These presets require the [Ninja](https://ninja-build.org/) build tool to be available in the system PATH in order to be used.
 
+The `vanillara-debug` preset is for development on Windows. It uses Visual Studio instead of Ninja and builds only VanillaRA, as a 64-bit Debug build without optimizations:
+
+```sh
+cmake --preset vanillara-debug
+cmake --build --preset vanillara-debug
+```
+
 We also provide an example [CMakeUserPresets.json](resources/CMakeUserPresets.json.example) that can be copied to the root source directory and renamed. You can edit this file to create your own development presets that won't be included in git commits. A few example presets are provided which override the release presets to build a "debug" configuration.
 
 To build using a preset, add `--preset preset_name` to the CMake command line examples below.

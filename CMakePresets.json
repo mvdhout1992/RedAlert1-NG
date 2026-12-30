@@ -96,9 +96,34 @@
             "binaryDir": "${sourceDir}/build_msvc64",
             "displayName": "MSVC 2019 64bit Vanilla build",
             "architecture": "x64"
+        },
+        {
+            "name": "vanillara-debug",
+            "displayName": "VanillaRA 64bit Debug build without optimizations",
+            "description": "Uses the newest installed Visual Studio.",
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "architecture": "x64",
+            "cacheVariables": {
+                "CMAKE_CONFIGURATION_TYPES": "Debug",
+                "BUILD_VANILLATD": "OFF",
+                "BUILD_VANILLARA": "ON"
+            },
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            }
         }
     ],
     "buildPresets": [
+        {
+            "name": "vanillara-debug",
+            "configurePreset": "vanillara-debug",
+            "displayName": "VanillaRA 64bit Debug build without optimizations",
+            "configuration": "Debug",
+            "targets": "VanillaRA",
+            "jobs": 0
+        },
         {
             "name": "sdl2",
             "configurePreset": "sdl2",

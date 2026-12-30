@@ -602,7 +602,7 @@ public:
                     int horizontaloffset = 0);
 
     bool Is_Two_Shooter(void) const;
-    int Legal_Placement(CELL pos) const;
+    int Legal_Placement(CELL pos, ObjectClass const* ignore = NULL) const;
     virtual int Raw_Cost(void) const;
     virtual int Max_Passengers(void) const
     {
@@ -893,6 +893,9 @@ private:
     **	pointed to by this element.
     */
     void const* BuildupData;
+
+    friend class RulesClass;
+    friend struct ArtworkType; // Keeps BuildupData when it resets the rules.
 
     void Init_Anim(BStateType state, int start, int count, int rate) const;
 };

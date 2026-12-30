@@ -2511,8 +2511,14 @@ bool BuildingClass::Limbo(void)
         **	Update the power status of the owner's house.
         */
         House->Adjust_Power(-Power_Output());
-        House->Adjust_Drain(-Class->Drain);
-        House->Adjust_Capacity(-Class->Capacity, true);
+
+        /*
+        **	The house only got these if the building was finished.
+        */
+        if (HasOpened) {
+            House->Adjust_Drain(-Class->Drain);
+            House->Adjust_Capacity(-Class->Capacity, true);
+        }
         if (House == PlayerPtr) {
             Map.PowerClass::IsToRedraw = true;
             Map.Flag_To_Redraw(false);
@@ -3285,8 +3291,15 @@ bool BuildingClass::Captured(HouseClass* newowner)
 
         House->Adjust_Power(-Power_Output());
         LastStrength = 0;
-        House->Adjust_Drain(-Class->Drain);
-        int booty = House->Adjust_Capacity(-Class->Capacity, true);
+
+        /*
+        **	The previous owner only got these if the building was finished.
+        */
+        int booty = 0;
+        if (HasOpened) {
+            House->Adjust_Drain(-Class->Drain);
+            booty = House->Adjust_Capacity(-Class->Capacity, true);
+        }
 
         /*
         **	If there is something loaded, then it gets captured as well.

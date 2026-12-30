@@ -297,7 +297,7 @@ public:
     UnitClass* Cell_Unit(void) const;
     VesselClass* Cell_Vessel(void) const;
     bool Goodie_Check(FootClass* object);
-    bool Is_Clear_To_Build(SpeedType loco = SPEED_TRACK) const;
+    bool Is_Clear_To_Build(SpeedType loco = SPEED_TRACK, ObjectClass const* ignore = NULL) const;
     bool Is_Clear_To_Move(SpeedType loco,
                           bool ignoreinfantry,
                           bool ignorevehicles,

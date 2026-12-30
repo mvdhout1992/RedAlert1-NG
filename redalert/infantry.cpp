@@ -1004,7 +1004,10 @@ void InfantryClass::Per_Cell_Process(PCPType why)
             ** Show the animation and get rid of the land mine
             */
             COORDINATE blcoord = bldng->Center_Coord();
-            new AnimClass(Combat_Anim(Rule.APMineDamage, WARHEAD_HE, cellptr->Land_Type()), blcoord);
+            AnimType anim = Combat_Anim(Rule.APMineDamage, WARHEAD_HE, cellptr->Land_Type());
+            if (anim != ANIM_NONE) {
+                new AnimClass(anim, blcoord);
+            }
             delete bldng;
             int damage;
             for (int index = 0; index < Infantry.Count(); index++) {

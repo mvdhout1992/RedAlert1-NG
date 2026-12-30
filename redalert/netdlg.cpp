@@ -485,6 +485,9 @@ void Destroy_Connection(int id, int error)
 
     if (error != 0) {
         Spawner.On_Connection_Lost((HousesType)id);
+        if (error == 1 && Spawner.IsActive) {
+            Write_Map_Snapshot();
+        }
     }
 
     //------------------------------------------------------------------------

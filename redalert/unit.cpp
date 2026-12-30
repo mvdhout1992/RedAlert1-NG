@@ -1910,7 +1910,10 @@ void UnitClass::Per_Cell_Process(PCPType why)
         */
         LandType land = Map[Coord].Land_Type();
         if (!IsDriving && IsMovingOntoBridge && (land == LAND_ROCK || land == LAND_WATER || land == LAND_RIVER)) {
-            new AnimClass(Combat_Anim(Strength, WARHEAD_AP, land), Coord);
+            AnimType anim = Combat_Anim(Strength, WARHEAD_AP, land);
+            if (anim != ANIM_NONE) {
+                new AnimClass(anim, Coord);
+            }
             int damage = Strength;
             Take_Damage(damage, 0, WARHEAD_AP, NULL, true);
             return;
@@ -2961,6 +2964,13 @@ int UnitClass::Mission_Harvest(void)
             Assign_Destination(ArchiveTarget);
             ArchiveTarget = 0;
         }
+
+        /*
+        **	Without a destination, the search below starts from here.
+        */
+        if (Rule.IsHarvestClosest) {
+            Assign_Destination(TARGET_NONE);
+        }
         IsHarvesting = false;
         if (Goto_Tiberium(Rule.TiberiumLongScan / CELL_LEPTON_W)) {
             IsHarvesting = true;
@@ -3604,14 +3614,14 @@ ActionType UnitClass::What_Action(ObjectClass const* object) const
 
             /*
             **	The MCV will get the no-deploy cursor if it couldn't
-            **	deploy at its current location.
+            **	deploy at its current location. Don't lift the MCV off the map to test
+            **	this. Only the player with the mouse here would do that, and units that
+            **	drive past could then take another path than for the other players.
             */
-            ((ObjectClass&)(*this)).Mark(MARK_UP);
             if (!BuildingTypeClass::As_Reference(STRUCT_CONST)
-                     .Legal_Placement(Coord_Cell(Adjacent_Cell(Center_Coord(), FACING_NW)))) {
+                     .Legal_Placement(Coord_Cell(Adjacent_Cell(Center_Coord(), FACING_NW)), this)) {
                 action = ACTION_NO_DEPLOY;
             }
-            ((ObjectClass&)(*this)).Mark(MARK_DOWN);
 
         } else {
 
@@ -5015,7 +5025,21 @@ void UnitClass::Write_INI(CCINIClass& ini)
  *=============================================================================================*/
 int UnitClass::Credit_Load(void) const
 {
-    return ((Gold * Rule.GoldValue) + (Gems * Rule.GemValue));
+    int gold = Rule.GoldValue;
+    int gems = Rule.GemValue;
+
+    /*
+    **	The rules can give ore another value for computer players.
+    */
+    if (!House->IsHuman) {
+        if (Rule.AIGoldValue[House->Difficulty] != -1) {
+            gold = Rule.AIGoldValue[House->Difficulty];
+        }
+        if (Rule.AIGemValue[House->Difficulty] != -1) {
+            gems = Rule.AIGemValue[House->Difficulty];
+        }
+    }
+    return ((Gold * gold) + (Gems * gems));
 }
 
 /***********************************************************************************************

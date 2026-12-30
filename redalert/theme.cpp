@@ -199,6 +199,17 @@ void ThemeClass::AI(void)
             **	If the pending song needs to be picked, then pick it now.
             */
             if (Pending == THEME_PICK_ANOTHER) {
+                /*
+                **	A song that can't be played ends at once. Wait a while before the next one, so
+                **	that missing music doesn't keep the game busy.
+                */
+                static CDTimerClass<SystemTimerClass> _delay;
+                if (_delay) {
+                    Sound_Callback();
+                    return;
+                }
+                _delay = TIMER_SECOND * 5;
+
                 Pending = Next_Song(Score);
             }
 
@@ -234,6 +245,19 @@ ThemeType ThemeClass::Next_Song(ThemeType theme) const
 {
     if (theme == THEME_NONE || theme == THEME_PICK_ANOTHER
         || (theme != THEME_QUIET && !_themes[theme].Repeat && !Options.IsScoreRepeat)) {
+        /*
+        **	Don't search forever if there are no songs to pick from.
+        */
+        int allowed = 0;
+        for (ThemeType index = THEME_FIRST; index < THEME_COUNT; index++) {
+            if (index != theme && Is_Allowed(index)) {
+                allowed++;
+            }
+        }
+        if (allowed == 0) {
+            return ((theme >= THEME_FIRST && Is_Allowed(theme)) ? theme : THEME_QUIET);
+        }
+
         if (Options.IsScoreShuffle) {
 
             /*
@@ -365,6 +389,13 @@ char const* ThemeClass::Theme_File_Name(ThemeType theme)
 
     if (theme >= THEME_FIRST && theme < THEME_COUNT) {
         _makepath(name, NULL, NULL, _themes[theme].Name, ".AUD");
+
+        /*
+        **	Some versions of the game data have this song under a misspelled name.
+        */
+        if (theme == THEME_ARAZOID && !CCFileClass(name).Is_Available()) {
+            strcpy(name, "ARAZIOD.AUD");
+        }
         return ((char const*)(&name[0]));
     }
 
@@ -605,5 +636,47 @@ void ThemeClass::Set_Theme_Data(ThemeType theme, int scenario, int owners)
         _themes[theme].Normal = true;
         _themes[theme].Scenario = scenario;
         _themes[theme].Owner = owners;
+    }
+}
+
+static ThemeClass::ThemeDefault _defaults[THEME_COUNT];
+
+/***********************************************************************************************
+ * ThemeClass::Save_Theme_Data -- Remember the theme data for Restore_Theme_Data.              *
+ *                                                                                             *
+ *    This keeps the values that Set_Theme_Data can change.                                    *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+void ThemeClass::Save_Theme_Data(void)
+{
+    for (ThemeType theme = THEME_FIRST; theme < THEME_COUNT; theme++) {
+        _defaults[theme].Normal = _themes[theme].Normal;
+        _defaults[theme].Scenario = _themes[theme].Scenario;
+        _defaults[theme].Owner = _themes[theme].Owner;
+    }
+}
+
+/***********************************************************************************************
+ * ThemeClass::Restore_Theme_Data -- Undo all changes by Set_Theme_Data.                       *
+ *                                                                                             *
+ *    This brings back the values that Save_Theme_Data remembered.                             *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   Call Save_Theme_Data first.                                                     *
+ *=============================================================================================*/
+void ThemeClass::Restore_Theme_Data(void)
+{
+    for (ThemeType theme = THEME_FIRST; theme < THEME_COUNT; theme++) {
+        _themes[theme].Normal = _defaults[theme].Normal;
+        _themes[theme].Scenario = _defaults[theme].Scenario;
+        _themes[theme].Owner = _defaults[theme].Owner;
     }
 }

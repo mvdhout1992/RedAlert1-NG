@@ -177,11 +177,6 @@ private:
     int SubH;
 
     /*
-    **	Pointer to the monochrome RAM.
-    */
-    //		static MonoPageType * MonoRAM;
-
-    /*
     ** This the the arrays of characters used for drawing boxes.
     */
     /*
@@ -239,11 +234,17 @@ private:
     static MonoClass* PageUsage[MAX_MONO_PAGES];
 
     /*
+    **	The contents of the pages. This was the RAM of the monochrome card at 0xB0000, which
+    **	a program can't access on current systems.
+    */
+    static MonoPageType MonoRAM[MAX_MONO_PAGES];
+
+    /*
     **	Fetches pointers to the appropriate mono RAM.
     */
     MonoPageType* Raw_Ptr(int page) const
     {
-        return &((MonoPageType*)0xB0000)[page];
+        return &MonoRAM[page];
     }
     MonoPageType* Page_Ptr(void) const
     {

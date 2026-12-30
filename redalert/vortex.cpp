@@ -1092,33 +1092,16 @@ void ChronalVortexClass::Set_Redraw(void)
  *=============================================================================================*/
 void ChronalVortexClass::Setup_Remap_Tables(TheaterType theater)
 {
-    /*
-    ** The names of the remap files for each theater
-    */
-    static char _remaps[3][13] = {"TEMP_VTX.PAL", "SNOW_VTX.PAL", "INTR_VTX.PAL"};
-
     int i;
 
+    Theater = theater;
+
     /*
-    ** If the theater has changed then load the remap tables from disk if they exist or create
-    ** them if they dont.
+    ** Always build the tables from the current palette. They used to be stored in files, which kept
+    ** wrong colors forever if the palette was different when they were made.
     */
-    if (theater != Theater) {
-
-        Theater = theater;
-
-        CCFileClass file(_remaps[(int)Theater]);
-
-        if (file.Is_Available()) {
-            file.Read(VortexRemapTables, MAX_REMAP_SHADES * 256);
-        } else {
-
-            for (i = 0; i < MAX_REMAP_SHADES; i++) {
-                Build_Fading_Table(GamePalette, &VortexRemapTables[i][0], 0, 240 - ((i * 256) / MAX_REMAP_SHADES));
-            }
-
-            file.Write(VortexRemapTables, MAX_REMAP_SHADES * 256);
-        }
+    for (i = 0; i < MAX_REMAP_SHADES; i++) {
+        Build_Fading_Table(GamePalette, &VortexRemapTables[i][0], 0, 240 - ((i * 256) / MAX_REMAP_SHADES));
     }
 
     /*

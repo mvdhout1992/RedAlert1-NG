@@ -226,10 +226,10 @@ bool UDPInterfaceClass::Open_Socket(SOCKET)
     ** Add all local IP addresses to the list. This list will be used to discard any packets that
     ** we send to ourselves.
     */
-    unsigned int** addresses = (unsigned int**)(host_info->h_addr_list);
+    unsigned int** addresses = (host_info != NULL) ? (unsigned int**)(host_info->h_addr_list) : NULL;
 
     for (;;) {
-        if (!*addresses)
+        if (!addresses || !*addresses)
             break;
 
         unsigned int address = **addresses++;

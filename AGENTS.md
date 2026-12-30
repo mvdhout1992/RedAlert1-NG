@@ -13,6 +13,22 @@ The main branch is `vanilla`. When the work on a local branch is done, bring the
 
 Do not merge the branch into `vanilla` or push to `vanilla` unless the user asks for it. The branch must be ready to merge without conflicts, but the user decides when it is merged.
 
+## Building
+
+Only build `vanillara` for Windows, as an x64 Debug build with optimizations turned off. The `vanillara-debug` preset does exactly that:
+
+```sh
+git submodule update --init
+cmake --preset vanillara-debug
+cmake --build --preset vanillara-debug
+```
+
+The first two commands are only needed once in a new clone or worktree. The game is built as `build/vanillara-debug/Debug/vanillara.exe`.
+
+A Debug build checks the asserts in the code. When one fails, the game writes it to stderr and to `ASSERT.TXT` in its working directory, and exits with code 1. Without `-MINIMIZED` it first shows a message and waits until that is closed.
+
+Do not make any other build unless the user asks for it: no Release or RelWithDebInfo build, no x86 build, no Remastered DLLs, no `vanillatd`, and no Linux, macOS or MinGW build. If a change also affects one of those, for example because it is in `common/`, say in your report that it was not built.
+
 ## Running the game
 
 Start `vanillara` with `-MINIMIZED -NOAUDIO -NOINTRO -LOCALHOST` on every launch, so that it does not take the focus, make noise or cause firewall popups while the user is working, and reaches the main menu without waiting for a movie:

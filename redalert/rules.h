@@ -61,12 +61,16 @@ class RulesClass
 public:
     RulesClass(void);
 
+    void Save_Defaults(void);
+    void Reset(void);
+    void Load_Changed_Artwork(void);
     bool Process(CCINIClass& file);
     bool General(CCINIClass& ini);
     bool MPlayer(CCINIClass& ini);
     bool Recharge(CCINIClass& ini);
     bool Heap_Maximums(CCINIClass& ini);
     void Object_Maximums(CCINIClass& ini);
+    void Playback_Rules(CCINIClass& ini);
     bool AI(CCINIClass& ini);
     bool Powerups(CCINIClass& ini);
     bool Land_Types(CCINIClass& ini);
@@ -419,7 +423,7 @@ public:
     /*
     **	This is the delay that multiplayer messages will remain on the screen.
     */
-    fixed MessageDelay;
+    fixed MessageDelay; // Not read from the rules, so that all messages can be read.
 
     /*
     **	Savour delay between when scenario detects end and the actual
@@ -506,6 +510,41 @@ public:
     **	always allows it, see Can_Ally_Computer().
     */
     bool IsFixAIAlly : 1;
+
+    /*
+    **	Do computer players build a radar dome and air defenses before an enemy has aircraft? This
+    **	is the RemoveAITechupCheck setting of CnCNet's patches. ReenableAITechUpCheck in a map
+    **	turns it off again.
+    */
+    bool IsNoAirThreatCheck : 1;
+
+    /*
+    **	Does the computer pick another spot for a new unit if there is no clear cell near the
+    **	first one? A skirmish always does this, see HouseClass::Where_To_Go().
+    */
+    bool IsFixTopLeft : 1;
+
+    /*
+    **	Do harvesters always look for the nearest ore, instead of returning to the last patch?
+    */
+    bool IsHarvestClosest : 1;
+
+    /*
+    **	Are parabombs allowed in multiplayer games?
+    */
+    bool IsParabombsInMultiplayer : 1;
+
+    /*
+    **	Is the multiple factory bonus unlimited with Aftermath units enabled?
+    */
+    bool IsAftermathFastBuild : 1;
+
+    /*
+    **	What ore is worth to computer players of each difficulty. With -1, it is worth as much as
+    **	it is to human players.
+    */
+    int AIGoldValue[DIFF_COUNT];
+    int AIGemValue[DIFF_COUNT];
 
     /*
     **	Should helicopters shuffle their position between firing on their

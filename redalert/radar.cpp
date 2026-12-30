@@ -403,7 +403,7 @@ void RadarClass::Draw_It(bool forced)
 
         //		strcpy(name, "NATORADR.SHP" );
         //		if (Session.Type == GAME_NORMAL) {
-        strcpy(name, _hiresradarnames[PlayerPtr->ActLike]);
+        strcpy(name, _hiresradarnames[PlayerPtr->Art_House()]);
         //		}
 #ifndef NDEBUG
         RawFileClass file(name);
@@ -419,12 +419,12 @@ void RadarClass::Draw_It(bool forced)
         } else {
             RadarPulse = MFCD::Retrieve(name);
         }
-        strcpy(name, _frames[PlayerPtr->ActLike]);
+        strcpy(name, _frames[PlayerPtr->Art_House()]);
         RawFileClass file3(name);
         if (file3.Is_Available()) {
             RadarFrame = Load_Alloc_Data(file3);
         } else {
-            RadarFrame = MFCD::Retrieve(_frames[PlayerPtr->ActLike]);
+            RadarFrame = MFCD::Retrieve(_frames[PlayerPtr->Art_House()]);
         }
 #else
         RadarAnim = MFCD::Retrieve(name);
@@ -435,7 +435,7 @@ void RadarClass::Draw_It(bool forced)
         } else {
             RadarPulse = MFCD::Retrieve(name);
         }
-        RadarFrame = MFCD::Retrieve(_frames[PlayerPtr->ActLike]);
+        RadarFrame = MFCD::Retrieve(_frames[PlayerPtr->Art_House()]);
 #endif
         _house = PlayerPtr->ActLike;
     }

@@ -495,6 +495,11 @@ static char const* Load_Replay(void)
     return NULL;
 }
 
+bool Has_Playback_Rules(void)
+{
+    return HasPlaybackRules;
+}
+
 bool Get_Playback_Map(char const* filename, void const*& data, int& size)
 {
     if (!Session.Play || PlaybackMap.empty() || _stricmp(filename, PlaybackMapName.c_str()) != 0) {

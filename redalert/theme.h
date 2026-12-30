@@ -64,6 +64,16 @@ private:
     };
 
 public:
+    /*
+    **	The part of the theme data that the rules can change.
+    */
+    struct ThemeDefault
+    {
+        bool Normal;
+        int Scenario;
+        int Owner;
+    };
+
     ThemeClass(void);
 
     ThemeType From_Name(char const* name) const;
@@ -79,13 +89,6 @@ public:
     }
     char const* Base_Name(ThemeType index) const;
 
-    /*
-    **	Hands the values that a rules file can change to the function.
-    */
-    void Keep_Theme_Data(void (*keep)(void*, size_t))
-    {
-        keep(_themes, sizeof(_themes));
-    }
     char const* Full_Name(ThemeType index) const;
     int Max_Themes(void) const
     {
@@ -102,6 +105,8 @@ public:
     }
     void Queue_Song(ThemeType index);
     void Set_Theme_Data(ThemeType theme, int scenario, int owners);
+    void Save_Theme_Data(void);
+    void Restore_Theme_Data(void);
     void Stop(void);
     void Suspend(void);
 };

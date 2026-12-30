@@ -313,12 +313,25 @@ bool Queue_Mission(TargetClass whom,
  * WARNINGS:                                                               *
  *		none.																						*
  *=========================================================================*/
+#define EXIT_DELAY (4 * TIMER_SECOND)
 void Exit_Session(void)
 {
     Theme.Queue_Song(THEME_NONE);
     Stop_Speaking();
     Speak(VOX_CONTROL_EXIT);
-    while (Is_Speaking()) {
+
+    /*
+    **	Keep the connections alive for a while in a network game, so that the exit event is sent again if
+    **	a player didn't receive it. That player would lose sync.
+    */
+    CDTimerClass<SystemTimerClass> delay = 0;
+#ifdef NETWORKING
+    if (!Session.Play && (Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) && Ipx.Num_Connections() > 0) {
+        delay = EXIT_DELAY;
+    }
+#endif
+    while (Is_Speaking() || delay != 0) {
+        Keyboard->Check();
         Call_Back();
     }
     GameActive = false;

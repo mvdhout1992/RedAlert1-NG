@@ -1986,6 +1986,7 @@ int Com_Scenario_Dialog(bool skirmish)
             strcpy(Session.Handle, namebuf);
             display = REDRAW_BACKGROUND;
             transmit = true;
+            changed = true;
             break;
 
             /*------------------------------------------------------------------

@@ -44,6 +44,8 @@ public:
     struct
     {
         bool MouseWheelScrolling;
+        bool SkipScoreScreen;    // Red Alert: never show the score screen?
+        bool FastAftermathBuild; // Red Alert: full multiple factory bonus with Aftermath units, offline only?
     } Options;
 
     /*

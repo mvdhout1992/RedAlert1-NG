@@ -38,6 +38,7 @@
 #include "vector.h"
 #include "pipe.h"
 #include "straw.h"
+#include <vector>
 
 /**************************************************************************
 **	This is a block memory management handler. It is used when memory is to
@@ -62,7 +63,16 @@ public:
     };
     int Avail(void) const
     {
-        return TotalCount - ActiveCount;
+        return (IsGrowable ? (int)MAX_GROWN_COUNT : TotalCount) - ActiveCount;
+    };
+
+    /*
+    **	Lets the heap allocate more memory when it is full. The objects never move, so pointers and
+    **	object numbers stay valid.
+    */
+    void Allow_Growth(void)
+    {
+        IsGrowable = true;
     };
 
     virtual int ID(void const* pointer) const;
@@ -74,14 +84,51 @@ public:
 
     void* operator[](int index)
     {
-        return ((char*)Buffer) + (index * Size);
+        return (Block_Ptr(index));
     };
     void const* operator[](int index) const
     {
-        return ((char*)Buffer) + (index * Size);
+        return (Block_Ptr(index));
     };
 
 protected:
+    /*
+    **	A target has 24 bits for the object number, so there can't be more objects than that.
+    */
+    enum
+    {
+        MAX_GROWN_COUNT = 0x00FFFFFF
+    };
+
+    /*
+    **	Memory that was added after the heap was full.
+    */
+    struct GrownBlock
+    {
+        char* Memory;
+        int First; // Number of the first sub-block in this memory.
+        int Count;
+    };
+    std::vector<GrownBlock> GrownBlocks;
+
+    /*
+    **	Can the heap allocate more memory when it is full?
+    */
+    bool IsGrowable;
+
+    bool Grow(int count);
+
+    char* Block_Ptr(int index) const
+    {
+        for (size_t i = GrownBlocks.size(); i > 0; i--) {
+            GrownBlock const& block = GrownBlocks[i - 1];
+            if (index >= block.First && index < block.First + block.Count) {
+                return (block.Memory + (index - block.First) * Size);
+            }
+        }
+        return (((char*)Buffer) + (index * Size));
+    };
+
     /*
     **	If the memory block buffer was allocated by this class, then this flag
     **	will be true. The block must be deallocated by this class if true.
@@ -149,11 +196,11 @@ public:
 
     T& operator[](int index)
     {
-        return *(T*)(((char*)Buffer) + (index * Size));
+        return *(T*)Block_Ptr(index);
     };
     T const& operator[](int index) const
     {
-        return *(T*)(((char*)Buffer) + (index * Size));
+        return *(T*)Block_Ptr(index);
     };
 };
 

@@ -60,6 +60,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include <time.h>
 #include "rulebase.h"
 #ifdef SAVEGAME_TEST
 #include "savetest.h"
@@ -2345,7 +2346,12 @@ bool Read_Scenario_INI(char* fname, bool)
     Scen.LoseMovie = ini.Get_VQType(BASIC, "Lose", Scen.LoseMovie);
     Scen.ActionMovie = ini.Get_VQType(BASIC, "Action", Scen.ActionMovie);
     Scen.IsToCarryOver = ini.Get_Bool(BASIC, "ToCarryOver", Scen.IsToCarryOver);
-    Scen.IsToInherit = ini.Get_Bool(BASIC, "ToInherit", Scen.IsToInherit);
+
+    /*
+    **	Only a mission can take over objects. In other games the list still has the objects of the
+    **	last mission or loaded save of this player, so they would appear for this player only.
+    */
+    Scen.IsToInherit = Session.Type == GAME_NORMAL && ini.Get_Bool(BASIC, "ToInherit", Scen.IsToInherit);
     Scen.IsInheritTimer = ini.Get_Bool(BASIC, "TimerInherit", Scen.IsInheritTimer);
     Scen.IsEndOfGame = ini.Get_Bool(BASIC, "EndOfGame", Scen.IsEndOfGame);
     Scen.IsTanyaEvac = ini.Get_Bool(BASIC, "CivEvac", Scen.IsTanyaEvac);
@@ -2432,6 +2438,11 @@ bool Read_Scenario_INI(char* fname, bool)
     */
     Map.Read_INI(ini);
     Call_Back();
+
+    /*
+    **	The rules of the scenario can give an object other artwork. Some of it depends on the theater.
+    */
+    Rule.Load_Changed_Artwork();
 
     /*
     **	Read in and place the 3D terrain objects.
@@ -2720,6 +2731,64 @@ bool Read_Scenario_INI(char* fname, bool)
     return (true);
 }
 
+/*
+**	Writes the map and everything that is on it to the INI database.
+*/
+static void Put_Scenario_Objects(CCINIClass& ini)
+{
+    HouseClass::Write_INI(ini);
+    TeamTypeClass::Write_INI(ini);
+    TriggerTypeClass::Write_INI(ini);
+    Map.Write_INI(ini);
+    TerrainClass::Write_INI(ini);
+    UnitClass::Write_INI(ini);
+    VesselClass::Write_INI(ini);
+    InfantryClass::Write_INI(ini);
+    BuildingClass::Write_INI(ini);
+    Base.Write_INI(ini);
+    OverlayClass::Write_INI(ini);
+    SmudgeClass::Write_INI(ini);
+}
+
+/***********************************************************************************************
+ * Write_Map_Snapshot -- Writes the current state of the battlefield to a map file.            *
+ *                                                                                             *
+ *    The file starts as a copy of the scenario, so the rules in the scenario are kept. The    *
+ *    objects are replaced with the ones that exist now.                                       *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  bool; Was the file written?                                                        *
+ *                                                                                             *
+ * WARNINGS:   Replaces the previous snapshot.                                                 *
+ *=============================================================================================*/
+bool Write_Map_Snapshot(void)
+{
+    static char const* const BASIC = "Basic";
+    CCINIClass ini;
+
+    void const* map_data = NULL;
+    int map_size = 0;
+    CCFileClass scenario(Scen.ScenarioName);
+    if (Get_Playback_Map(Scen.ScenarioName, map_data, map_size)) {
+        BufferStraw straw(map_data, map_size);
+        ini.Load(straw, true);
+    } else if (scenario.Is_Available()) {
+        ini.Load(scenario, true);
+    }
+
+    char name[64];
+    time_t now = time(NULL);
+    strftime(name, sizeof(name), "Map Snapshot %Y-%m-%d %H:%M", localtime(&now));
+    ini.Put_String(BASIC, "Name", name);
+    ini.Put_Int(BASIC, "NewINIFormat", 3);
+
+    Put_Scenario_Objects(ini);
+
+    CDFileClass file(MAP_SNAPSHOT_FILE_NAME);
+    return (ini.Save(file, true) != 0);
+}
+
 /***********************************************************************************************
  * Write_Scenario_INI -- Write the scenario INI file.                                          *
  *                                                                                             *
@@ -2786,18 +2855,7 @@ void Write_Scenario_INI(char* fname)
         ini.Put_Bool(BASIC, "IsCoopMode", Scen.IsCoopMode);
     }
 
-    HouseClass::Write_INI(ini);
-    TeamTypeClass::Write_INI(ini);
-    TriggerTypeClass::Write_INI(ini);
-    Map.Write_INI(ini);
-    TerrainClass::Write_INI(ini);
-    UnitClass::Write_INI(ini);
-    VesselClass::Write_INI(ini);
-    InfantryClass::Write_INI(ini);
-    BuildingClass::Write_INI(ini);
-    Base.Write_INI(ini);
-    OverlayClass::Write_INI(ini);
-    SmudgeClass::Write_INI(ini);
+    Put_Scenario_Objects(ini);
 
     if (strlen(Scen.BriefingText)) {
         ini.Put_TextBlock("Briefing", Scen.BriefingText);
@@ -3185,24 +3243,6 @@ void Announce_Start_Allies(void)
  * HISTORY:                                                                                    *
  *   06/09/1995 BRR : Created.                                                                 *
  *=============================================================================================*/
-static int ReserveInfantryIndex = 0;
-static void Reserve_Infantry()
-{
-    if (Infantry.Count() == Infantry.Length()) {
-        delete Infantry.Ptr(ReserveInfantryIndex);
-        ReserveInfantryIndex = (ReserveInfantryIndex + 1) % Infantry.Length();
-    }
-}
-
-static int ReserveUnitIndex = 0;
-static void Reserve_Unit()
-{
-    if (Units.Count() == Units.Length()) {
-        delete Units.Ptr(ReserveUnitIndex);
-        ReserveUnitIndex = (ReserveUnitIndex + 1) % Units.Length();
-    }
-}
-
 static void Create_Units(bool official)
 {
     static struct
@@ -3244,8 +3284,6 @@ static void Create_Units(bool official)
     TechnoClass* obj; // newly-created object
     int i, j, k;      // loop counters
     int scaleval;     // value to scale # units or infantry
-
-    ReserveInfantryIndex = ReserveUnitIndex = 0;
 
     /*
     **	For the current BuildLevel, find the max allowable index into the tables
@@ -3542,7 +3580,6 @@ static void Create_Units(bool official)
             **	  - Attach a flag to it for capture-the-flag mode
             */
             scaleval = 1;
-            Reserve_Unit();
             obj = new UnitClass(UNIT_MCV, house);
             if (!obj->Unlimbo(Cell_Coord(centroid), DIR_N)) {
                 if (!Scan_Place_Object(obj, centroid)) {
@@ -3594,7 +3631,6 @@ static void Create_Units(bool official)
                 if (hptr->ActLike != HOUSE_USSR && hptr->ActLike != HOUSE_UKRAINE) {
                     for (k = 0; k < 2; k++)
                         if (utable[i].AllyType[k] != UNIT_NONE) {
-                            Reserve_Unit();
                             obj = new UnitClass(utable[i].AllyType[k], house);
                             if (!Scan_Place_Object(obj, centerpt)) {
                                 delete obj;
@@ -3613,7 +3649,6 @@ static void Create_Units(bool official)
                     */
                     for (k = 0; k < 2; k++)
                         if (utable[i].SovietType[k] != UNIT_NONE) {
-                            Reserve_Unit();
                             obj = new UnitClass(utable[i].SovietType[k], house);
                             if (!Scan_Place_Object(obj, centerpt)) {
                                 delete obj;
@@ -3650,7 +3685,6 @@ static void Create_Units(bool official)
                 */
                 if (hptr->ActLike != HOUSE_USSR && hptr->ActLike != HOUSE_UKRAINE) {
                     for (k = 0; k < itable[i].AllyCount; k++) {
-                        Reserve_Infantry();
                         obj = new InfantryClass(itable[i].AllyType, house);
                         if (!Scan_Place_Object(obj, centerpt)) {
                             delete obj;
@@ -3668,7 +3702,6 @@ static void Create_Units(bool official)
                     **	Create Soviet infantry
                     */
                     for (k = 0; k < itable[i].SovietCount; k++) {
-                        Reserve_Infantry();
                         obj = new InfantryClass(itable[i].SovietType, house);
                         if (!Scan_Place_Object(obj, centerpt)) {
                             delete obj;

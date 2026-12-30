@@ -3011,19 +3011,17 @@ void BuildingTypeClass::One_Time(void)
         char buffer[_MAX_FNAME + 4];
         BuildingTypeClass const& building = As_Reference((StructType)sindex);
         /*
-        **	Fetch the sidebar cameo image for this building.
+        **	Fetch the sidebar cameo image for this building. Also do this for a building that can't
+        **	be built, because a map can make it available.
         */
-        if (building.Level != -1) {
-            //		if (building.IsBuildable) {
-            sprintf(buffer, "%sICON", building.Graphic_Name());
+        sprintf(buffer, "%sICON", building.Graphic_Name());
 
-            if (building.IsFake) {
-                buffer[3] = 'F';
-            }
-
-            _makepath(fullname, NULL, NULL, buffer, ".SHP");
-            ((void const*&)building.CameoData) = MFCD::Retrieve(fullname);
+        if (building.IsFake) {
+            buffer[3] = 'F';
         }
+
+        _makepath(fullname, NULL, NULL, buffer, ".SHP");
+        ((void const*&)building.CameoData) = MFCD::Retrieve(fullname);
 
         /*
         **	Fetch the construction animation for this building.
@@ -3654,6 +3652,11 @@ bool BuildingTypeClass::Read_INI(CCINIClass& ini)
         IsUnsellable = ini.Get_Bool(Name(), "Unsellable", IsUnsellable);
         IsBase = ini.Get_Bool(Name(), "BaseNormal", IsBase);
         Power = ini.Get_Int(Name(), "Power", (Power > 0) ? Power : -Drain);
+
+        /*
+        **	A scenario can turn a building that uses power into one that makes it.
+        */
+        Drain = 0;
         if (Power < 0) {
             Drain = -Power;
             Power = 0;
