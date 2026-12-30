@@ -557,7 +557,7 @@ static AnimTypeClass const Frag1(ANIM_FRAG1,   // Animation number.
                                  false,        // Scorches the ground?
                                  true,         // Forms a crater?
                                  true,         // Sticks to unit in square?
-                                 true,         // Ground level animation?
+                                 false,        // Ground level animation?
                                  false,        // Translucent colors in this animation?
                                  false,        // Is this a flame thrower animation?
                                  0,            // Damage to apply per tick (fixed point).

@@ -56,6 +56,7 @@
 #include "lcwstraw.h"
 #include "vortex.h"
 #include "carry.h"
+#include "spawner.h"
 
 //#define	SAVE_BLOCK_SIZE	512
 #define SAVE_BLOCK_SIZE 4096
@@ -82,6 +83,83 @@ extern bool Is_Mission_Counterstrike(char* file_name);
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98
 extern bool Is_Mission_Aftermath(char* file_name);
 #endif
+
+/***********************************************************************************************
+ * Save_Skirmish_Values -- Saves the settings that a skirmish was started with.                *
+ *                                                                                             *
+ * INPUT:   pipe  -- The pipe to store the data to.                                            *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   Load_Skirmish_Values must read the same values in the same order.               *
+ *=============================================================================================*/
+static void Save_Skirmish_Values(Pipe& pipe)
+{
+    Spawner.Save_Skirmish(pipe);
+    Session.Save(pipe);
+    pipe.Put(&Session.MaxPlayers, sizeof(Session.MaxPlayers));
+    pipe.Put(&Session.ScenarioIsOfficial, sizeof(Session.ScenarioIsOfficial));
+    pipe.Put(&BuildLevel, sizeof(BuildLevel));
+    pipe.Put(&UnitBuildPenalty, sizeof(UnitBuildPenalty));
+    pipe.Put(&Seed, sizeof(Seed));
+    pipe.Put(&Special, sizeof(Special));
+    pipe.Put(&bAftermathMultiplayer, sizeof(bAftermathMultiplayer));
+    pipe.Put(&NewUnitsEnabled, sizeof(NewUnitsEnabled));
+    pipe.Put(&SecretUnitsEnabled, sizeof(SecretUnitsEnabled));
+
+    /*
+    **	The human player.
+    */
+    HousesType id = PlayerPtr->Class->House;
+    HousesType country = PlayerPtr->ActLike;
+    PlayerColorType color = PlayerPtr->RemapColor;
+    pipe.Put(PlayerPtr->IniName, sizeof(PlayerPtr->IniName));
+    pipe.Put(&id, sizeof(id));
+    pipe.Put(&country, sizeof(country));
+    pipe.Put(&color, sizeof(color));
+}
+
+/***********************************************************************************************
+ * Load_Skirmish_Values -- Prepares the session for a saved skirmish.                          *
+ *                                                                                             *
+ * INPUT:   straw -- The straw that supplies the data that Save_Skirmish_Values stored.        *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   This changes the scenario values, so call it before they are loaded.            *
+ *=============================================================================================*/
+static void Load_Skirmish_Values(Straw& straw)
+{
+    Session.Type = GAME_SKIRMISH;
+    Spawner.Load_Skirmish(straw);
+    Session.Load(straw);
+    straw.Get(&Session.MaxPlayers, sizeof(Session.MaxPlayers));
+    straw.Get(&Session.ScenarioIsOfficial, sizeof(Session.ScenarioIsOfficial));
+    straw.Get(&BuildLevel, sizeof(BuildLevel));
+    straw.Get(&UnitBuildPenalty, sizeof(UnitBuildPenalty));
+    straw.Get(&Seed, sizeof(Seed));
+    straw.Get(&Special, sizeof(Special));
+    Special.IsFromInstall = false;
+    straw.Get(&bAftermathMultiplayer, sizeof(bAftermathMultiplayer));
+    straw.Get(&NewUnitsEnabled, sizeof(NewUnitsEnabled));
+    straw.Get(&SecretUnitsEnabled, sizeof(SecretUnitsEnabled));
+
+    NodeNameType* who = new NodeNameType;
+    char name[sizeof(PlayerPtr->IniName)];
+    straw.Get(name, sizeof(name));
+    name[sizeof(name) - 1] = '\0';
+    memset(who->Name, 0, sizeof(who->Name));
+    strncpy(who->Name, name, sizeof(who->Name) - 1);
+    straw.Get(&who->Player.ID, sizeof(who->Player.ID));
+    straw.Get(&who->Player.House, sizeof(who->Player.House));
+    straw.Get(&who->Player.Color, sizeof(who->Player.Color));
+    who->Player.ProcessTime = -1;
+
+    Clear_Vector(&Session.Players);
+    Session.Players.Add(who);
+    Session.NumPlayers = 1;
+    Options.ScoreVolume = Options.MultiScoreVolume;
+}
 
 /***********************************************************************************************
  * Put_All -- Store all save game data to the pipe.                                            *
@@ -358,6 +436,11 @@ bool Save_Game(const char* file_name, const char* descr)
     scenario = Scen.Scenario;        // get current scenario #
     house = PlayerPtr->Class->House; // get current house
 
+    bool const is_skirmish = (Session.Type == GAME_SKIRMISH);
+    if (is_skirmish) {
+        house = HOUSE_SAVED_SKIRMISH;
+    }
+
     /*
     **	Code everybody's pointers
     */
@@ -418,6 +501,9 @@ bool Save_Game(const char* file_name, const char* descr)
     sha.Put_To(fpipe);
     bpipe.Put_To(sha);
     pipe.Put_To(bpipe);
+    if (is_skirmish) {
+        Save_Skirmish_Values(pipe);
+    }
     Put_All(pipe, save_net);
 
     /*
@@ -839,6 +925,20 @@ bool Load_Game(const char* file_name)
     **	- The list of currently-selected objects is cleared
     */
     Stop_Recording();
+
+    /*
+    **	The game that was loaded can be of another type than the one that is being played.
+    */
+    bool const is_skirmish = (house == HOUSE_SAVED_SKIRMISH);
+    if (is_skirmish) {
+        Load_Skirmish_Values(straw);
+    } else if (Session.Type == GAME_SKIRMISH) {
+        Session.Type = GAME_NORMAL;
+        Spawner.On_Mission_Loaded();
+    }
+    bool const has_new_units = NewUnitsEnabled;
+    bool const has_secret_units = SecretUnitsEnabled;
+
     Clear_Scenario();
 
     Get_All(straw, load_net);
@@ -862,9 +962,9 @@ bool Load_Game(const char* file_name)
     Post_Load_Game(load_net);
 
     /*
-    ** Re-init unit trackers. They will be garbage pointers after the load
+    ** Re-init unit trackers. A skirmish keeps them for the statistics.
     */
-    for (HousesType house = HOUSE_FIRST; house < HOUSE_COUNT; house++) {
+    for (HousesType house = HOUSE_FIRST; !is_skirmish && house < HOUSE_COUNT; house++) {
         HouseClass* hptr = HouseClass::As_Pointer(house);
         if (hptr && hptr->IsActive) {
             hptr->Init_Unit_Trackers();
@@ -877,7 +977,9 @@ bool Load_Game(const char* file_name)
     **	Set the required CD to be in the drive according to the scenario
     **	loaded.
     */
-    if (RequiredCD != -2 && !load_net) {
+    if (is_skirmish) {
+        RequiredCD = (RequiredCD != -2) ? -1 : -2;
+    } else if (RequiredCD != -2 && !load_net) {
 
 #ifdef FIXIT_ANTS
         /*
@@ -993,14 +1095,14 @@ bool Load_Game(const char* file_name)
     Rule.Objects(ini);
     Rule.Difficulty(ini);
 #ifdef FIXIT_CSII //	ajw - Added runtime check for Aftermath to skirmish mode.
-    if (load_net) {
+    if (load_net || is_skirmish) {
         bool readini = false;
         switch (Session.Type) {
         case GAME_NORMAL:
             readini = false;
             break;
         case GAME_SKIRMISH:
-            readini = Is_Aftermath_Installed();
+            readini = bAftermathMultiplayer && !Spawner.IsActive;
             break;
         default:
 #ifdef FIXIT_VERSION_3
@@ -1036,6 +1138,16 @@ bool Load_Game(const char* file_name)
         }
     }
 #endif
+
+    /*
+    **	The settings of the skirmish come before those of the rules.
+    */
+    if (is_skirmish) {
+        Rule.IsTGrowth = Special.IsTGrowth;
+        Rule.IsTSpread = Special.IsTSpread;
+        NewUnitsEnabled = has_new_units;
+        SecretUnitsEnabled = has_secret_units;
+    }
 
     Rule.Load_Changed_Artwork();
 

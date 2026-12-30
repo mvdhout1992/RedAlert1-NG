@@ -222,6 +222,31 @@ Replays only work with the version of the game that recorded them. To turn off r
 AutoSaveReplays=no
 ```
 
+#### Saved skirmish games in VanillaRA
+
+A skirmish can be saved, loaded and deleted in the options menu like a mission, and quick save and quick load work too. The list shows `(Skirmish)` before its name.
+
+#### House colors and countries in VanillaRA
+
+The section of a house in a map can give it another color, and let it act like another country:
+
+```ini
+[Greece]
+Color=3
+Country=USSR
+```
+
+`Color`, or `Colour` like in the CnCNet version, is the number of a color from 0 to 15. `Country` is the name or the number of a house. In a multiplayer game this only works for the houses of the map, as the players choose their own.
+
+#### Crash reports in VanillaRA
+
+If the game crashes on Windows, it shows the address of the crash and saves a `ra95crash-<address>.dmp` file in the directory of the save games. Please add that file to a bug report. To save all memory of the game too, in `ra95crash_memory.dmp`, use this setting. That file is several hundred megabytes, and is replaced by the next crash:
+
+```ini
+[Options]
+GenerateMemoryDump=yes
+```
+
 #### Soylent Green in VanillaRA
 
 The Soylent Green cheat of the PlayStation version turns ore into civilians, which scream when a harvester collects them. Right click these sidebar buttons in order during a game: Repair, Sell, Map, Map, Sell, Repair. They stand in for the X, O, triangle, triangle, O, X of the PlayStation. A beep confirms the code, and entering it again turns the cheat off.
@@ -238,7 +263,9 @@ It only changes what you see and hear. Gems, the value of the ore and the radar 
 - Colors 8 to 15 are white, black, flaming blue, bright green, magenta, bright yellow, navy and fire. The sections for houses go up to `Multi16`, and alliances up to `HouseAllyFifteen`. Alliances use house numbers 12 to 27 for `Multi1` to `Multi16`.
 - Maps can give objects, teams and triggers to whoever starts at a waypoint, see [docs/spawn-houses.md](docs/spawn-houses.md).
 - The results of a multiplayer game are written to `stats.dmp`.
-- Cooperative maps with `IsCoopMode=yes` are supported, see [docs/coop-mode.md](docs/coop-mode.md). Saved multiplayer games are not.
+- Cooperative maps with `IsCoopMode=yes` are supported, see [docs/coop-mode.md](docs/coop-mode.md). Saved network games are not.
+- `LoadSaveGame=yes` with `SaveGameNumber` continues a saved mission or skirmish.
+- Spectators see what each player owns and killed in the sidebar, the money of the players in the radar, and the production and money of every building.
 - The game is recorded as a replay, which can be played back from the menu without the client.
 
 #### Running VanillaRA in the background

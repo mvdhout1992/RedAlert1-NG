@@ -142,11 +142,11 @@ bool SpawnerClass::Start(bool& gameloaded)
     }
 
     /*
-    ** Continue a mission from a saved game.
+    ** Continue a mission or a skirmish from a saved game.
     */
     if (ini.Get_Bool(SETTINGS, "LoadSaveGame", false)) {
-        if (!IsSinglePlayer) {
-            return Fail("Only saved missions can be loaded.");
+        if (!IsSinglePlayer && ini.Is_Present("Other1")) {
+            return Fail("Only saved missions and skirmish games can be loaded.");
         }
         if (!Load_Game(ini.Get_Int(SETTINGS, "SaveGameNumber", 1000))) {
             return Fail("The saved game could not be loaded.");
@@ -228,6 +228,66 @@ void SpawnerClass::Stop_Playback()
     bool const is_requested = IsRequested;
     *this = SpawnerClass();
     IsRequested = is_requested;
+}
+
+void SpawnerClass::Save_Skirmish(Pipe& pipe) const
+{
+    std::string const settings = IsActive && !IsSinglePlayer ? Shareable_Settings() : "";
+    int const size = (int)settings.size();
+
+    pipe.Put(&size, sizeof(size));
+    if (size > 0) {
+        pipe.Put(settings.data(), size);
+        pipe.Put(&HasPresetAllies, sizeof(HasPresetAllies));
+        pipe.Put(&StartTime, sizeof(StartTime));
+        pipe.Put(Names, sizeof(Names));
+        pipe.Put(StartCells, sizeof(StartCells));
+    }
+}
+
+void SpawnerClass::Load_Skirmish(Straw& straw)
+{
+    On_Mission_Loaded();
+
+    int size = 0;
+    straw.Get(&size, sizeof(size));
+    if (size <= 0) {
+        return;
+    }
+
+    std::string settings(size, '\0');
+    straw.Get(&settings[0], size);
+
+    /*
+    ** The player keeps their own name and game speed.
+    */
+    char handle[sizeof(Session.Handle)];
+    memcpy(handle, Session.Handle, sizeof(handle));
+    unsigned const speed = Options.GameSpeed;
+    Start_Playback(settings);
+    memcpy(Session.Handle, handle, sizeof(handle));
+    Options.GameSpeed = speed;
+
+    straw.Get(&HasPresetAllies, sizeof(HasPresetAllies));
+    straw.Get(&StartTime, sizeof(StartTime));
+    straw.Get(Names, sizeof(Names));
+    straw.Get(StartCells, sizeof(StartCells));
+}
+
+void SpawnerClass::On_Mission_Loaded()
+{
+    /*
+    ** If the client started the game, it still exits after the match. Otherwise it returns to the menu.
+    */
+    bool const is_spawned = IsRequested && IsActive;
+    bool const is_started = IsStarted;
+
+    *this = SpawnerClass();
+    IsRequested = is_spawned;
+    IsActive = is_spawned;
+    IsSinglePlayer = is_spawned;
+    IsStarted = is_started;
+    File = "[Settings]\r\nIsSinglePlayer=Yes\r\nScenario=SCG01EA.INI\r\n";
 }
 
 bool SpawnerClass::Read_Settings(CCINIClass& ini)

@@ -554,6 +554,13 @@ bool Select_Game(bool fade)
     if (!Debug_Map) {
 
         /*
+        ** A saved skirmish can turn the spawner on, but only for that game.
+        */
+        if (Spawner.IsActive && !Spawner.IsRequested) {
+            Spawner.Stop_Playback();
+        }
+
+        /*
         ** The spawner replaces the menu.
         */
         if (Spawner.IsActive) {

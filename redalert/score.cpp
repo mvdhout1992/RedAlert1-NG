@@ -367,7 +367,7 @@ void ScoreClass::Presentation(void)
     struct Fame hallfame[NUMFAMENAMES];
     void* oldfont;
     int oldfontxspacing = FontXSpacing;
-    int house = (PlayerPtr->Class->House == HOUSE_USSR || PlayerPtr->Class->House == HOUSE_UKRAINE); // 0 or 1
+    int house = (PlayerPtr->ActLike == HOUSE_USSR || PlayerPtr->ActLike == HOUSE_UKRAINE); // 0 or 1
     char inter_pal[15];
     sprintf(inter_pal, "SCORPAL1.PAL");
 
@@ -930,8 +930,8 @@ void ScoreClass::Do_GDI_Graph(void const* yellowptr, void const* redptr, int gki
 {
     int i, maxval;
     int xpos = 174;
-    bool issovietplayer = (PlayerPtr->Class->House == HOUSE_USSR || PlayerPtr->Class->House == HOUSE_BAD
-                           || PlayerPtr->Class->House == HOUSE_UKRAINE);
+    bool issovietplayer =
+        (PlayerPtr->ActLike == HOUSE_USSR || PlayerPtr->ActLike == HOUSE_BAD || PlayerPtr->ActLike == HOUSE_UKRAINE);
     if (issovietplayer) {
         int temp = gkilled;
         gkilled = nkilled;

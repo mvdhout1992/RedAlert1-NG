@@ -46,6 +46,7 @@ public:
     {
         bool MouseWheelScrolling;
         bool SkipScoreScreen;    // Red Alert: never show the score screen?
+        bool GenerateMemoryDump; // Red Alert on Windows: also save all memory if the game crashes?
         bool FastAftermathBuild; // Red Alert: full multiple factory bonus with Aftermath units, offline only?
         int LagWarningTime;      // Red Alert: how soon to name the player who causes lag, 120 is at once.
         int LagWarningDuration;  // Red Alert: shortest time to show that name in milliseconds, 0 to turn it off.
