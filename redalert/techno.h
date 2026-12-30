@@ -264,6 +264,7 @@ public:
         , IronCurtainCountDown(x)
         , House(x)
         , Crew(x)
+        , CloakingDevice(x)
         , CloakDelay(x)
         , PrimaryFacing(x)
         , Arm(x){};
@@ -277,6 +278,7 @@ public:
         , IronCurtainCountDown(x)
         , House(x)
         , Crew(x)
+        , CloakingDevice(x)
         , CloakDelay(x)
         , PrimaryFacing(x)
         , Arm(x){};
@@ -398,6 +400,7 @@ public:
     virtual void Renovate(void);
     virtual void AI(void);
     virtual bool Revealed(HouseClass* house);
+    bool Is_Reveal_In_Sync(HouseClass const* house) const;
     virtual RadioMessageType Receive_Message(RadioClass* from, RadioMessageType message, int& param);
     void Cloaking_AI(void);
 

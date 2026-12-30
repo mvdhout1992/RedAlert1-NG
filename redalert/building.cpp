@@ -4699,7 +4699,7 @@ bool BuildingClass::Revealed(HouseClass* house)
 
     if (TechnoClass::Revealed(house)) {
 
-        if (!ScenarioInit) {
+        if (!ScenarioInit && Is_Reveal_In_Sync(house)) {
             House->JustBuiltStructure = Class->Type;
             House->IsBuiltSomething = true;
         }
@@ -4710,7 +4710,7 @@ bool BuildingClass::Revealed(HouseClass* house)
         **	owned house is not yet revealed, it won't be reflected in the sidebar
         **	selection icons.
         */
-        if (!In_Radio_Contact() && House->IsHuman && Mission != MISSION_CONSTRUCTION) {
+        if (!In_Radio_Contact() && House->IsHuman && Mission != MISSION_CONSTRUCTION && Is_Reveal_In_Sync(house)) {
             Grand_Opening();
         } else {
             if (!In_Radio_Contact() && !House->IsHuman && house == House && Mission != MISSION_CONSTRUCTION) {

@@ -732,6 +732,32 @@ bool TechnoClass::Is_Visible_On_Radar(void) const
 }
 
 /***********************************************************************************************
+ * TechnoClass::Is_Reveal_In_Sync -- Does this reveal happen on the computers of all players?  *
+ *                                                                                             *
+ *    In a network game, an object that is placed on the map is revealed to its own house and   *
+ *    to the local player. That happens on all computers in the same frame. A reveal to another *
+ *    player depends on what the local player has mapped, so it may not change the game.       *
+ *                                                                                             *
+ * INPUT:   house -- The house that the object is being revealed to.                           *
+ *                                                                                             *
+ * OUTPUT:  Can the reveal change the state of the game?                                       *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+bool TechnoClass::Is_Reveal_In_Sync(HouseClass const* house) const
+{
+    switch (Session.Type) {
+    case GAME_NORMAL:
+    case GAME_SKIRMISH:
+    case GAME_GLYPHX_MULTIPLAYER:
+        return (true);
+
+    default:
+        return (house == PlayerPtr || house == (HouseClass const*)House);
+    }
+}
+
+/***********************************************************************************************
  * TechnoClass::Revealed -- Handles revealing an object to the house specified.                *
  *                                                                                             *
  *    When a unit moves out from under the shroud or when it gets delivered into already       *
@@ -780,7 +806,7 @@ bool TechnoClass::Revealed(HouseClass* house)
         **	An enemy object that is discovered will go into hunt mode if
         **	its current mission is to ambush.
         */
-        if (!House->IsHuman && Mission == MISSION_AMBUSH) {
+        if (!House->IsHuman && Mission == MISSION_AMBUSH && Is_Reveal_In_Sync(house)) {
             Assign_Mission(MISSION_HUNT);
         }
 
