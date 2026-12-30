@@ -160,6 +160,7 @@ public:
     */
     static KeyNumType KeyZoomIn;
     static KeyNumType KeyZoomOut;
+    static KeyNumType KeyShowCursor;
 
     void Adjust_Palette(PaletteClass const& oldpal,
                         PaletteClass& newpal,

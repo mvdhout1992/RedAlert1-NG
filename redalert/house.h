@@ -683,7 +683,19 @@ public:
         , SpeakAttackDelay(x)
         , SpeakPowerDelay(x)
         , SpeakMoneyDelay(x)
-        , SpeakMaxedDelay(x){};
+        , SpeakMaxedDelay(x)
+        , AircraftTotals(x)
+        , InfantryTotals(x)
+        , UnitTotals(x)
+        , BuildingTotals(x)
+        , VesselTotals(x)
+        , DestroyedAircraft(x)
+        , DestroyedInfantry(x)
+        , DestroyedUnits(x)
+        , DestroyedBuildings(x)
+        , DestroyedVessels(x)
+        , CapturedBuildings(x)
+        , TotalCrates(x) {};
     ~HouseClass(void);
     operator HousesType(void) const;
 
