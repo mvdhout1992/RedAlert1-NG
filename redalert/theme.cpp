@@ -49,6 +49,7 @@
 
 #include "function.h"
 #include "theme.h"
+#include "settings.h"
 
 /*
 **	These are the actual filename list for the theme sample files.
@@ -516,6 +517,14 @@ bool ThemeClass::Is_Allowed(ThemeType index) const
     */
     if (!_themes[index].Normal)
         return (false);
+
+    /*
+    **	CnCNet ShowAllMusic: every present normal track is allowed regardless of the
+    **	player's house or the scenario. The availability and normal checks above still
+    **	apply, matching music_loading.asm.
+    */
+    if (Settings.Options.ShowAllMusic)
+        return (true);
 
     /*
     **	If the theme is not allowed to be played by the player's house, then don't allow

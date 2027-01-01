@@ -21,6 +21,16 @@ SettingsClass::SettingsClass()
     Options.GenerateMemoryDump = false;
     Options.LagWarningTime = 114;
     Options.LagWarningDuration = 3000;
+    Options.GameLanguage = 1;
+    Options.UseSmallInfantry = false;
+    Options.UseBetaTeslaTank = false;
+    Options.UseBetaDestroyer = false;
+    Options.UseBetaCruiser = false;
+    Options.UseBetaSubmarine = false;
+    Options.UseBetaGunboat = false;
+    Options.UseDOSInterfaceMod = false;
+    Options.PlayEnglishIntro = true;
+    Options.ShowAllMusic = true;
 
     /*
     ** Video settings
@@ -73,6 +83,21 @@ void SettingsClass::Load(INIClass& ini)
     Options.GenerateMemoryDump = ini.Get_Bool("Options", "GenerateMemoryDump", Options.GenerateMemoryDump);
     Options.LagWarningTime = ini.Get_Int("Options", "LagWarningTime", Options.LagWarningTime);
     Options.LagWarningDuration = ini.Get_Int("Options", "LagWarningDuration", Options.LagWarningDuration);
+
+    /*
+    ** CnCNet ra-patches artwork and language pack switches. These are read from the ini but
+    ** not written back by the game, matching the original patch.
+    */
+    Options.GameLanguage = ini.Get_Int("Options", "GameLanguage", Options.GameLanguage);
+    Options.UseSmallInfantry = ini.Get_Bool("Options", "UseSmallInfantry", Options.UseSmallInfantry);
+    Options.UseBetaTeslaTank = ini.Get_Bool("Options", "UseBetaTeslaTank", Options.UseBetaTeslaTank);
+    Options.UseBetaDestroyer = ini.Get_Bool("Options", "UseBetaDestroyer", Options.UseBetaDestroyer);
+    Options.UseBetaCruiser = ini.Get_Bool("Options", "UseBetaCruiser", Options.UseBetaCruiser);
+    Options.UseBetaSubmarine = ini.Get_Bool("Options", "UseBetaSubmarine", Options.UseBetaSubmarine);
+    Options.UseBetaGunboat = ini.Get_Bool("Options", "UseBetaGunboat", Options.UseBetaGunboat);
+    Options.UseDOSInterfaceMod = ini.Get_Bool("Options", "UseDOSInterfaceMod", Options.UseDOSInterfaceMod);
+    Options.PlayEnglishIntro = ini.Get_Bool("Options", "PlayEnglishIntro", Options.PlayEnglishIntro);
+    Options.ShowAllMusic = ini.Get_Bool("Options", "ShowAllMusic", Options.ShowAllMusic);
 
     /*
     ** Video settings

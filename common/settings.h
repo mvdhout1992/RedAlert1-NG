@@ -50,6 +50,27 @@ public:
         bool FastAftermathBuild; // Red Alert: full multiple factory bonus with Aftermath units, offline only?
         int LagWarningTime;      // Red Alert: how soon to name the player who causes lag, 120 is at once.
         int LagWarningDuration;  // Red Alert: shortest time to show that name in milliseconds, 0 to turn it off.
+
+        // CnCNet ra-patches load_more_mix_files.asm: language pack chosen by [Options] GameLanguage.
+        // 1 is English (no extra mix), 2 German, 3 German censored, 4 German uncensored,
+        // 5 French, 6 Spanish, 7 Russian.
+        int GameLanguage;
+
+        // CnCNet ra-patches optional artwork MIX switches, all off unless the ini turns them on.
+        bool UseSmallInfantry;
+        bool UseBetaTeslaTank;
+        bool UseBetaDestroyer;
+        bool UseBetaCruiser;
+        bool UseBetaSubmarine;
+        bool UseBetaGunboat;
+        bool UseDOSInterfaceMod;
+
+        // CnCNet movie_loading.asm: play ENGLISH.VQA in the startup sequence? Off skips it.
+        bool PlayEnglishIntro;
+
+        // CnCNet music_loading.asm ShowAllMusic: every present normal track is allowed in the
+        // playlist, ignoring house side and scenario availability.
+        bool ShowAllMusic;
     } Options;
 
     /*

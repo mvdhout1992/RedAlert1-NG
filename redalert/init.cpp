@@ -313,7 +313,7 @@ bool Init_Game(int, char*[])
     if (!Special.IsFromInstall) {
         VisiblePage.Clear();
         //		Mono_Printf("Playing Intro\n");
-        if (!Spawner.IsActive && !Settings.Startup.NoIntro) {
+        if (!Spawner.IsActive && !Settings.Startup.NoIntro && Settings.Options.PlayEnglishIntro) {
             Play_Intro();
         }
         memset(CurrentPalette, 0x01, 768);
@@ -2582,6 +2582,30 @@ static void Init_Bootstrap_Mixfiles(void)
 
 #ifndef REMASTER_BUILD
     /*
+    **	Optional language pack, loaded before every other extra MIX so that its files take
+    **	precedence. This mirrors load_more_mix_files.asm, which maps the [Options] GameLanguage
+    **	value to one language MIX (1 = English, no pack).
+    */
+    static char const* const _language_mix[] = {
+        nullptr,                       // 0: unused
+        nullptr,                       // 1: English
+        "GERMANLANGUAGEPACK.MIX",      // 2
+        "GERMANCENSOREDLANGUAGEPACK.MIX",   // 3
+        "GERMANUNCENSOREDLANGUAGEPACK.MIX", // 4
+        "FRENCHLANGUAGEPACK.MIX",      // 5
+        "SPANISHLANGUAGEPACK.MIX",     // 6
+        "RUSSIANLANGUAGEPACK.MIX",      // 7
+    };
+    int const language_index = Settings.Options.GameLanguage;
+    if (language_index >= 0 && language_index < ARRAY_SIZE(_language_mix) && _language_mix[language_index] != nullptr) {
+        char const* const language_mix = _language_mix[language_index];
+        if (CCFileClass(language_mix).Is_Available()) {
+            new MFCD(language_mix, &FastKey);
+            MFCD::Cache(language_mix);
+        }
+    }
+
+    /*
     **	Extra data files used by the CnCNet version of the game, in the same order. The first file that
     **	has some data takes precedence over later ones, so these come before the original files.
     */
@@ -2591,6 +2615,7 @@ static void Init_Bootstrap_Mixfiles(void)
         bool IsCached;
     } const _extrafiles[] = {
         {"CAMPAIGN.MIX", true},   {"AFTERMATH.MIX", true}, {"COUNTERSTRIKE.MIX", true}, {"MOVIES-TLF.MIX", false},
+        {"OOS-FIX.MIX", true},
         {"MOVIES-10.MIX", false}, {"MOVIES-9.MIX", false}, {"MOVIES-8.MIX", false},     {"MOVIES-7.MIX", false},
         {"MOVIES-6.MIX", false},  {"MOVIES-5.MIX", false}, {"MOVIES-4.MIX", false},     {"MOVIES-3.MIX", false},
         {"MOVIES-2.MIX", false},  {"MOVIES-1.MIX", false}, {"EXPAND9.MIX", true},       {"EXPAND8.MIX", true},
@@ -2650,6 +2675,32 @@ static void Init_Bootstrap_Mixfiles(void)
 #endif
 
     new MFCD("REDALERT.MIX", &FastKey);
+
+    /*
+    **	Optional artwork MIX files and SPAWN1.MIX. The CnCNet patch loads these after
+    **	REDALERT.MIX (the second hook in load_more_mix_files.asm), each gated by an
+    **	[Options] switch. SPAWN1.MIX is only loaded for a game started with -SPAWN.
+    */
+    static struct
+    {
+        char const* Name;
+        bool Enabled;
+    } const _optional_artfiles[] = {
+        {"DOSINTERFACEMOD.MIX", Settings.Options.UseDOSInterfaceMod},
+        {"BETACRUISER.MIX", Settings.Options.UseBetaCruiser},
+        {"BETAGUNBOAT.MIX", Settings.Options.UseBetaGunboat},
+        {"BETASUBMARINE.MIX", Settings.Options.UseBetaSubmarine},
+        {"BETADESTROYER.MIX", Settings.Options.UseBetaDestroyer},
+        {"BETATESLATANK.MIX", Settings.Options.UseBetaTeslaTank},
+        {"SMALLINFANTRY.MIX", Settings.Options.UseSmallInfantry},
+        {"SPAWN1.MIX", Spawner.IsRequested},
+    };
+    for (auto const& art : _optional_artfiles) {
+        if (art.Enabled && CCFileClass(art.Name).Is_Available()) {
+            new MFCD(art.Name, &FastKey);
+            MFCD::Cache(art.Name);
+        }
+    }
 
     /*
     **	Bootstrap enough of the system so that the error dialog box can successfully
@@ -3011,6 +3062,12 @@ static void Init_Bulk_Data(void)
         MFCD::Cache("SOUNDS.MIX");
         MFCD::Cache("RUSSIAN.MIX");
         MFCD::Cache("ALLIES.MIX");
+        /*
+        ** CnCNet cache_important_mix_files.asm keeps the speech and music MIX files resident
+        ** too, so gameplay does not read them from disk.
+        */
+        MFCD::Cache("SPEECH.MIX");
+        MFCD::Cache("SCORES.MIX");
     }
     Call_Back();
 
