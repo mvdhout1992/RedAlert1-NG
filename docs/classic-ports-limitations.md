@@ -237,9 +237,13 @@ missing work from a testing gap; where the reason is not recorded it is marked u
   sell mission buildings in solo; classic defaults leave AI production unchanged.
 - **Remaining limitation:** the full expert production wish list is not rewritten. Reason:
   preserves mission scripts and avoids solo sell regressions.
-- **Next action/test:** test campaign missions with each key off and on for base building,
-  prerequisites and selling; compare against reference before extending the wish list. See
-  [ports-ai.md](ports-ai.md).
+- **Tests:** `tests/classicsettings.cpp` (`TestMissionProduction`) covers the shared
+  decision helpers used by `house.cpp` with each key off and on: the classic solo
+  "computer builds everything" shortcut, the IQ production base-building gate, the
+  scripted plan being authoritative in solo, and blocking expert selling/power strategies
+  in solo. Live gap: full campaign missions with each key off and on have not been played
+  against the reference, so the wish list rewrite remains undone; the helpers only cover
+  the decisions listed above. See [ports-ai.md](ports-ai.md).
 
 ### P052 - `UseNewBuildingAI` (partial)
 
@@ -249,8 +253,12 @@ missing work from a testing gap; where the reason is not recorded it is marked u
 - **Remaining limitation:** it extends the existing ratio planner rather than replacing it,
   so this is not full new-building AI. Reason: keep the old planner and classic defaults
   intact.
-- **Next action/test:** run separate tests for each added structure choice and repair-depot
-  urgency with the option off and on. See [ports-ai.md](ports-ai.md).
+- **Tests:** `tests/classicsettings.cpp` (`TestNewBuildingAI`) covers the production
+  helpers used in `AI_Building()`: each added structure (service depot, missile silo,
+  Iron Curtain, Chronosphere) is chosen only with the option on, when unowned, buildable,
+  affordable and with enough power, and the repair depot is high urgency only while
+  threatened or attacked (otherwise medium). Live gap: in-game AI base growth with the
+  option on has not been observed in a running mission. See [ports-ai.md](ports-ai.md).
 
 ### P071 - Helicarriers (partial)
 

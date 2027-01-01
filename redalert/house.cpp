@@ -866,8 +866,8 @@ bool HouseClass::Can_Build(ObjectTypeClass const* type, HousesType house) const
     **	The computer can always build everything, unless a rules or map asks it to
     **	follow the same prerequisites and tech level as a human player in missions.
     */
-    if (!IsHuman && Uses_Solo_Logic() && !Rule.AiPorts.SingleplayerAIObeyPrerequisites
-        && !Rule.AiPorts.FixAIProductionIQ)
+    if (Classic_AI_Can_Build_Everything(IsHuman, Uses_Solo_Logic(), Rule.AiPorts.SingleplayerAIObeyPrerequisites,
+                                        Rule.AiPorts.FixAIProductionIQ))
         return (true);
 
     /*
@@ -1024,9 +1024,8 @@ void HouseClass::AI(void)
     **	production and team creation as well. This is also true if the IQ is high enough to
     **	being base building.
     */
-    if (!IsHuman
-        && (IsBaseBuilding || (IQ >= Rule.IQProduction
-                               && !(Rule.AiPorts.FixAIProductionIQ && Uses_Solo_Logic())))) {
+    if (Classic_AI_Base_Building_From_IQ(IsHuman, IsBaseBuilding, IQ >= Rule.IQProduction, Uses_Solo_Logic(),
+                                         Rule.AiPorts.FixAIProductionIQ)) {
         IsBaseBuilding = true;
         IsStarted = true;
         IsAlerted = true;
@@ -5348,9 +5347,9 @@ int HouseClass::Expert_AI(void)
             urgency[strat] = URGENCY_NONE;
             break;
         }
-        if (Rule.AiPorts.FixAIProductionIQ && Uses_Solo_Logic()
-            && (strat == STRATEGY_FIRE_SALE || strat == STRATEGY_RAISE_MONEY
-                || strat == STRATEGY_RAISE_POWER || strat == STRATEGY_LOWER_POWER)) {
+        if (!Classic_AI_Strategy_Allowed(Rule.AiPorts.FixAIProductionIQ, Uses_Solo_Logic(),
+                                         strat == STRATEGY_FIRE_SALE || strat == STRATEGY_RAISE_MONEY
+                                             || strat == STRATEGY_RAISE_POWER || strat == STRATEGY_LOWER_POWER)) {
             urgency[strat] = URGENCY_NONE;
         }
     }
@@ -5962,7 +5961,7 @@ int HouseClass::AI_Building(void)
             BaseNodeClass* node = plan->Next_Buildable();
             if (node) {
                 BuildStructure = node->Type;
-                if (Rule.AiPorts.FixAIProductionIQ) {
+                if (Classic_AI_Scripted_Plan_Authoritative(Rule.AiPorts.FixAIProductionIQ, Uses_Solo_Logic(), true)) {
                     return (TICKS_PER_SECOND);
                 }
             }
@@ -6299,15 +6298,16 @@ int HouseClass::AI_Building(void)
             static StructType const Extra[] = {STRUCT_REPAIR, STRUCT_MSLO, STRUCT_IRON_CURTAIN,
                                                STRUCT_CHRONOSPHERE};
             for (int extra = 0; extra < ARRAY_SIZE(Extra); extra++) {
-                if (BQuantity[Extra[extra]] == 0) {
-                    b = &BuildingTypeClass::As_Reference(Extra[extra]);
-                    if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome) && Power_Fraction() >= 1) {
-                        UrgencyType urgency = (Extra[extra] == STRUCT_REPAIR
-                            && (State == STATE_THREATENED || State == STATE_ATTACKED)) ? URGENCY_HIGH : URGENCY_MEDIUM;
-                        choiceptr = BuildChoice.Alloc();
-                        if (choiceptr != NULL) {
-                            *choiceptr = BuildChoiceClass(urgency, b->Type);
-                        }
+                b = &BuildingTypeClass::As_Reference(Extra[extra]);
+                bool const canbuild = Rule.AiPorts.UseNewBuildingAI && BQuantity[Extra[extra]] == 0 && Can_Build(b, ActLike);
+                if (Classic_AI_Extra_Structure_Choice(Rule.AiPorts.UseNewBuildingAI, BQuantity[Extra[extra]], canbuild,
+                                                      b->Cost_Of() < money || hasincome, Power_Fraction() >= 1)) {
+                    UrgencyType urgency = (UrgencyType)Classic_AI_Extra_Structure_Urgency(
+                        Rule.AiPorts.UseNewBuildingAI, Extra[extra] == STRUCT_REPAIR,
+                        State == STATE_THREATENED || State == STATE_ATTACKED);
+                    choiceptr = BuildChoice.Alloc();
+                    if (choiceptr != NULL) {
+                        *choiceptr = BuildChoiceClass(urgency, b->Type);
                     }
                 }
             }

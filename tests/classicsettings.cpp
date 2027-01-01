@@ -59,6 +59,51 @@ static void TestSpectatorAndColors()
     CheckInt(Classic_Extra_Color_Name(white, bright_green, true, "Red"), -1, "name unknown");
 }
 
+static void TestNewBuildingAI()
+{
+    // P052: option off keeps the classic planner; each extra structure is independent.
+    for (int type = 0; type < 4; type++) {
+        Check(Classic_AI_Extra_Structure_Choice(false, 0, true, true, true), false, "new building off");
+        Check(Classic_AI_Extra_Structure_Choice(true, 0, true, true, true), true, "new building on");
+        Check(Classic_AI_Extra_Structure_Choice(true, 1, true, true, true), false, "new building already owned");
+        Check(Classic_AI_Extra_Structure_Choice(true, 0, false, true, true), false, "new building prerequisite");
+        Check(Classic_AI_Extra_Structure_Choice(true, 0, true, false, true), false, "new building unaffordable");
+        Check(Classic_AI_Extra_Structure_Choice(true, 0, true, true, false), false, "new building low power");
+    }
+    // Repair depot urgency: high only when on and threatened or attacked.
+    CheckInt(Classic_AI_Extra_Structure_Urgency(false, true, true), CLASSIC_AI_URGENCY_NONE, "repair off threatened");
+    CheckInt(Classic_AI_Extra_Structure_Urgency(true, true, true), CLASSIC_AI_URGENCY_HIGH, "repair on threatened");
+    CheckInt(Classic_AI_Extra_Structure_Urgency(true, true, false), CLASSIC_AI_URGENCY_MEDIUM, "repair on calm");
+    CheckInt(Classic_AI_Extra_Structure_Urgency(true, false, true), CLASSIC_AI_URGENCY_MEDIUM, "other structure threatened");
+    CheckInt(Classic_AI_Extra_Structure_Urgency(false, false, false), CLASSIC_AI_URGENCY_NONE, "other structure off");
+}
+
+static void TestMissionProduction()
+{
+    // P039: classic computer can build everything in solo; either key restores gates.
+    Check(Classic_AI_Can_Build_Everything(false, true, false, false), true, "classic solo shortcut");
+    Check(Classic_AI_Can_Build_Everything(false, true, true, false), false, "prereq key closes shortcut");
+    Check(Classic_AI_Can_Build_Everything(false, true, false, true), false, "iq key closes shortcut");
+    Check(Classic_AI_Can_Build_Everything(true, true, false, false), false, "human never shortcuts");
+    Check(Classic_AI_Can_Build_Everything(false, false, false, false), false, "multiplayer no shortcut");
+    // IQ production gate: FixAIProductionIQ stops solo auto base building from IQ only.
+    Check(Classic_AI_Base_Building_From_IQ(false, false, true, true, false), true, "classic iq base building");
+    Check(Classic_AI_Base_Building_From_IQ(false, true, false, true, true), true, "triggered base building kept");
+    Check(Classic_AI_Base_Building_From_IQ(false, false, true, true, true), false, "iq gate off in solo");
+    Check(Classic_AI_Base_Building_From_IQ(false, false, true, false, true), true, "multiplayer iq gate kept");
+    Check(Classic_AI_Base_Building_From_IQ(true, false, true, true, false), false, "human never base builds");
+    // Selling: expert strategies cannot sell or toggle power in solo with the key on.
+    Check(Classic_AI_Strategy_Allowed(false, true, true), true, "classic sell allowed");
+    Check(Classic_AI_Strategy_Allowed(true, true, true), false, "sell blocked in solo");
+    Check(Classic_AI_Strategy_Allowed(true, true, false), true, "attack still allowed");
+    Check(Classic_AI_Strategy_Allowed(true, false, true), true, "multiplayer sell allowed");
+    // Scripted plan is authoritative in solo only with the key on and a plan node present.
+    Check(Classic_AI_Scripted_Plan_Authoritative(false, true, true), false, "classic plan not authoritative");
+    Check(Classic_AI_Scripted_Plan_Authoritative(true, true, true), true, "plan authoritative");
+    Check(Classic_AI_Scripted_Plan_Authoritative(true, true, false), false, "no plan node");
+    Check(Classic_AI_Scripted_Plan_Authoritative(true, false, true), false, "multiplayer plan not authoritative");
+}
+
 int main()
 {
     TestSpectatorAndColors();
@@ -115,6 +160,9 @@ int main()
         Check(o.ScrollFix, true, "scrollfix on");
         Check(o.LowCpuUsageScroll, false, "lowcpu still off");
     }
+    TestNewBuildingAI();
+    TestMissionProduction();
+
     if (failures) {
         std::printf("%d failures\n", failures);
         return 1;

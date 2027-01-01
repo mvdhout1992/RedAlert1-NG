@@ -130,4 +130,60 @@ inline int Classic_Extra_Color_Name(int white_color, int bright_green_color, boo
     return -1;
 }
 
+/*
+** P052: UseNewBuildingAI decision helpers. The extra structures (service depot,
+** missile silo, Iron Curtain, Chronosphere) are only considered when the option is
+** on and only when the house owns none; Can_Build() still decides ownership,
+** prerequisites and tech level. Only a service depot is high urgency, and only
+** while the house is threatened or attacked; every other case is medium urgency.
+*/
+enum ClassicAiUrgency {
+    CLASSIC_AI_URGENCY_NONE = 0,
+    CLASSIC_AI_URGENCY_MEDIUM = 2,
+    CLASSIC_AI_URGENCY_HIGH = 3
+};
+
+inline bool Classic_AI_Extra_Structure_Choice(bool use_new_building_ai, int quantity, bool can_build, bool affordable, bool power_ok)
+{
+    return use_new_building_ai && quantity == 0 && can_build && affordable && power_ok;
+}
+
+inline int Classic_AI_Extra_Structure_Urgency(bool use_new_building_ai, bool is_repair_depot, bool threatened_or_attacked)
+{
+    if (!use_new_building_ai) {
+        return CLASSIC_AI_URGENCY_NONE;
+    }
+    if (is_repair_depot && threatened_or_attacked) {
+        return CLASSIC_AI_URGENCY_HIGH;
+    }
+    return CLASSIC_AI_URGENCY_MEDIUM;
+}
+
+/*
+** P039: Computer production in missions. All helpers preserve the classic result
+** when both keys are off.
+*/
+inline bool Classic_AI_Can_Build_Everything(bool is_human, bool solo, bool obey_prerequisites, bool fix_production_iq)
+{
+    return !is_human && solo && !obey_prerequisites && !fix_production_iq;
+}
+
+inline bool Classic_AI_Base_Building_From_IQ(bool is_human, bool is_base_building, bool iq_high_enough, bool solo, bool fix_production_iq)
+{
+    return !is_human && (is_base_building || (iq_high_enough && !(fix_production_iq && solo)));
+}
+
+// Selling, raising money and power toggle strategies are disabled for the computer
+// in solo missions when FixAIProductionIQ is on.
+inline bool Classic_AI_Strategy_Allowed(bool fix_production_iq, bool solo, bool is_sell_or_power_strategy)
+{
+    return !(fix_production_iq && solo && is_sell_or_power_strategy);
+}
+
+// A scripted base plan wins outright in solo missions when FixAIProductionIQ is on.
+inline bool Classic_AI_Scripted_Plan_Authoritative(bool fix_production_iq, bool solo, bool plan_has_node)
+{
+    return fix_production_iq && solo && plan_has_node;
+}
+
 #endif
