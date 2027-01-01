@@ -106,7 +106,7 @@ void SettingsClass::Load(INIClass& ini)
     Video.Height = ini.Get_Int("Video", "Height", Video.Height);
     Video.GameWidth = ini.Get_Int("Video", "GameWidth", Video.GameWidth);
     Video.GameHeight = ini.Get_Int("Video", "GameHeight", Video.GameHeight);
-    Video.FrameLimit = ini.Get_Int("Video", "FrameLimit", Video.FrameLimit);
+    Video.FrameLimit = ini.Get_Int("Video", "FrameLimit", ini.Get_Int("Video", "MaxFPS", Video.FrameLimit));
     Video.HardwareCursor = ini.Get_Bool("Video", "HardwareCursor", Video.HardwareCursor);
     Video.DOSMode = ini.Get_Bool("Video", "DOSMode", Video.DOSMode);
     Video.Scaler = ini.Get_String("Video", "Scaler", Video.Scaler);

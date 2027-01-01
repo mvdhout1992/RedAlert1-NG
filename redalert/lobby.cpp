@@ -738,7 +738,7 @@ std::string LobbyClass::Spawn_Settings(char const* name, char const* filename) c
     Add_Line(text, "GameSpeed", Current.GameSpeed);
     Add_Line(text, "Seed", (int)Current.Seed);
     Add_Line(text, "AIPlayers", Computer_Count());
-    Add_Line(text, "AIDifficulty", 2);
+    Add_Line(text, "AIDifficulty", min(max(Rule.NetworkPorts.MPDefaultAIDifficulty, 0), 2));
 
     /*
     ** The player of this computer goes in the first section, and the others in their own.
