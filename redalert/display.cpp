@@ -95,6 +95,7 @@
 #include "vortex.h"
 #include "xpipe.h"
 #include "common/fading.h"
+#include "common/settings.h"
 
 /*
 **	These layer control elements are used to group the displayable objects
@@ -2033,6 +2034,9 @@ ObjectClass* DisplayClass::Cell_Object(CELL cell, int x, int y) const
  *   12/24/1994 JLB : Combined with old Refresh_Map() function.                                *
  *   01/10/1995 JLB : Rubber band drawing.                                                     *
  *=============================================================================================*/
+ObjectClass* HoveredObject = NULL;
+int HoveredFrame = -1;
+
 void DisplayClass::Draw_It(bool forced)
 {
     int x, y; // Working cell index values.
@@ -2566,6 +2570,34 @@ void DisplayClass::Redraw_Icons(void)
                     }
                 }
             }
+        }
+    }
+
+    /*
+    **	Optional targeting lines for selected units.
+    */
+    if ((Settings.Options.ExtendedDisplay || Settings.Options.ShowTargetingLines) && PlayerPtr != NULL) {
+        int count = CurrentObject.Count();
+        for (int index = 0; index < count; index++) {
+            ObjectClass* object = CurrentObject[index];
+            if (object == NULL || !object->Is_Foot()) {
+                continue;
+            }
+            TechnoClass* techno = (TechnoClass*)object;
+            if (techno->Owner() != PlayerPtr->Class->House) {
+                continue;
+            }
+            FootClass* foot = (FootClass*)object;
+            if (!Target_Legal(foot->NavCom)) {
+                continue;
+            }
+            COORDINATE dest = As_Coord(foot->NavCom);
+            int x1 = 0, y1 = 0, x2 = 0, y2 = 0;
+            if (!Coord_To_Pixel(object->Center_Coord(), x1, y1) || !Coord_To_Pixel(dest, x2, y2)) {
+                continue;
+            }
+            int color = Target_Legal(foot->TarCom) ? RED : GREEN;
+            LogicPage->Draw_Line(TacPixelX + x1, TacPixelY + y1, TacPixelX + x2, TacPixelY + y2, color);
         }
     }
 }
@@ -3777,6 +3809,8 @@ void DisplayClass::Mouse_Right_Press(void)
 void DisplayClass::Mouse_Left_Up(CELL cell, bool shadow, ObjectClass* object, ActionType action, bool wsmall)
 {
     IsTentative = false;
+    HoveredObject = shadow ? NULL : object;
+    HoveredFrame = Frame;
 
     TARGET target = TARGET_NONE;
     if (object != NULL) {

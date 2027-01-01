@@ -42,6 +42,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "common/settings.h"
 #include "replaybar.h"
 
 /***************************************************************************
@@ -359,7 +360,16 @@ void Sound_Effect(VocType voc, COORDINATE coord, int variation, HousesType house
     fixed volume = 1;
     pan_value = 0;
     if (coord && !Map.In_View(cell_pos)) {
-        int distance = Distance(coord, Map.TacticalCoord) / CELL_LEPTON_W;
+        /*
+        **	Fade from the centre of the view, not its top left corner, so east and south
+        **	sounds are not quieter than north and west sounds at the same distance.
+        */
+        COORDINATE sound_origin = Map.TacticalCoord;
+        if (Settings.Options.ExtendedDisplay || Settings.Options.SoundDistanceFromCenter) {
+            sound_origin = Coord_Add(
+                Map.TacticalCoord, XY_Coord(Map.TacLeptonWidth / 2, Map.TacLeptonHeight / 2));
+        }
+        int distance = Distance(coord, sound_origin) / CELL_LEPTON_W;
         fixed dfixed = fixed(distance, 128 + 64);
         dfixed.Sub_Saturate(1);
         volume = fixed(1) - dfixed;

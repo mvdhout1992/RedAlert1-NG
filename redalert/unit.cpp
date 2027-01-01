@@ -98,6 +98,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "common/settings.h"
 #include "spawnhouse.h"
 #include "keyframe.h"
 #include "common/miscasm.h"
@@ -4694,12 +4695,19 @@ void UnitClass::Overrun_Square(CELL cell, bool threaten)
                     } else {
 #endif
                         ObjectClass* next = object->Next;
-                        crushed = true;
+                        if (Settings.Options.ExtendedDisplay || Settings.Options.SingleCrushSound) {
+                            if (!crushed) {
+                                Sound_Effect(VOC_SQUISH, Coord);
+                                crushed = true;
+                            }
+                        } else {
+                            crushed = true;
+                            Sound_Effect(VOC_SQUISH, Coord);
+                        }
 
                         /*
-                        ** Record credit for the kill(s)
+                        ** Record credit for the kill(s).
                         */
-                        Sound_Effect(VOC_SQUISH, Coord);
                         if (object->Height == 0) {
                             AnimClass* anim = new AnimClass(ANIM_CORPSE1, object->Center_Coord());
                             if (anim != NULL) {

@@ -132,6 +132,9 @@
 
 #include "function.h"
 #include "common/settings.h"
+
+extern ObjectClass* HoveredObject;
+extern int HoveredFrame;
 #include "spawner.h"
 #include "utracker.h"
 #ifndef REMASTER_BUILD
@@ -1155,9 +1158,13 @@ void TechnoClass::Draw_It(int x, int y, WindowNumberType window) const
     int width, height;
     Class_Of().Dimensions(width, height);
 
+    const bool hover_enabled = Settings.Options.ExtendedDisplay || Settings.Options.ShowHealthBarOnHover;
+    const bool hovered = hover_enabled && HoveredObject == this && HoveredFrame == Frame
+                         && !Is_Cloaked(PlayerPtr) && Is_Discovered_By_Player(PlayerPtr);
+
     const bool show_health_bar =
         (Strength > 0) && !Is_Cloaked(PlayerPtr)
-        && (Is_Selected_By_Player()
+        && (Is_Selected_By_Player() || hovered
             || ((Rule.HealthBarDisplayMode == RulesClass::HB_DAMAGED) && (Strength < Techno_Type_Class()->MaxStrength))
             || (Rule.HealthBarDisplayMode == RulesClass::HB_ALWAYS));
 
@@ -1227,6 +1234,23 @@ void TechnoClass::Draw_It(int x, int y, WindowNumberType window) const
                 color = RED;
             }
             draw_window.Fill_Rect(xx + 1, yy + 1, xx + pwidth, yy + (3 - 1), color);
+
+            if (Settings.Options.ExtendedDisplay || Settings.Options.ShowHealthAndAmmoNumbers) {
+                char text[32];
+                int maxammo = Techno_Type_Class()->MaxAmmo;
+                if (maxammo > 0 || What_Am_I() == RTTI_UNIT || What_Am_I() == RTTI_VESSEL
+                    || What_Am_I() == RTTI_AIRCRAFT) {
+                    snprintf(text, sizeof(text), "%d/%d", Strength, max(0, Ammo));
+                } else {
+                    snprintf(text, sizeof(text), "%d", Strength);
+                }
+                Fancy_Text_Print(text,
+                                 (unsigned)(xx + WindowList[window][WINDOWX] + width + 2),
+                                 (unsigned)(yy + WindowList[window][WINDOWY]),
+                                 &ColorRemaps[PCOLOR_GREY],
+                                 TBLACK,
+                                 TPF_6PT_GRAD | TPF_NOSHADOW);
+            }
         }
 
         /*
@@ -1252,7 +1276,7 @@ void TechnoClass::Draw_It(int x, int y, WindowNumberType window) const
     }
 
     // MBL 04.21.2020
-    bool selected = Is_Selected_By_Player() || Rule.ResourceBarDisplayMode == RulesClass::RB_ALWAYS;
+    bool selected = Is_Selected_By_Player() || Rule.ResourceBarDisplayMode == RulesClass::RB_ALWAYS || hovered;
     // if ((window == WINDOW_VIRTUAL) || (Is_Selected_By_Player() && (House->Is_Ally(PlayerPtr) || (Spied_By() & (1 <<
     // (PlayerPtr->Class->House))))))
     if ((window == WINDOW_VIRTUAL) || (selected && (House->Is_Ally(PlayerPtr) || Is_Info_Visible_To_Player()))) {
@@ -3202,7 +3226,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
 
         int savex = x, savey = y;
         if (gonnadraw) {
-            for (int shots = 0; shots < 3; shots++) {
+            for (int shots = 0; shots < (Rule.VisualPorts.FixTeslaBolt ? 1 : 3); shots++) {
                 x = savex;
                 y = savey;
                 int lastfacing = 0;
@@ -3409,9 +3433,18 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
             }
 
             /*
-            **	Play any sound effect tied to this weapon type.
+            **	Play any sound effect tied to this weapon type. The optional rules can choose
+            **	alternative sounds without changing the weapon data.
             */
-            Sound_Effect(weapon->Sound, Fire_Coord(which));
+            VocType weapon_sound = weapon->Sound;
+            if (Rule.VisualPorts.AlternativeRifleSound && weapon_sound == VOC_GUN_RIFLE) {
+                weapon_sound = VOC_GUN_5;
+            }
+            if (Rule.VisualPorts.UseGrenadeThrowingSound
+                && weapon == WeaponTypeClass::As_Pointer(WEAPON_GRENADE)) {
+                weapon_sound = VOC_GRENADE_TOSS;
+            }
+            Sound_Effect(weapon_sound, Fire_Coord(which));
 
             /*
             **	If there is a special firing animation, then create and attach it
@@ -3428,7 +3461,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
             **	Electric zap animation.
             */
             if (weapon->IsElectric) {
-                ElectricZapDelay = 3;
+                ElectricZapDelay = Rule.VisualPorts.FixTeslaBolt ? 0 : 3;
                 ElectricZapTarget = target_coord;
                 ElectricZapWhich = which;
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98

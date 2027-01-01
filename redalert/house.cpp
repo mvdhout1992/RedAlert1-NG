@@ -131,6 +131,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "common/settings.h"
 #include "hotkeys.h"
 #include "spawner.h"
 #include "vortex.h"
@@ -1397,7 +1398,9 @@ void HouseClass::AI(void)
                     Map.Radar_Activate(1);
                 }
             } else {
-                if (Map.Is_Radar_Existing()) {
+                if (Map.Is_Radar_Existing()
+                    || ((Settings.Options.ExtendedDisplay || Settings.Options.RadarFixes)
+                        && Map.Is_Radar_Activating())) {
                     Map.Radar_Activate(4);
                 }
             }

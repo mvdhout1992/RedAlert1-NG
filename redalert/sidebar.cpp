@@ -75,7 +75,6 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
-#include "settings.h"
 #include "hotkeys.h"
 #include "spawner.h"
 #include "factory.h"
@@ -1681,6 +1680,32 @@ bool SidebarClass::StripClass::Add(RTTIType type, int id, bool via_capture)
         Buildables[BuildableCount].BuildableID = id;
         Buildables[BuildableCount].BuildableViaCapture = via_capture;
         BuildableCount++;
+        if (Rule.VisualPorts.SortCameoOrders) {
+            for (int index = BuildableCount - 1; index > 0; index--) {
+                BuildType& prev = Buildables[index - 1];
+                BuildType& curr = Buildables[index];
+                int prev_order = Rule.VisualPorts.Get_CameoOrder(prev.BuildableType, prev.BuildableID);
+                int curr_order = Rule.VisualPorts.Get_CameoOrder(curr.BuildableType, curr.BuildableID);
+                bool ordered;
+                if (prev_order != 0 && curr_order != 0) {
+                    ordered = prev_order <= curr_order;
+                } else if (prev_order != 0) {
+                    ordered = true;
+                } else if (curr_order != 0) {
+                    ordered = false;
+                } else {
+                    ordered = (int)prev.BuildableType < (int)curr.BuildableType
+                              || ((int)prev.BuildableType == (int)curr.BuildableType
+                                  && prev.BuildableID <= curr.BuildableID);
+                }
+                if (ordered) {
+                    break;
+                }
+                BuildType temp = prev;
+                prev = curr;
+                curr = temp;
+            }
+        }
         IsToRedraw = true;
         return (true);
     }
@@ -2048,6 +2073,14 @@ void SidebarClass::StripClass::Draw_It(bool complete)
 
                         shapefile = obj->Get_Cameo_Data();
                         shapenum = 0;
+                        if (shapefile == NULL
+                            && (Settings.Options.ExtendedDisplay || Settings.Options.NoIconForMissingCameo)) {
+                            shapefile = MFCD::Retrieve("NOICON.SHP");
+                            if (shapefile == NULL) {
+                                shapefile = LogoShapes;
+                                shapenum = SB_BLANK;
+                            }
+                        }
                         if (Buildables[index].Factory != -1) {
                             factory = Factories.Raw_Ptr(Buildables[index].Factory);
                             production = true;
@@ -2217,7 +2250,13 @@ bool SidebarClass::StripClass::Recalc(void)
     for (int index = 0; index < BuildableCount; index++) {
         TechnoTypeClass const* tech = Fetch_Techno_Type(Buildables[index].BuildableType, Buildables[index].BuildableID);
         if (tech != NULL) {
-            ok = tech->Who_Can_Build_Me(true, false, PlayerPtr->Class->House) != NULL;
+            BuildingClass* builder = tech->Who_Can_Build_Me(true, false, PlayerPtr->Class->House);
+            if (builder != NULL
+                && (Settings.Options.ExtendedDisplay || Settings.Options.FullSidebarCheck)) {
+                ok = PlayerPtr->Can_Build(tech, builder->ActLike);
+            } else {
+                ok = builder != NULL;
+            }
         } else {
             if ((unsigned)Buildables[index].BuildableID < SPC_COUNT) {
                 ok = PlayerPtr->SuperWeapon[Buildables[index].BuildableID].Is_Present();

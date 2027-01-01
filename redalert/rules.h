@@ -170,6 +170,74 @@ public:
     };
     MissionOptions MissionPorts;
 
+    /*
+    ** Options for the optional visual and sound changes. They live in the rules so that a map
+    ** or a rules file can enable them for every player in a game.
+    */
+    struct VisualOptions
+    {
+        enum
+        {
+            CAMEO_ORDER_SLOTS = 5,
+            CAMEO_ORDER_MAX = 256
+        };
+
+        bool SortCameoOrders;
+        bool AlternativeRifleSound;
+        bool UseGrenadeThrowingSound;
+        bool FixTeslaBolt;
+        int CameoOrder[CAMEO_ORDER_SLOTS][CAMEO_ORDER_MAX];
+
+        VisualOptions(void)
+            : SortCameoOrders(false)
+            , AlternativeRifleSound(false)
+            , UseGrenadeThrowingSound(false)
+            , FixTeslaBolt(false)
+        {
+            for (int slot = 0; slot < CAMEO_ORDER_SLOTS; slot++) {
+                for (int id = 0; id < CAMEO_ORDER_MAX; id++) {
+                    CameoOrder[slot][id] = 0;
+                }
+            }
+        }
+
+        int Cameo_Order_Slot(RTTIType type) const
+        {
+            switch (type) {
+            case RTTI_BUILDINGTYPE:
+                return (0);
+            case RTTI_UNITTYPE:
+                return (1);
+            case RTTI_INFANTRYTYPE:
+                return (2);
+            case RTTI_VESSELTYPE:
+                return (3);
+            case RTTI_AIRCRAFTTYPE:
+                return (4);
+            default:
+                return (-1);
+            }
+        }
+
+        int Get_CameoOrder(RTTIType type, int id) const
+        {
+            int slot = Cameo_Order_Slot(type);
+            if (slot < 0 || id < 0 || id >= CAMEO_ORDER_MAX) {
+                return (0);
+            }
+            return (CameoOrder[slot][id]);
+        }
+
+        void Set_CameoOrder(RTTIType type, int id, int value)
+        {
+            int slot = Cameo_Order_Slot(type);
+            if (slot >= 0 && id >= 0 && id < CAMEO_ORDER_MAX) {
+                CameoOrder[slot][id] = value;
+            }
+        }
+    };
+    VisualOptions VisualPorts;
+
     void Save_Defaults(void);
     void Reset(void);
     void Load_Changed_Artwork(void);

@@ -69,6 +69,22 @@ public:
 
         /* RedAlert1-NG port controls: local input extensions, off by default. */
         bool ExtendedControls;
+
+        /*
+        ** Red Alert: optional visual and interface improvements. ExtendedDisplay turns all of
+        ** these on; each one can also be enabled on its own.
+        */
+        bool ExtendedDisplay;
+        bool ShowHealthBarOnHover;
+        bool ShowHealthAndAmmoNumbers;
+        bool ShowTargetingLines;
+        bool ScalePowerBar;
+        bool ShowPowerMarks;
+        bool NoIconForMissingCameo;
+        bool FullSidebarCheck;
+        bool SoundDistanceFromCenter;
+        bool SingleCrushSound;
+        bool RadarFixes;
     } Options;
 
     /*
