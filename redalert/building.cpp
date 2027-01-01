@@ -2207,16 +2207,30 @@ int BuildingClass::Exit_Object(TechnoClass* base)
                 coord = House->Find_Build_Location((BuildingClass*)base);
             }
 
+            bool placed = false;
             if (coord) {
                 if (Flush_For_Placement(base, Coord_Cell(coord))) {
                     return (1);
                 }
-                if (base->Unlimbo(coord)) {
-                    if (node && ((BuildingClass*)base)->Class->Type == House->BuildStructure) {
-                        House->BuildStructure = STRUCT_NONE;
+                placed = base->Unlimbo(coord);
+            }
+            if (!placed && coord && Rule.AiPorts.RetryBlockedBuildingPlacement) {
+                COORDINATE alt = House->Find_Build_Location((BuildingClass*)base);
+                if (alt && alt != coord) {
+                    if (Flush_For_Placement(base, Coord_Cell(alt))) {
+                        return (1);
                     }
-                    return (2);
+                    placed = base->Unlimbo(alt);
                 }
+            }
+            if (placed) {
+                if (Rule.AiPorts.RepairConstructedBuildingsInSingleplayer && !House->IsHuman) {
+                    ((BuildingClass*)base)->IsToRepair = true;
+                }
+                if (node && ((BuildingClass*)base)->Class->Type == House->BuildStructure) {
+                    House->BuildStructure = STRUCT_NONE;
+                }
+                return (2);
             }
         }
         break;
@@ -5872,7 +5886,9 @@ void BuildingClass::Repair_AI(void)
                 }
             } else {
                 if ((!Uses_Solo_Logic() || IsAllowedToSell) && IsTickedOff
-                    && House->Control.TechLevel >= Rule.IQSellBack && Random_Pick(0, 50) < House->Control.TechLevel
+                    && (Rule.AiPorts.AISellUsesIQ ? House->IQ : House->Control.TechLevel) >= Rule.IQSellBack
+                    && Random_Pick(0, 50)
+                           < (Rule.AiPorts.AISellUsesIQ ? House->IQ : House->Control.TechLevel)
                     && !Trigger.Is_Valid() && *this != STRUCT_CONST && Health_Ratio() < Rule.ConditionRed) {
                     Sell_Back(1);
                 }

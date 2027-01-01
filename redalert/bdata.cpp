@@ -3543,6 +3543,37 @@ bool BuildingTypeClass::Flush_For_Placement(CELL cell, HouseClass* house) const
     if (cell > 0) {
         short const* list = Occupy_List(true);
 
+        /*
+        **	Optional: leave a clear ring around a one-cell computer building so
+        **	later buildings and units still have room around it.
+        */
+        if (Rule.AiPorts.ForceSingleTileClearing && house != NULL && !house->IsHuman
+            && list[0] != REFRESH_EOL && list[1] == REFRESH_EOL) {
+            int cx = Cell_X(cell);
+            int cy = Cell_Y(cell);
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dx = -1; dx <= 1; dx++) {
+                    if (dx == 0 && dy == 0) {
+                        continue;
+                    }
+                    int nx = cx + dx;
+                    int ny = cy + dy;
+                    if (nx < Map.MapCellX || nx >= Map.MapCellX + Map.MapCellWidth || ny < Map.MapCellY
+                        || ny >= Map.MapCellY + Map.MapCellHeight) {
+                        continue;
+                    }
+                    CELL newcell = XY_Cell(nx, ny);
+                    if (Map.In_Radar(newcell)) {
+                        TechnoClass* occupier = Map[newcell].Cell_Techno();
+                        if (occupier != NULL && occupier->House->Is_Ally(house) && occupier->Is_Foot()
+                            && !Target_Legal(((FootClass*)occupier)->NavCom)) {
+                            Map[newcell].Incoming(0, true);
+                        }
+                    }
+                }
+            }
+        }
+
         while (*list != REFRESH_EOL) {
             CELL newcell = cell + *list++;
 

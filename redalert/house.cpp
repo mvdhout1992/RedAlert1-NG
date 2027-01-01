@@ -861,9 +861,11 @@ bool HouseClass::Can_Build(ObjectTypeClass const* type, HousesType house) const
 #endif
 
     /*
-    **	The computer can always build everything.
+    **	The computer can always build everything, unless a rules or map asks it to
+    **	follow the same prerequisites and tech level as a human player in missions.
     */
-    if (!IsHuman && Uses_Solo_Logic())
+    if (!IsHuman && Uses_Solo_Logic() && !Rule.AiPorts.SingleplayerAIObeyPrerequisites
+        && !Rule.AiPorts.FixAIProductionIQ)
         return (true);
 
     /*
@@ -987,7 +989,9 @@ void HouseClass::AI(void)
     **	production and team creation as well. This is also true if the IQ is high enough to
     **	being base building.
     */
-    if (!IsHuman && (IsBaseBuilding || IQ >= Rule.IQProduction)) {
+    if (!IsHuman
+        && (IsBaseBuilding || (IQ >= Rule.IQProduction
+                               && !(Rule.AiPorts.FixAIProductionIQ && Uses_Solo_Logic())))) {
         IsBaseBuilding = true;
         IsStarted = true;
         IsAlerted = true;
@@ -1651,6 +1655,37 @@ void HouseClass::Super_Weapon_Handler(void)
                 }
                 IsRecalcNeeded = true;
             }
+        } else if (SuperWeapon[SPC_CHRONOSPHERE].Is_Ready() && !IsHuman && Rule.AiPorts.UseSuperweapons
+                   && IQ >= Rule.IQSuperWeapons && Power_Fraction() >= 1) {
+            UnitClass* target = NULL;
+            int bestvalue = -1;
+            for (int index = 0; index < Units.Count(); index++) {
+                UnitClass* u = Units.Ptr(index);
+                if (u != NULL && u->IsActive && !u->IsInLimbo && u->House == this && u->Strength > 0
+                    && u->Class->PrimaryWeapon != NULL && u->Class->Type != UNIT_CHRONOTANK && !u->IsDeploying
+                    && !u->IronCurtainCountDown) {
+                    int value = u->Class->Cost_Of();
+                    if (bestvalue < 0 || value > bestvalue) {
+                        bestvalue = value;
+                        target = u;
+                    }
+                }
+            }
+            BuildingClass* bestb = NULL;
+            int best = -1;
+            for (int index = 0; index < Buildings.Count(); index++) {
+                BuildingClass* b = Buildings.Ptr(index);
+                if (b != NULL && !b->IsInLimbo && b->Strength && !Is_Ally(b)) {
+                    if (Percent_Chance(90) && (b->Value() > best || best == -1)) {
+                        best = b->Value();
+                        bestb = b;
+                    }
+                }
+            }
+            if (target != NULL && bestb != NULL) {
+                UnitToTeleport = target->As_Target();
+                Place_Special_Blast(SPC_CHRONO2, Coord_Cell(bestb->Center_Coord()));
+            }
         }
     } else {
         /*
@@ -1703,6 +1738,28 @@ void HouseClass::Super_Weapon_Handler(void)
                     }
                     Map.Column[1].Flag_To_Redraw();
                 }
+                IsRecalcNeeded = true;
+            }
+        } else if (SuperWeapon[SPC_IRON_CURTAIN].Is_Ready() && !IsHuman && Rule.AiPorts.UseSuperweapons
+                   && IQ >= Rule.IQSuperWeapons && Power_Fraction() >= 1) {
+            TechnoClass* target = NULL;
+            int bestvalue = -1;
+            for (int index = 0; index < Units.Count(); index++) {
+                UnitClass* u = Units.Ptr(index);
+                if (u != NULL && u->IsActive && !u->IsInLimbo && u->House == this && u->Strength > 0
+                    && u->Class->PrimaryWeapon != NULL && !u->IronCurtainCountDown) {
+                    int value = u->Class->Cost_Of();
+                    if (bestvalue < 0 || value > bestvalue) {
+                        bestvalue = value;
+                        target = u;
+                    }
+                }
+            }
+            if (target != NULL) {
+                target->IronCurtainCountDown = Rule.IronCurtainDuration * TICKS_PER_MINUTE;
+                target->Mark(MARK_CHANGE);
+                Sound_Effect(VOC_IRON1, target->Center_Coord());
+                SuperWeapon[SPC_IRON_CURTAIN].Discharged(false);
                 IsRecalcNeeded = true;
             }
         }
@@ -5475,7 +5532,12 @@ UrgencyType HouseClass::Check_Raise_Power(void) const
 
     UrgencyType urgency = URGENCY_NONE;
 
-    if (Power_Fraction() < Rule.PowerEmergencyFraction && Power < Drain - 400) {
+    int excess = Rule.AiPorts.PowerExcess > 0 ? Rule.AiPorts.PowerExcess : 400;
+    bool shortfall = Power < Drain - excess;
+    if (Rule.AiPorts.PowerEmergencyMinimum > 0) {
+        shortfall = shortfall && Power < Drain - Rule.AiPorts.PowerEmergencyMinimum;
+    }
+    if (Power_Fraction() < Rule.PowerEmergencyFraction && shortfall) {
         //	if (Power_Fraction() < Rule.PowerEmergencyFraction && (BQuantity[STRUCT_CONST] == 0 || Available_Money() <
         //200 || Power < Drain-400)) {
         urgency = URGENCY_MEDIUM;
@@ -5880,6 +5942,9 @@ int HouseClass::AI_Building(void)
         BuildChoiceClass* choiceptr;
         StructType stype = STRUCT_NONE;
         int money = Available_Money();
+        if (Rule.AiPorts.UseAIReserves || Rule.AiPorts.BuildingReserve > 0) {
+            money -= max(Rule.AiPorts.BuildingReserve, 0);
+        }
         int level = Control.TechLevel;
         bool hasincome = (BQuantity[STRUCT_REFINERY] > 0 && !IsTiberiumShort && UQuantity[UNIT_HARVESTER] > 0);
         BuildingTypeClass const* b = NULL;
@@ -6179,6 +6244,26 @@ int HouseClass::AI_Building(void)
 #endif
 
         /*
+        **	Optional planned base additions: service depot and superweapon structures.
+        **	Can_Build() still checks ownership, prerequisites and tech level.
+        */
+        if (Rule.AiPorts.UseNewBuildingAI) {
+            static StructType const Extra[] = {STRUCT_REPAIR, STRUCT_MSLO, STRUCT_IRON_CURTAIN,
+                                               STRUCT_CHRONOSPHERE};
+            for (int extra = 0; extra < ARRAY_SIZE(Extra); extra++) {
+                if (BQuantity[Extra[extra]] == 0) {
+                    b = &BuildingTypeClass::As_Reference(Extra[extra]);
+                    if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome) && Power_Fraction() >= 1) {
+                        choiceptr = BuildChoice.Alloc();
+                        if (choiceptr != NULL) {
+                            *choiceptr = BuildChoiceClass(URGENCY_MEDIUM, b->Type);
+                        }
+                    }
+                }
+            }
+        }
+
+        /*
         **	Pick the choice that is the most urgent.
         */
         UrgencyType best = URGENCY_NONE;
@@ -6298,7 +6383,11 @@ int HouseClass::AI_Unit(void)
         UnitType bestlist[UNIT_COUNT];
         for (UnitType utype = UNIT_FIRST; utype < UNIT_COUNT; utype++) {
             if (counter[utype] > 0 && Can_Build(&UnitTypeClass::As_Reference(utype), Class->House)
-                && UnitTypeClass::As_Reference(utype).Cost_Of() <= Available_Money()) {
+                && UnitTypeClass::As_Reference(utype).Cost_Of()
+                       <= Available_Money()
+                              - ((Rule.AiPorts.UseAIReserves || Rule.AiPorts.UnitReserve > 0)
+                                     ? max(Rule.AiPorts.UnitReserve, 0)
+                                     : 0)) {
                 if (bestval == -1 || bestval < counter[utype]) {
                     bestval = counter[utype];
                     bestcount = 0;
@@ -6634,6 +6723,13 @@ int HouseClass::AI_Infantry(void)
                         typetrack[count].Value = 1 - max(IQuantity[index], 0);
                         break;
 
+                    case INFANTRY_MEDIC:
+                    case INFANTRY_MECHANIC:
+                        if (Rule.AiPorts.BuildMedicsAndMechanics && IQuantity[index] < 2) {
+                            typetrack[count].Value = 1;
+                        }
+                        break;
+
                     default:
                         typetrack[count].Value = 0;
                         break;
@@ -6691,6 +6787,40 @@ int HouseClass::AI_Aircraft(void)
             return (TICKS_PER_SECOND);
         if (CurAircraft >= Control.MaxAircraft)
             return (TICKS_PER_SECOND);
+
+        if (Rule.AiPorts.UseAircraftChoice) {
+            int reserve = (Rule.AiPorts.UseAIReserves || Rule.AiPorts.AircraftReserve > 0)
+                              ? max(Rule.AiPorts.AircraftReserve, 0)
+                              : 0;
+            int fixed_used = 0;
+            int rotor_used = 0;
+            for (AircraftType type = AIRCRAFT_FIRST; type < AIRCRAFT_COUNT; type++) {
+                AircraftTypeClass const* at = &AircraftTypeClass::As_Reference(type);
+                if (at->IsFixedWing) {
+                    fixed_used += AQuantity[type];
+                } else {
+                    rotor_used += AQuantity[type];
+                }
+            }
+            AircraftType choices[AIRCRAFT_COUNT];
+            int count = 0;
+            for (AircraftType type = AIRCRAFT_FIRST; type < AIRCRAFT_COUNT; type++) {
+                AircraftTypeClass const* at = &AircraftTypeClass::As_Reference(type);
+                if (at->PrimaryWeapon == NULL || at->Level > (unsigned)Control.TechLevel || !Can_Build(at, ActLike)) {
+                    continue;
+                }
+                bool room = at->IsFixedWing ? (BQuantity[STRUCT_AIRSTRIP] > fixed_used)
+                                            : (BQuantity[STRUCT_HELIPAD] > rotor_used);
+                if (room && at->Cost_Of() + reserve <= Available_Money()) {
+                    choices[count++] = type;
+                }
+            }
+            if (count > 0) {
+                BuildAircraft = choices[Random_Pick(0, count - 1)];
+                return (TICKS_PER_SECOND);
+            }
+            return (TICKS_PER_SECOND);
+        }
 
         if (Can_Build(&AircraftTypeClass::As_Reference(AIRCRAFT_LONGBOW), ActLike)
             && AircraftTypeClass::As_Reference(AIRCRAFT_LONGBOW).Level <= (unsigned)Control.TechLevel

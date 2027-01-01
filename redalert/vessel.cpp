@@ -596,8 +596,16 @@ void VesselClass::AI(void)
     **	If the ship finds itself in a hunt order but it has no weapons, then tell it
     **	to sail off the map instead.
     */
-    if (Mission == MISSION_HUNT && !Is_Weapon_Equipped()) {
+    if (Mission == MISSION_HUNT && !Is_Weapon_Equipped()
+        && !(Rule.AiPorts.HelicarriersFindTargets && *this == VESSEL_CARRIER && How_Many())) {
         Assign_Mission(MISSION_RETREAT);
+    }
+    if (Rule.AiPorts.HelicarriersFindTargets && *this == VESSEL_CARRIER && !House->IsHuman
+        && Mission == MISSION_HUNT && !Target_Legal(TarCom) && How_Many()) {
+        TARGET target = House->Find_Juicy_Target(Coord);
+        if (Target_Legal(target)) {
+            Assign_Target(target);
+        }
     }
 
     /*

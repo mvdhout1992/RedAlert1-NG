@@ -409,6 +409,37 @@ bool RulesClass::General(CCINIClass& ini)
     CombatPorts.NormalReloadAfterMoving = ini.Get_Bool(GENERAL, "NormalReloadAfterMoving", CombatPorts.NormalReloadAfterMoving);
 
     /*
+    **	Optional computer ports. The current value is the fallback so a later rules
+    **	layer, such as a map, overrides only the settings that it names.
+    */
+    AiPorts.UseNewBuildingAI = ini.Get_Bool(GENERAL, "UseNewBuildingAI", AiPorts.UseNewBuildingAI);
+    AiPorts.ForceSingleTileClearing =
+        ini.Get_Bool(GENERAL, "ForceSingleTileClearing", AiPorts.ForceSingleTileClearing);
+    AiPorts.SingleplayerAIObeyPrerequisites =
+        ini.Get_Bool(GENERAL, "SingleplayerAIObeyPrerequisites", AiPorts.SingleplayerAIObeyPrerequisites);
+    AiPorts.GuardAreaLoadTransportsInSingleplayer = ini.Get_Bool(
+        GENERAL, "GuardAreaLoadTransportsInSingleplayer", AiPorts.GuardAreaLoadTransportsInSingleplayer);
+    AiPorts.RepairConstructedBuildingsInSingleplayer = ini.Get_Bool(
+        GENERAL, "RepairConstructedBuildingsInSingleplayer", AiPorts.RepairConstructedBuildingsInSingleplayer);
+    AiPorts.UseAircraftChoice = ini.Get_Bool(GENERAL, "UseAircraftChoice", AiPorts.UseAircraftChoice);
+    AiPorts.UseSuperweapons = ini.Get_Bool(GENERAL, "UseSuperweapons", AiPorts.UseSuperweapons);
+    AiPorts.HelicarriersFindTargets =
+        ini.Get_Bool(GENERAL, "HelicarriersFindTargets", AiPorts.HelicarriersFindTargets);
+    AiPorts.BuildMedicsAndMechanics =
+        ini.Get_Bool(GENERAL, "BuildMedicsAndMechanics", AiPorts.BuildMedicsAndMechanics);
+    AiPorts.UseAIReserves = ini.Get_Bool(GENERAL, "UseAIReserves", AiPorts.UseAIReserves);
+    AiPorts.AISellUsesIQ = ini.Get_Bool(GENERAL, "AISellUsesIQ", AiPorts.AISellUsesIQ);
+    AiPorts.RetryBlockedBuildingPlacement =
+        ini.Get_Bool(GENERAL, "RetryBlockedBuildingPlacement", AiPorts.RetryBlockedBuildingPlacement);
+    AiPorts.FixAIProductionIQ = ini.Get_Bool(GENERAL, "FixAIProductionIQ", AiPorts.FixAIProductionIQ);
+    AiPorts.PowerExcess = ini.Get_Int(GENERAL, "PowerExcess", AiPorts.PowerExcess);
+    AiPorts.PowerEmergencyMinimum =
+        ini.Get_Int(GENERAL, "PowerEmergencyMinimum", AiPorts.PowerEmergencyMinimum);
+    AiPorts.BuildingReserve = ini.Get_Int(GENERAL, "BuildingReserve", AiPorts.BuildingReserve);
+    AiPorts.UnitReserve = ini.Get_Int(GENERAL, "UnitReserve", AiPorts.UnitReserve);
+    AiPorts.AircraftReserve = ini.Get_Int(GENERAL, "AircraftReserve", AiPorts.AircraftReserve);
+
+    /*
     **	A map sets this next to its other options. It is kept here, because the rules are read again
     **	from the map when a saved game is loaded.
     */
