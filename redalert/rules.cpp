@@ -428,6 +428,13 @@ bool RulesClass::General(CCINIClass& ini)
 #endif
 
     if (ini.Is_Present(GENERAL)) {
+        VisualPorts.SortCameoOrders =
+            ini.Get_Bool(GENERAL, "SortCameoOrders", VisualPorts.SortCameoOrders);
+        VisualPorts.AlternativeRifleSound =
+            ini.Get_Bool(GENERAL, "AlternativeRifleSound", VisualPorts.AlternativeRifleSound);
+        VisualPorts.UseGrenadeThrowingSound =
+            ini.Get_Bool(GENERAL, "UseGrenadeThrowingSound", VisualPorts.UseGrenadeThrowingSound);
+        VisualPorts.FixTeslaBolt = ini.Get_Bool(GENERAL, "FixTeslaBolt", VisualPorts.FixTeslaBolt);
         TurboBoost = ini.Get_Fixed(GENERAL, "TurboBoost", TurboBoost);
         BadgerBombCount = ini.Get_Int(GENERAL, "BadgerBombCount", BadgerBombCount);
         IsCurleyShuffle = ini.Get_Bool(GENERAL, "CurleyShuffle", IsCurleyShuffle);
@@ -1028,23 +1035,53 @@ bool RulesClass::Objects(CCINIClass& ini)
     }
 
     for (int uindex = 0; uindex < UnitTypes.Count(); uindex++) {
-        UnitTypes.Ptr(uindex)->Read_INI(ini);
+        UnitTypeClass* type = UnitTypes.Ptr(uindex);
+        type->Read_INI(ini);
+        VisualPorts.Set_CameoOrder(RTTI_UNITTYPE,
+                                  type->Type,
+                                  ini.Get_Int(type->Name(),
+                                              "CameoOrder",
+                                              VisualPorts.Get_CameoOrder(RTTI_UNITTYPE, type->Type)));
     }
 
     for (int iindex = 0; iindex < InfantryTypes.Count(); iindex++) {
-        InfantryTypes.Ptr(iindex)->Read_INI(ini);
+        InfantryTypeClass* type = InfantryTypes.Ptr(iindex);
+        type->Read_INI(ini);
+        VisualPorts.Set_CameoOrder(RTTI_INFANTRYTYPE,
+                                  type->Type,
+                                  ini.Get_Int(type->Name(),
+                                              "CameoOrder",
+                                              VisualPorts.Get_CameoOrder(RTTI_INFANTRYTYPE, type->Type)));
     }
 
     for (int vindex = 0; vindex < VesselTypes.Count(); vindex++) {
-        VesselTypes.Ptr(vindex)->Read_INI(ini);
+        VesselTypeClass* type = VesselTypes.Ptr(vindex);
+        type->Read_INI(ini);
+        VisualPorts.Set_CameoOrder(RTTI_VESSELTYPE,
+                                  type->Type,
+                                  ini.Get_Int(type->Name(),
+                                              "CameoOrder",
+                                              VisualPorts.Get_CameoOrder(RTTI_VESSELTYPE, type->Type)));
     }
 
     for (int aindex = 0; aindex < AircraftTypes.Count(); aindex++) {
-        AircraftTypes.Ptr(aindex)->Read_INI(ini);
+        AircraftTypeClass* type = AircraftTypes.Ptr(aindex);
+        type->Read_INI(ini);
+        VisualPorts.Set_CameoOrder(RTTI_AIRCRAFTTYPE,
+                                  type->Type,
+                                  ini.Get_Int(type->Name(),
+                                              "CameoOrder",
+                                              VisualPorts.Get_CameoOrder(RTTI_AIRCRAFTTYPE, type->Type)));
     }
 
     for (int bindex = 0; bindex < BuildingTypes.Count(); bindex++) {
-        BuildingTypes.Ptr(bindex)->Read_INI(ini);
+        BuildingTypeClass* type = BuildingTypes.Ptr(bindex);
+        type->Read_INI(ini);
+        VisualPorts.Set_CameoOrder(RTTI_BUILDINGTYPE,
+                                  type->Type,
+                                  ini.Get_Int(type->Name(),
+                                              "CameoOrder",
+                                              VisualPorts.Get_CameoOrder(RTTI_BUILDINGTYPE, type->Type)));
     }
 
     /*

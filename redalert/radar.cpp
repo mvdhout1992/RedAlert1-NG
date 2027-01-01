@@ -67,6 +67,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "common/settings.h"
 #include "beacon.h"
 #include "spawner.h"
 
@@ -78,6 +79,13 @@ void const* RadarClass::RadarPulse = NULL;
 void const* RadarClass::RadarFrame = NULL;
 
 static bool FullRedraw = false;
+
+/*
+**	These limit the radar animation to one step per game frame, and to 30 steps per second.
+**	The map is processed many times per game frame while the game waits for the next one.
+*/
+static int RadarAnimGameFrame = -1;
+static CDTimerClass<SystemTimerClass> RadarAnimTimer;
 
 static GraphicBufferClass _IconStage(3, 3);
 static GraphicBufferClass _TileStage(24, 24);
@@ -326,6 +334,13 @@ bool RadarClass::Radar_Activate(int control)
         break;
 
     case 4:
+        /*
+        ** Let the shutdown animation finish first. The house calls this again every game
+        ** frame until the radar is gone.
+        */
+        if ((Settings.Options.ExtendedDisplay || Settings.Options.RadarFixes) && IsRadarDeactivating) {
+            return (old);
+        }
         IsRadarActive = false;
         IsRadarActivating = false;
         IsRadarDeactivating = false;
@@ -405,8 +420,10 @@ void RadarClass::Draw_It(bool forced)
     BStart(BENCH_RADAR);
 
     static HousesType _house = HOUSE_NONE;
+    bool radar_fixes = Settings.Options.ExtendedDisplay || Settings.Options.RadarFixes;
+    HousesType radar_house = radar_fixes ? PlayerPtr->Art_House() : PlayerPtr->ActLike;
 
-    if (PlayerPtr->ActLike != _house) {
+    if (radar_house != _house) {
         char name[_MAX_FNAME + _MAX_EXT];
 
         //		strcpy(name, "NATORADR.SHP" );
@@ -445,7 +462,7 @@ void RadarClass::Draw_It(bool forced)
         }
         RadarFrame = MFCD::Retrieve(_frames[PlayerPtr->Art_House()]);
 #endif
-        _house = PlayerPtr->ActLike;
+        _house = radar_house;
     }
 
     /*
@@ -470,7 +487,8 @@ void RadarClass::Draw_It(bool forced)
     }
 
     int shift = (int)_house;
-    if (IsRadarActivating || IsRadarDeactivating || (IsRadarJammedByPlayerMask & (1 << shift))) {
+    if (IsRadarActivating || IsRadarDeactivating
+        || (radar_fixes ? Get_Jammed(PlayerPtr) : (IsRadarJammedByPlayerMask & (1 << shift)))) {
         Radar_Anim();
         Map.Repair.Draw_Me(true);
         Map.Upgrade.Draw_Me(true);
@@ -1615,10 +1633,17 @@ void RadarClass::AI(KeyNumType& input, int x, int y)
         Flag_To_Redraw(false);
     }
 
+    bool radar_fixes = Settings.Options.ExtendedDisplay || Settings.Options.RadarFixes;
+    bool animate = !radar_fixes || (Frame != RadarAnimGameFrame && RadarAnimTimer == 0);
+    if (radar_fixes && animate) {
+        RadarAnimGameFrame = Frame;
+        RadarAnimTimer = TIMER_SECOND / 30;
+    }
+
     /*
     ** Check goes here to see if there is enough power to run the radar
     */
-    if (IsRadarActivating) {
+    if (IsRadarActivating && animate) {
         if (!DoesRadarExist) {
             RadarAnimFrame++;
             if (RadarAnimFrame < RADAR_ACTIVATED_FRAME) {
@@ -1642,9 +1667,15 @@ void RadarClass::AI(KeyNumType& input, int x, int y)
     /*
     ** Check goes here to see if there is enough power to run the radar
     */
-    if (IsRadarDeactivating) {
+    if (IsRadarDeactivating && animate) {
         RadarAnimFrame++;
-        if (RadarAnimFrame == MAX_RADAR_FRAMES) {
+        if (radar_fixes) {
+            if (RadarAnimFrame >= MAX_RADAR_FRAMES) {
+                IsRadarDeactivating = false;
+            }
+            IsToRedraw = true;
+            Flag_To_Redraw(false);
+        } else if (RadarAnimFrame == MAX_RADAR_FRAMES) {
             IsRadarDeactivating = false;
         } else {
             IsToRedraw = true;
@@ -1657,7 +1688,9 @@ void RadarClass::AI(KeyNumType& input, int x, int y)
     ** animation with snow.
     */
     if (!IsRadarActivating && !IsRadarDeactivating) {
-        RadarAnimFrame++;
+        if (animate) {
+            RadarAnimFrame++;
+        }
         if (RadarAnimFrame < RADAR_ACTIVATED_FRAME)
             RadarAnimFrame = RADAR_ACTIVATED_FRAME;
         if (RadarAnimFrame > (3 + RADAR_ACTIVATED_FRAME))

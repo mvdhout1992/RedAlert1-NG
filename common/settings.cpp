@@ -31,6 +31,17 @@ SettingsClass::SettingsClass()
     Options.UseBetaSubmarine = false;
     Options.UseBetaGunboat = false;
     Options.UseDOSInterfaceMod = false;
+    Options.ExtendedDisplay = false;
+    Options.ShowHealthBarOnHover = false;
+    Options.ShowHealthAndAmmoNumbers = false;
+    Options.ShowTargetingLines = false;
+    Options.ScalePowerBar = false;
+    Options.ShowPowerMarks = false;
+    Options.NoIconForMissingCameo = false;
+    Options.FullSidebarCheck = false;
+    Options.SoundDistanceFromCenter = false;
+    Options.SingleCrushSound = false;
+    Options.RadarFixes = false;
 
     /*
     ** Video settings
@@ -93,6 +104,20 @@ void SettingsClass::Load(INIClass& ini)
     Options.UseBetaSubmarine = ini.Get_Bool("Options", "UseBetaSubmarine", Options.UseBetaSubmarine);
     Options.UseBetaGunboat = ini.Get_Bool("Options", "UseBetaGunboat", Options.UseBetaGunboat);
     Options.UseDOSInterfaceMod = ini.Get_Bool("Options", "UseDOSInterfaceMod", Options.UseDOSInterfaceMod);
+    Options.ExtendedDisplay = ini.Get_Bool("Options", "ExtendedDisplay", Options.ExtendedDisplay);
+    Options.ShowHealthBarOnHover = ini.Get_Bool("Options", "ShowHealthBarOnHover", Options.ShowHealthBarOnHover);
+    Options.ShowHealthAndAmmoNumbers =
+        ini.Get_Bool("Options", "ShowHealthAndAmmoNumbers", Options.ShowHealthAndAmmoNumbers);
+    Options.ShowTargetingLines = ini.Get_Bool("Options", "ShowTargetingLines", Options.ShowTargetingLines);
+    Options.ScalePowerBar = ini.Get_Bool("Options", "ScalePowerBar", Options.ScalePowerBar);
+    Options.ShowPowerMarks = ini.Get_Bool("Options", "ShowPowerMarks", Options.ShowPowerMarks);
+    Options.NoIconForMissingCameo =
+        ini.Get_Bool("Options", "NoIconForMissingCameo", Options.NoIconForMissingCameo);
+    Options.FullSidebarCheck = ini.Get_Bool("Options", "FullSidebarCheck", Options.FullSidebarCheck);
+    Options.SoundDistanceFromCenter =
+        ini.Get_Bool("Options", "SoundDistanceFromCenter", Options.SoundDistanceFromCenter);
+    Options.SingleCrushSound = ini.Get_Bool("Options", "SingleCrushSound", Options.SingleCrushSound);
+    Options.RadarFixes = ini.Get_Bool("Options", "RadarFixes", Options.RadarFixes);
 
     /*
     ** Video settings

@@ -64,6 +64,22 @@ public:
         bool UseBetaSubmarine;
         bool UseBetaGunboat;
         bool UseDOSInterfaceMod;
+
+        /*
+        ** Red Alert: optional visual and interface improvements. ExtendedDisplay turns all of
+        ** these on; each one can also be enabled on its own.
+        */
+        bool ExtendedDisplay;
+        bool ShowHealthBarOnHover;
+        bool ShowHealthAndAmmoNumbers;
+        bool ShowTargetingLines;
+        bool ScalePowerBar;
+        bool ShowPowerMarks;
+        bool NoIconForMissingCameo;
+        bool FullSidebarCheck;
+        bool SoundDistanceFromCenter;
+        bool SingleCrushSound;
+        bool RadarFixes;
     } Options;
 
     /*

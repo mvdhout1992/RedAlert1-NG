@@ -42,6 +42,8 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "building.h"
+#include "common/settings.h"
 
 /*
 **	Points to the shape to use for the "desired" power level indicator.
@@ -286,6 +288,52 @@ void PowerClass::Draw_It(bool complete)
                 }
 
                 /*
+                **	Draw output marks for allied and spied houses on the power bar.
+                */
+                if (PlayerPtr != NULL && (Settings.Options.ExtendedDisplay || Settings.Options.ShowPowerMarks)) {
+                    int range = POWER_HEIGHT - 2;
+                    int mark_scale = 1;
+                    if (!dosmode) {
+                        const int barheight =
+                            (range - extra) * (76 * RESFACTOR + 1) / (53 * RESFACTOR + 1) + extra * RESFACTOR;
+                        mark_scale = barheight;
+                    }
+                    for (int index = 0; index < Houses.Count(); index++) {
+                        HouseClass* house = Houses.Ptr(index);
+                        if (house == NULL || house == PlayerPtr || !house->IsActive || house->IsDefeated) {
+                            continue;
+                        }
+                        bool allied = house->Is_Ally(PlayerPtr);
+                        bool spied = false;
+                        if (!allied) {
+                            for (int bindex = 0; bindex < Buildings.Count(); bindex++) {
+                                BuildingClass* building = Buildings.Ptr(bindex);
+                                if (building != NULL && building->House == house && building->Class != NULL
+                                    && building->Class->Power > 0
+                                    && (building->Spied_By() & (1u << PlayerPtr->Class->House)) != 0) {
+                                    spied = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if (!allied && !spied) {
+                            continue;
+                        }
+                        int mark_height = Power_Height(house->Power);
+                        if (!dosmode) {
+                            mark_height = mark_height * mark_scale / range;
+                        }
+                        mark_height = Bound(mark_height, 0, range);
+                        int mark_color = allied ? WHITE : YELLOW;
+                        LogicPage->Fill_Rect(barx + 4 * RESFACTOR,
+                                             bottom - mark_height,
+                                             barx + 7 * RESFACTOR,
+                                             bottom - mark_height,
+                                             mark_color);
+                    }
+                }
+
+                /*
                 **	Draw the power drain threshold marker.
                 */
                 if (dosmode || PlayerPtr->Drain > 0) {
@@ -447,6 +495,13 @@ void PowerClass::Refresh_Cells(CELL cell, short const* list)
  *=========================================================================*/
 int PowerClass::Power_Height(int value)
 {
+    if (value <= 0) {
+        return (0);
+    }
+    if (Settings.Options.ExtendedDisplay || Settings.Options.ScalePowerBar) {
+        int scaled = (int)(((long)value * (POWER_HEIGHT - 2)) / 4000L);
+        return (Bound(scaled, 0, POWER_HEIGHT - 2));
+    }
     int num = value / POWER_STEP_LEVEL; // figure out the initial num of DRAIN_VALUE's
     int retval = 0;                     // currently there is no power
 
