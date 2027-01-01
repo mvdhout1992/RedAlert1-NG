@@ -71,12 +71,8 @@ static inline int16_t SoundPan_Scale_S16(int16_t sample, float gain)
 // Returns the number of bytes written, which is twice the input frame size. A trailing partial
 // frame is left out, since it holds no complete sample to place. Sample bytes are read and
 // written with memcpy because the buffers need not be aligned for the sample size.
-static inline size_t SoundPan_Convert(const void* in,
-                                      size_t in_bytes,
-                                      void* out,
-                                      bool stereo_in,
-                                      int bits_per_sample,
-                                      SoundPanGains gains)
+static inline size_t
+SoundPan_Convert(const void* in, size_t in_bytes, void* out, bool stereo_in, int bits_per_sample, SoundPanGains gains)
 {
     size_t sample_size = bits_per_sample == 16 ? 2 : 1;
     size_t in_frame_size = sample_size * (stereo_in ? 2 : 1);

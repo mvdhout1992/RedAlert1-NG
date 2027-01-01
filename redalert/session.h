@@ -62,7 +62,7 @@ class CellClass;
 //...........................................................................
 // Various limiting values
 //...........................................................................
-#define MPLAYER_BUILD_LEVEL_MAX 10 // max build level in multiplay
+#define MPLAYER_BUILD_LEVEL_MAX 10          // max build level in multiplay
 #define MAX_MPLAYER_COLORS      MAX_PLAYERS // max # of colors
 
 //...........................................................................
@@ -87,7 +87,7 @@ class CellClass;
 // Values to control the multiplayer score screen
 //...........................................................................
 #define MAX_MULTI_NAMES MAX_PLAYERS // max # names (rows) on the score screen
-#define MAX_MULTI_GAMES 4 // max # games (columns) on the score screen
+#define MAX_MULTI_GAMES 4           // max # games (columns) on the score screen
 
 //...........................................................................
 // Min value for MaxAhead, for both net & modem; only applies for
@@ -437,7 +437,7 @@ typedef struct GlobalPacketType
         } Message;
         struct
         {
-            int OneWay;             // one-way response time
+            int OneWay;                 // one-way response time
             unsigned int LobbyRevision; // revision of the lobby to start with
         } ResponseTime;
         struct

@@ -25,44 +25,44 @@
 */
 namespace PlanViewTypes
 {
-struct ViewNode
-{
-    int House;
-    TARGET Key;
-    CELL Cell;
-    COORDINATE Coord;
-};
+    struct ViewNode
+    {
+        int House;
+        TARGET Key;
+        CELL Cell;
+        COORDINATE Coord;
+    };
 
-struct ViewEdge
-{
-    int House;
-    TARGET Key1; // The lower key.
-    TARGET Key2; // The higher key.
-};
+    struct ViewEdge
+    {
+        int House;
+        TARGET Key1; // The lower key.
+        TARGET Key2; // The higher key.
+    };
 
-struct ViewUnitLine
-{
-    int House;
-    TARGET Key;
-    COORDINATE From;
-};
+    struct ViewUnitLine
+    {
+        int House;
+        TARGET Key;
+        COORDINATE From;
+    };
 
-struct PlanView
-{
-    std::vector<ViewNode> Nodes;
-    std::vector<ViewEdge> Edges;
-    std::vector<ViewUnitLine> UnitLines;
-};
+    struct PlanView
+    {
+        std::vector<ViewNode> Nodes;
+        std::vector<ViewEdge> Edges;
+        std::vector<ViewUnitLine> UnitLines;
+    };
 
-struct ViewInfo
-{
-    COORDINATE View;
-    int AbsX;
-    int AbsY;
-    int Width;
-    int Height;
-};
-}
+    struct ViewInfo
+    {
+        COORDINATE View;
+        int AbsX;
+        int AbsY;
+        int Width;
+        int Height;
+    };
+} // namespace PlanViewTypes
 
 using namespace PlanViewTypes;
 
@@ -312,11 +312,8 @@ static bool Viewable_Route(PlanRoute const& route, TechnoClass*& unit)
     return true;
 }
 
-static void Add_Edge(std::vector<ViewNode> const& nodes,
-                     std::vector<ViewEdge>& edges,
-                     int house,
-                     TARGET first,
-                     TARGET second)
+static void
+Add_Edge(std::vector<ViewNode> const& nodes, std::vector<ViewEdge>& edges, int house, TARGET first, TARGET second)
 {
     if (first == second) {
         return;
@@ -672,11 +669,8 @@ static void Mark_Line(int x1, int y1, int x2, int y2, ViewInfo const& info)
     Mark_Line_Cells(x1 + info.AbsX, y1 + info.AbsY, x2 + info.AbsX, y2 + info.AbsY);
 }
 
-static void Compute_Coverage(PlanView const& view,
-                             ViewInfo const& info,
-                             void const* shapefile,
-                             int flagWidth,
-                             int flagHeight)
+static void
+Compute_Coverage(PlanView const& view, ViewInfo const& info, void const* shapefile, int flagWidth, int flagHeight)
 {
     if (shapefile != NULL && flagWidth > 0 && flagHeight > 0) {
         for (size_t index = 0; index < view.Nodes.size(); index++) {
@@ -738,8 +732,7 @@ void Plan_View_Flag_AI(void)
 
     PlanView view;
     Build_View(view, true);
-    if (HasSelection
-        && (!Is_Own_House(SelectedHouse) || Find_Node_Index(view.Nodes, SelectedHouse, SelectedKey) < 0)) {
+    if (HasSelection && (!Is_Own_House(SelectedHouse) || Find_Node_Index(view.Nodes, SelectedHouse, SelectedKey) < 0)) {
         Plan_View_Deselect();
     }
 
@@ -858,8 +851,7 @@ bool Plan_View_Handle_Click(CELL cell, ObjectClass* object)
     }
     if (!units.empty()) {
         for (size_t index = 0; index < units.size(); index++) {
-            EventClass event(
-                EventClass::PLAN_CONNECT, TargetClass(units[index]->As_Target()), TargetClass(node.Key));
+            EventClass event(EventClass::PLAN_CONNECT, TargetClass(units[index]->As_Target()), TargetClass(node.Key));
             OutList.Add(event);
         }
         Plan_Note_Event_Sent();

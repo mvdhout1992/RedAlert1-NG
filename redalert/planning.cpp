@@ -642,8 +642,8 @@ void Plan_Load(Straw& straw)
         uint32_t committedValue = 0;
         uint32_t loopValue = 0;
         uint32_t runningValue = 0;
-        if (!straw.Get(unitValue) || !straw.Get(houseValue) || !straw.Get(orderCountValue)
-            || !straw.Get(committedValue) || !straw.Get(loopValue) || !straw.Get(runningValue)) {
+        if (!straw.Get(unitValue) || !straw.Get(houseValue) || !straw.Get(orderCountValue) || !straw.Get(committedValue)
+            || !straw.Get(loopValue) || !straw.Get(runningValue)) {
             return;
         }
         consumed += 24;
@@ -673,8 +673,7 @@ void Plan_Load(Straw& straw)
             if (!Plan_Mission_Allowed(mission)) {
                 ordersOk = false;
             }
-            if (!Is_Target_Value_Valid((TARGET)target, false)
-                || !Is_Target_Value_Valid((TARGET)destination, false)) {
+            if (!Is_Target_Value_Valid((TARGET)target, false) || !Is_Target_Value_Valid((TARGET)destination, false)) {
                 ordersOk = false;
             }
             if (Plan_Order_Key(orders[index]) == TARGET_NONE) {

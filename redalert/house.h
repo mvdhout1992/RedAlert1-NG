@@ -695,7 +695,7 @@ public:
         , DestroyedBuildings(x)
         , DestroyedVessels(x)
         , CapturedBuildings(x)
-        , TotalCrates(x) {};
+        , TotalCrates(x){};
     ~HouseClass(void);
     operator HousesType(void) const;
 

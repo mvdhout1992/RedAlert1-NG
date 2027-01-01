@@ -4144,9 +4144,8 @@ void DisplayClass::Mouse_Left_Release(CELL cell, int x, int y, ObjectClass* obje
     ** A click on the battlefield can hit a node of the player's own routes, but only while
     ** waypoint mode is on and the click is not a drag.
     */
-    bool const tactical_click = !wsmall && !IsRubberBand && !IsRepairMode && !IsSellMode
-        && IsTargettingMode == SPC_NONE && PendingObjectPtr == NULL && PendingObject == NULL
-        && !Beacon_Is_Placing();
+    bool const tactical_click = !wsmall && !IsRubberBand && !IsRepairMode && !IsSellMode && IsTargettingMode == SPC_NONE
+                                && PendingObjectPtr == NULL && PendingObject == NULL && !Beacon_Is_Placing();
     if (tactical_click && Plan_Is_Active() && Plan_View_Handle_Click(cell, object)) {
         IsTentative = false;
         return;

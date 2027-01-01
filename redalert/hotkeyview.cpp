@@ -163,8 +163,7 @@ void Hotkey_Radar_Event(void)
 
     std::chrono::steady_clock::time_point const now = std::chrono::steady_clock::now();
     int index = 0;
-    if (RadarPressed
-        && (now - RadarPressTime) <= std::chrono::milliseconds(RADAR_PRESS_TIME)) {
+    if (RadarPressed && (now - RadarPressTime) <= std::chrono::milliseconds(RADAR_PRESS_TIME)) {
         /*
         ** The shown event may have moved down the list or been replaced since.
         */

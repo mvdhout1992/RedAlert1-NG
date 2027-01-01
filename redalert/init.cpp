@@ -110,7 +110,6 @@ void Init_Random(void);
 
 #define ATTRACT_MODE_TIMEOUT 3600 // timeout for attract mode
 
-
 #ifdef FIXIT_VERSION_3
 bool Expansion_Dialog(bool bCounterstrike);
 #endif
@@ -1274,11 +1273,11 @@ bool Select_Game(bool fade)
                           MAX_MESSAGE_LENGTH - 14, // max msg length
                           7 * RESFACTOR,           // font height in pixels
                           -1,
-                          -1,                                   // x,y for edit line (appears above msgs)
-                          0,                                    // BG		1,							// enable edit overflow
-                          20,                                   // min,
-                          MAX_MESSAGE_LENGTH - 14,              //    max for trimming overflow
-                          Map.TacScreenWidth);                 // Width in pixels of buffer
+                          -1,                      // x,y for edit line (appears above msgs)
+                          0,                       // BG		1,							// enable edit overflow
+                          20,                      // min,
+                          MAX_MESSAGE_LENGTH - 14, //    max for trimming overflow
+                          Map.TacScreenWidth);     // Width in pixels of buffer
 
 #ifndef REMASTER_BUILD
     if (!gameloaded && !Session.LoadGame) {

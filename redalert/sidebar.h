@@ -121,7 +121,7 @@ public:
     virtual void Init_IO(void);                     // Inits button list
     virtual void Init_Theater(TheaterType theater); // Theater-specific inits
     void Adjust_Sidebar_Position(void);
-    void Reload_Sidebar(void);                      // Loads house-specific sidebar art
+    void Reload_Sidebar(void); // Loads house-specific sidebar art
 
     virtual void AI(KeyNumType& input, int x, int y);
     virtual void Draw_It(bool complete);

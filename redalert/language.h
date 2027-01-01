@@ -23,7 +23,7 @@
 #define TEXT_DDRAW_ERROR                                                                                               \
     "Error - Unable to allocate primary video buffer. Please check your graphics card drivers, or choose another "     \
     "game resolution in the video options."
-#define TEXT_TITLE        "Command & Conquer : Red Alert"
+#define TEXT_TITLE "Command & Conquer : Red Alert"
 #define TEXT_VIDEO_ERROR                                                                                               \
     "Error - Unable to set the video mode. The chosen game resolution may not be supported, please change it in the "  \
     "video options. Turn on Windowed mode if all resolutions fail."
@@ -76,7 +76,7 @@
 #define TEXT_DDRAW_ERROR                                                                                               \
     "Fehler - Kann primären Videopuffer nicht finden. Bitte prüfen Sie die Treiber der Grafikkarte, oder wählen Sie "  \
     "eine andere Auflösung in den Grafikoptionen."
-#define TEXT_TITLE        "Command & Conquer : Alarmstufe Rot"
+#define TEXT_TITLE "Command & Conquer : Alarmstufe Rot"
 #define TEXT_VIDEO_ERROR                                                                                               \
     "Fehler - Kann Grafikmodus nicht einstellen. Die gewählte Auflösung wird möglicherweise nicht unterstützt, bitte " \
     "ändern Sie sie in den Grafikoptionen. Schalten Sie den Fenstermodus ein, wenn keine Auflösung funktioniert."
@@ -123,7 +123,7 @@
 #define TEXT_DDRAW_ERROR                                                                                               \
     " Erreur - Impossible d'allouer le tampon vidéo principal. Veuillez vérifier les pilotes de la carte graphique, "  \
     "ou choisir une autre résolution dans les options vidéo."
-#define TEXT_TITLE        "Command & Conquer : Alerte Rouge"
+#define TEXT_TITLE "Command & Conquer : Alerte Rouge"
 #define TEXT_VIDEO_ERROR                                                                                               \
     " Erreur - Impossible d'établir le mode vidéo. La résolution choisie n'est peut-être pas supportée, veuillez la "  \
     "changer dans les options vidéo. Activez le mode fenêtré si aucune résolution ne fonctionne."

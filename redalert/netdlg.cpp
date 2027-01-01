@@ -707,11 +707,11 @@ static int Net_Join_Dialog(void)
     //------------------------------------------------------------------------
     //	Dialog & button dimensions
     //------------------------------------------------------------------------
-    int d_dialog_w = 320 * RESFACTOR;                      // dialog width
-    int d_dialog_h = 200 * RESFACTOR;                      // dialog height
+    int d_dialog_w = 320 * RESFACTOR;                                    // dialog width
+    int d_dialog_h = 200 * RESFACTOR;                                    // dialog height
     int d_dialog_x = ((320 * RESFACTOR - d_dialog_w) / 2) + HIRES_ADJ_W; // dialog x-coord
     int d_dialog_y = ((200 * RESFACTOR - d_dialog_h) / 2) + HIRES_ADJ_H; // centered y-coord
-    int d_dialog_cx = d_dialog_x + (d_dialog_w / 2);       // center x-coord
+    int d_dialog_cx = d_dialog_x + (d_dialog_w / 2);                     // center x-coord
 
     int d_txt6_h = 6 * RESFACTOR + 1; // ht of 6-pt text
     int d_margin1 = 17 * RESFACTOR;   // large margin
@@ -3411,11 +3411,11 @@ static int Net_New_Dialog(void)
     //------------------------------------------------------------------------
     //	Dialog & button dimensions
     //------------------------------------------------------------------------
-    int d_dialog_w = 320 * RESFACTOR;                      // dialog width
-    int d_dialog_h = 200 * RESFACTOR;                      // dialog height
+    int d_dialog_w = 320 * RESFACTOR;                                    // dialog width
+    int d_dialog_h = 200 * RESFACTOR;                                    // dialog height
     int d_dialog_x = ((320 * RESFACTOR - d_dialog_w) / 2) + HIRES_ADJ_W; // dialog x-coord
     int d_dialog_y = ((200 * RESFACTOR - d_dialog_h) / 2) + HIRES_ADJ_H; // centered y-coord
-    int d_dialog_cx = d_dialog_x + (d_dialog_w / 2);       // center x-coord
+    int d_dialog_cx = d_dialog_x + (d_dialog_w / 2);                     // center x-coord
 
     int d_txt6_h = 6 * RESFACTOR + 1; // ht of 6-pt text
     int d_margin1 = 5 * RESFACTOR;    // margin width/height
@@ -3526,9 +3526,9 @@ static int Net_New_Dialog(void)
     bool process = true;             // process while true
     KeyNumType input;
 
-    int transmit; // 1 = re-transmit new game options
-    bool is_starting = false;       // waiting until all players are ready to start
-    unsigned int start_timer = 0;   // when we started waiting
+    int transmit;                 // 1 = re-transmit new game options
+    bool is_starting = false;     // waiting until all players are ready to start
+    unsigned int start_timer = 0; // when we started waiting
 
     int ok_timer = 0; // for timing OK button
     int index;        // index for rejecting a player
@@ -5379,11 +5379,11 @@ static int Net_Fake_New_Dialog(void)
     //------------------------------------------------------------------------
     //	Dialog & button dimensions
     //------------------------------------------------------------------------
-    int d_dialog_w = 120 * RESFACTOR;                      // dialog width
-    int d_dialog_h = 80 * RESFACTOR;                       // dialog height
+    int d_dialog_w = 120 * RESFACTOR;                                    // dialog width
+    int d_dialog_h = 80 * RESFACTOR;                                     // dialog height
     int d_dialog_x = ((320 * RESFACTOR - d_dialog_w) / 2) + HIRES_ADJ_W; // dialog x-coord
     int d_dialog_y = ((200 * RESFACTOR - d_dialog_h) / 2) + HIRES_ADJ_H; // centered y-coord
-    int d_dialog_cx = d_dialog_x + (d_dialog_w / 2);       // center x-coord
+    int d_dialog_cx = d_dialog_x + (d_dialog_w / 2);                     // center x-coord
 
     int d_txt6_h = 6 * RESFACTOR + 1; // ht of 6-pt text
     int d_margin1 = 5 * RESFACTOR;    // margin width/height
@@ -6160,11 +6160,11 @@ static int Net_Fake_Join_Dialog(void)
     //------------------------------------------------------------------------
     //	Dialog & button dimensions
     //------------------------------------------------------------------------
-    int d_dialog_w = 120 * RESFACTOR;                      // dialog width
-    int d_dialog_h = 80 * RESFACTOR;                       // dialog height
+    int d_dialog_w = 120 * RESFACTOR;                                    // dialog width
+    int d_dialog_h = 80 * RESFACTOR;                                     // dialog height
     int d_dialog_x = ((320 * RESFACTOR - d_dialog_w) / 2) + HIRES_ADJ_W; // dialog x-coord
     int d_dialog_y = ((200 * RESFACTOR - d_dialog_h) / 2) + HIRES_ADJ_H; // centered y-coord
-    int d_dialog_cx = d_dialog_x + (d_dialog_w / 2);       // center x-coord
+    int d_dialog_cx = d_dialog_x + (d_dialog_w / 2);                     // center x-coord
 
     int d_txt6_h = 6 * RESFACTOR + 1; // ht of 6-pt text
     int d_margin1 = 5 * RESFACTOR;    // large margin

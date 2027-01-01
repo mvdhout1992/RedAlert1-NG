@@ -226,13 +226,13 @@ public:
         , Class(x)
         , Factory(x)
         , CountDown(x)
-        , PlacementDelay(x) {};
+        , PlacementDelay(x){};
 #else
     BuildingClass(NoInitClass const& x)
         : TechnoClass(x)
         , Class(x)
         , CountDown(x)
-        , PlacementDelay(x) {};
+        , PlacementDelay(x){};
 #endif
     virtual ~BuildingClass(void);
     operator StructType(void) const

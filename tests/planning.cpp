@@ -222,11 +222,8 @@ static void Test_Connect()
     */
     std::vector<PlanRoute> terminal;
     CHECK(Plan_Add_Order(terminal, 10, 1, Move_To(1), PLAN_MAX_ROUTES_PER_HOUSE));
-    CHECK(Plan_Add_Order(terminal,
-                         10,
-                         1,
-                         Order(PLAN_MISSION_GUARD_AREA, Cell_Target(2), 0),
-                         PLAN_MAX_ROUTES_PER_HOUSE));
+    CHECK(
+        Plan_Add_Order(terminal, 10, 1, Order(PLAN_MISSION_GUARD_AREA, Cell_Target(2), 0), PLAN_MAX_ROUTES_PER_HOUSE));
     CHECK(!Plan_Connect_Node(terminal, 10, 1, Cell_Target(1), PLAN_MAX_ROUTES_PER_HOUSE));
     CHECK(Plan_Find_Route(terminal, 10)->LoopStart == -1);
 
@@ -309,20 +306,12 @@ static void Test_Connect()
     CHECK(!Plan_Connect_Node(cycle, 30, 1, Cell_Target(1), PLAN_MAX_ROUTES_PER_HOUSE));
     std::vector<PlanRoute> blocked;
     CHECK(Plan_Add_Order(blocked, 40, 1, Move_To(1), PLAN_MAX_ROUTES_PER_HOUSE));
-    CHECK(Plan_Add_Order(blocked,
-                         40,
-                         1,
-                         Order(PLAN_MISSION_GUARD_AREA, Cell_Target(2), 0),
-                         PLAN_MAX_ROUTES_PER_HOUSE));
+    CHECK(Plan_Add_Order(blocked, 40, 1, Order(PLAN_MISSION_GUARD_AREA, Cell_Target(2), 0), PLAN_MAX_ROUTES_PER_HOUSE));
     /*
     ** The route that receives the orders is the one that may not end in a terminal order.
     */
     CHECK(Plan_Add_Order(blocked, 41, 1, Move_To(9), PLAN_MAX_ROUTES_PER_HOUSE));
-    CHECK(Plan_Add_Order(blocked,
-                         41,
-                         1,
-                         Order(PLAN_MISSION_ENTER, 0, Object_Target(3)),
-                         PLAN_MAX_ROUTES_PER_HOUSE));
+    CHECK(Plan_Add_Order(blocked, 41, 1, Order(PLAN_MISSION_ENTER, 0, Object_Target(3)), PLAN_MAX_ROUTES_PER_HOUSE));
     CHECK(!Plan_Connect_Node(blocked, 41, 1, Cell_Target(1), PLAN_MAX_ROUTES_PER_HOUSE));
     CHECK(Plan_Find_Route(blocked, 41)->OrderCount == 2);
 

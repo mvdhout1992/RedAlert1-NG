@@ -226,9 +226,9 @@ static bool Read_Header(CCFileClass& file, ZipEntriesType& entries, ReplayHeader
         return false;
     }
 
-    if (!Zip_Read_Entry_Start(file, *data, &header, sizeof(header)) || memcmp(header.Magic, ReplayMagic, sizeof(header.Magic)) != 0
-        || header.Version != REPLAY_VERSION || header.EventSize != sizeof(EventClass)
-        || header.PlayerSize != sizeof(NodeNameType)) {
+    if (!Zip_Read_Entry_Start(file, *data, &header, sizeof(header))
+        || memcmp(header.Magic, ReplayMagic, sizeof(header.Magic)) != 0 || header.Version != REPLAY_VERSION
+        || header.EventSize != sizeof(EventClass) || header.PlayerSize != sizeof(NodeNameType)) {
         return false;
     }
     header.ScenarioName[sizeof(header.ScenarioName) - 1] = '\0';

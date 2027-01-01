@@ -179,11 +179,11 @@ bool Receive_Remote_File(char* file_name, unsigned int file_length, int gametype
     /*
     ** Dialog & button dimensions
     */
-    int d_dialog_w = 200 * RESFACTOR;                      // dialog width
-    int d_dialog_h = 90 * RESFACTOR;                       // dialog height
+    int d_dialog_w = 200 * RESFACTOR;                                    // dialog width
+    int d_dialog_h = 90 * RESFACTOR;                                     // dialog height
     int d_dialog_x = ((320 * RESFACTOR - d_dialog_w) / 2) + HIRES_ADJ_W; // dialog x-coord
     int d_dialog_y = ((200 * RESFACTOR - d_dialog_h) / 2) + HIRES_ADJ_H; // centered y-coord
-    int d_dialog_cx = d_dialog_x + (d_dialog_w / 2);       // center x-coord
+    int d_dialog_cx = d_dialog_x + (d_dialog_w / 2);                     // center x-coord
 
     int d_margin1 = 10;
     int d_txt6_h = 15;
@@ -460,11 +460,11 @@ bool Send_Remote_File(char* file_name, int gametype)
     */
     int factor = (SeenBuff.Get_Width() == 320) ? 1 : 2;
 
-    int d_dialog_w = 240 * factor;                      // dialog width
-    int d_dialog_h = 90 * factor;                       // dialog height
+    int d_dialog_w = 240 * factor;                                    // dialog width
+    int d_dialog_h = 90 * factor;                                     // dialog height
     int d_dialog_x = ((320 * factor - d_dialog_w) / 2) + HIRES_ADJ_W; // dialog x-coord
     int d_dialog_y = ((200 * factor - d_dialog_h) / 2) + HIRES_ADJ_H; // centered y-coord
-    int d_dialog_cx = d_dialog_x + (d_dialog_w / 2);    // center x-coord
+    int d_dialog_cx = d_dialog_x + (d_dialog_w / 2);                  // center x-coord
 
     int d_margin1 = 10;
     int d_txt6_h = 15;

@@ -373,8 +373,8 @@ private:
 
     static bool Is_Animated(int color)
     {
-        return ((color >= CYCLE_COLOR_START && color < CYCLE_COLOR_START + CYCLE_COLOR_COUNT)
-                || color == CC_EMBER_COLOR || color == CC_PULSE_COLOR);
+        return ((color >= CYCLE_COLOR_START && color < CYCLE_COLOR_START + CYCLE_COLOR_COUNT) || color == CC_EMBER_COLOR
+                || color == CC_PULSE_COLOR);
     }
 
     static void
@@ -412,8 +412,8 @@ void ZoomScalerClass::Set_Palette(PaletteClass const& palette)
         for (int gun = 0; gun < 3; gun++) {
             Gun[index][gun] = guns[index * 3 + gun] & 0x3F;
         }
-        Packed[index] = ((unsigned long long)Gun[index][0] << 32) | ((unsigned long long)Gun[index][1] << 16)
-                        | Gun[index][2];
+        Packed[index] =
+            ((unsigned long long)Gun[index][0] << 32) | ((unsigned long long)Gun[index][1] << 16) | Gun[index][2];
         Animated[index] = Is_Animated(index);
     }
     Lookup.assign(1 << 18, -1);
@@ -519,8 +519,8 @@ void ZoomScalerClass::Reduce(unsigned char const* source,
                     sum += Packed[rows[row][taps[column]]] * (_weights[row] * _weights[column] * 16);
                 }
             }
-            unsigned rgb = ((unsigned)(sum >> 28) & 0x3F000) | ((unsigned)(sum >> 18) & 0xFC0)
-                           | ((unsigned)(sum >> 8) & 0x3F);
+            unsigned rgb =
+                ((unsigned)(sum >> 28) & 0x3F000) | ((unsigned)(sum >> 18) & 0xFC0) | ((unsigned)(sum >> 8) & 0x3F);
             short color = Lookup[rgb];
             out[x] = color >= 0 ? (unsigned char)color : Closest(rgb);
         }
@@ -568,8 +568,8 @@ void ZoomScalerClass::Scale(unsigned char const* source,
             /*
             ** Water and other animated colors have to stay as they are to remain animated.
             */
-            int nearest = (bottom * 2 >= WEIGHT_ONE) ? (right * 2 >= WEIGHT_ONE ? d : c)
-                                                     : (right * 2 >= WEIGHT_ONE ? b : a);
+            int nearest =
+                (bottom * 2 >= WEIGHT_ONE) ? (right * 2 >= WEIGHT_ONE ? d : c) : (right * 2 >= WEIGHT_ONE ? b : a);
             if (Animated[nearest]) {
                 out[x] = nearest;
                 continue;
@@ -578,8 +578,8 @@ void ZoomScalerClass::Scale(unsigned char const* source,
             int left = WEIGHT_ONE - right;
             unsigned long long sum = Packed[a] * (top * left) + Packed[b] * (top * right) + Packed[c] * (bottom * left)
                                      + Packed[d] * (bottom * right) + 0x008000800080ULL;
-            unsigned rgb = ((unsigned)(sum >> 28) & 0x3F000) | ((unsigned)(sum >> 18) & 0xFC0)
-                           | ((unsigned)(sum >> 8) & 0x3F);
+            unsigned rgb =
+                ((unsigned)(sum >> 28) & 0x3F000) | ((unsigned)(sum >> 18) & 0xFC0) | ((unsigned)(sum >> 8) & 0x3F);
             short color = Lookup[rgb];
             out[x] = color >= 0 ? (unsigned char)color : Closest(rgb);
         }

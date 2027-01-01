@@ -108,12 +108,10 @@ void Update_Hosted_Lobby()
     settings.Starts = 0;
     settings.Seed = Seed;
     settings.Credits = Session.Options.Credits;
-    settings.Options = (Session.Options.Bases ? LOBBY_BASES : 0)
-                       | (Session.Options.Tiberium ? LOBBY_ORE_REGENERATES : 0)
-                       | (Session.Options.Goodies ? LOBBY_CRATES : 0)
-                       | (Special.IsCaptureTheFlag ? LOBBY_CAPTURE_THE_FLAG : 0)
-                       | (Special.IsShadowGrow ? LOBBY_SHROUD_REGROWS : 0)
-                       | (bAftermathMultiplayer ? LOBBY_AFTERMATH : 0);
+    settings.Options =
+        (Session.Options.Bases ? LOBBY_BASES : 0) | (Session.Options.Tiberium ? LOBBY_ORE_REGENERATES : 0)
+        | (Session.Options.Goodies ? LOBBY_CRATES : 0) | (Special.IsCaptureTheFlag ? LOBBY_CAPTURE_THE_FLAG : 0)
+        | (Special.IsShadowGrow ? LOBBY_SHROUD_REGROWS : 0) | (bAftermathMultiplayer ? LOBBY_AFTERMATH : 0);
     settings.Special = Special.Bitfield;
     settings.Version = VerNum.Get_Clipped_Version();
     settings.TechLevel = Bound((int)BuildLevel, 1, MPLAYER_BUILD_LEVEL_MAX);

@@ -612,11 +612,11 @@ int Surrender_Dialog(int text)
     //	Dialog & button dimensions
     //------------------------------------------------------------------------
 
-    int D_DIALOG_W = 240 * RESFACTOR;                      // dialog width
-    int D_DIALOG_H = 63 * RESFACTOR;                       // dialog height
+    int D_DIALOG_W = 240 * RESFACTOR;                                    // dialog width
+    int D_DIALOG_H = 63 * RESFACTOR;                                     // dialog height
     int D_DIALOG_X = ((320 * RESFACTOR - D_DIALOG_W) / 2) + HIRES_ADJ_W; // centered x-coord
     int D_DIALOG_Y = ((200 * RESFACTOR - D_DIALOG_H) / 2) + HIRES_ADJ_H; // centered y-coord
-    int D_DIALOG_CX = D_DIALOG_X + (D_DIALOG_W / 2);       // coord of x-center
+    int D_DIALOG_CX = D_DIALOG_X + (D_DIALOG_W / 2);                     // coord of x-center
 
     int D_TXT6_H = 7 * RESFACTOR;     // ht of 6-pt text
     int D_MARGIN = 5 * RESFACTOR;     // margin width/height
@@ -815,11 +815,11 @@ int Abort_Dialog(void)
     //	Dialog & button dimensions
     //------------------------------------------------------------------------
 
-    int D_DIALOG_W = 170 * RESFACTOR;                      // dialog width
-    int D_DIALOG_H = 63 * RESFACTOR;                       // dialog height
+    int D_DIALOG_W = 170 * RESFACTOR;                                    // dialog width
+    int D_DIALOG_H = 63 * RESFACTOR;                                     // dialog height
     int D_DIALOG_X = ((320 * RESFACTOR - D_DIALOG_W) / 2) + HIRES_ADJ_W; // centered x-coord
     int D_DIALOG_Y = ((200 * RESFACTOR - D_DIALOG_H) / 2) + HIRES_ADJ_H; // centered y-coord
-    int D_DIALOG_CX = D_DIALOG_X + (D_DIALOG_W / 2);       // coord of x-center
+    int D_DIALOG_CX = D_DIALOG_X + (D_DIALOG_W / 2);                     // coord of x-center
 
     int D_TXT6_H = 7 * RESFACTOR;     // ht of 6-pt text
     int D_MARGIN = 5 * RESFACTOR;     // margin width/height

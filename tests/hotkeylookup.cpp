@@ -172,11 +172,7 @@ static void Test_Find_Hotkey()
     CHECK(!is_shift);
     CHECK(Find_Hotkey((KeyNumType)(KN_A | WWKEY_VK_BIT), TestKeys, is_shift, TestInfo, TEST_COUNT) == TEST_A);
     CHECK(!is_shift);
-    CHECK(Find_Hotkey((KeyNumType)(KN_A | KN_SHIFT_BIT | WWKEY_VK_BIT),
-                      TestKeys,
-                      is_shift,
-                      TestInfo,
-                      TEST_COUNT)
+    CHECK(Find_Hotkey((KeyNumType)(KN_A | KN_SHIFT_BIT | WWKEY_VK_BIT), TestKeys, is_shift, TestInfo, TEST_COUNT)
           == TEST_SHIFT_A);
     CHECK(!is_shift);
 
@@ -213,11 +209,7 @@ static void Test_Find_Hotkey()
     CHECK(!is_shift);
     CHECK(Find_Hotkey((KeyNumType)(KN_C | KN_SHIFT_BIT), TestKeys, is_shift, TestInfo, TEST_COUNT) == TEST_C);
     CHECK(is_shift);
-    CHECK(Find_Hotkey((KeyNumType)(KN_C | KN_SHIFT_BIT | WWKEY_VK_BIT),
-                      TestKeys,
-                      is_shift,
-                      TestInfo,
-                      TEST_COUNT)
+    CHECK(Find_Hotkey((KeyNumType)(KN_C | KN_SHIFT_BIT | WWKEY_VK_BIT), TestKeys, is_shift, TestInfo, TEST_COUNT)
           == TEST_C);
     CHECK(is_shift);
     CHECK(Find_Hotkey((KeyNumType)(KN_A | KN_SHIFT_BIT), TestKeys, is_shift, TestInfo, TEST_COUNT) == TEST_SHIFT_A);
@@ -227,9 +219,8 @@ static void Test_Find_Hotkey()
 static void Test_Release()
 {
     CHECK(Is_Hotkey_Release((KeyNumType)(KN_A | KN_RLSE_BIT), KN_A));
-    CHECK(Is_Hotkey_Release(
-        (KeyNumType)(KN_A | KN_RLSE_BIT | KN_SHIFT_BIT | KN_CTRL_BIT | KN_ALT_BIT | WWKEY_VK_BIT),
-        KN_A));
+    CHECK(Is_Hotkey_Release((KeyNumType)(KN_A | KN_RLSE_BIT | KN_SHIFT_BIT | KN_CTRL_BIT | KN_ALT_BIT | WWKEY_VK_BIT),
+                            KN_A));
     CHECK(Is_Hotkey_Release((KeyNumType)(KN_A | KN_RLSE_BIT), (KeyNumType)(KN_A | KN_SHIFT_BIT)));
     CHECK(!Is_Hotkey_Release(KN_A, KN_A));
     CHECK(!Is_Hotkey_Release((KeyNumType)(KN_B | KN_RLSE_BIT), KN_A));

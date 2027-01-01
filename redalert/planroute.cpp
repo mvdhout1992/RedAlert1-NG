@@ -11,6 +11,7 @@
 // with this program. If not, see https://github.com/electronicarts/CnC_Remastered_Collection
 
 #include "planroute.h"
+#include <stddef.h>
 
 PlanRoute::PlanRoute()
     : Unit(0)
@@ -150,11 +151,7 @@ bool Plan_Route_Add_Order(PlanRoute& route, PlanOrder const& order)
     return true;
 }
 
-bool Plan_Add_Order(std::vector<PlanRoute>& routes,
-                    int unit,
-                    int house,
-                    PlanOrder order,
-                    int max_routes)
+bool Plan_Add_Order(std::vector<PlanRoute>& routes, int unit, int house, PlanOrder order, int max_routes)
 {
     order.Mission = Plan_Normalize_Mission(order.Mission);
     if (!Plan_Mission_Allowed(order.Mission)) {

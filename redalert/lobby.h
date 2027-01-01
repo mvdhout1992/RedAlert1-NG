@@ -18,7 +18,7 @@ enum
     LOBBY_COUNTRIES = 8,
     LOBBY_COLORS = 16,
     LOBBY_TEAMS = 4,
-    LOBBY_RANDOM = -1,  // A country, color or start position that is picked when the game starts.
+    LOBBY_RANDOM = -1, // A country, color or start position that is picked when the game starts.
     LOBBY_NO_TEAM = -1,
 
     LOBBY_DESCRIPTION_MAX = 44,

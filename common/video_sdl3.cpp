@@ -810,11 +810,8 @@ public:
         int width = layer.PictureWidth + 2;
         int height = layer.PictureHeight + 2;
         if (!Fit_Texture(picture, SDL_PIXELFORMAT_INDEX8, SDL_TEXTUREACCESS_STREAMING, width, height)
-            || !Fit_Texture(overlay,
-                            SDL_PIXELFORMAT_ARGB8888,
-                            SDL_TEXTUREACCESS_STREAMING,
-                            layer.Area.Width,
-                            layer.Area.Height)) {
+            || !Fit_Texture(
+                overlay, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, layer.Area.Width, layer.Area.Height)) {
             return Fail();
         }
 
@@ -898,8 +895,7 @@ public:
         SDL_SetTextureBlendMode(overlay, SDL_BLENDMODE_BLEND);
         for (const SDL_Rect& part : parts) {
             SDL_FRect from = {(float)part.x, (float)part.y, (float)part.w, (float)part.h};
-            SDL_FRect to = {
-                dest.x + part.x * scale_x, dest.y + part.y * scale_y, part.w * scale_x, part.h * scale_y};
+            SDL_FRect to = {dest.x + part.x * scale_x, dest.y + part.y * scale_y, part.w * scale_x, part.h * scale_y};
             SDL_RenderTexture(renderer, overlay, &from, &to);
         }
         SDL_SetRenderClipRect(renderer, nullptr);
@@ -1045,8 +1041,7 @@ private:
             return false;
         }
 
-        const unsigned char* pixels =
-            (const unsigned char*)frame->pixels + (area.Y + shift) * frame->pitch + area.X;
+        const unsigned char* pixels = (const unsigned char*)frame->pixels + (area.Y + shift) * frame->pitch + area.X;
         const unsigned char* original = copy.data();
 
         Uint32 colors[256];

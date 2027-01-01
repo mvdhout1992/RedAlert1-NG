@@ -137,12 +137,8 @@ static void Select_List(DynamicVectorClass<ObjectClass*>& list, bool additive)
 static void Selection_Message(int count, bool whole_map)
 {
     char text[80];
-    snprintf(text,
-             sizeof(text),
-             "%d unit%s selected on the %s",
-             count,
-             count == 1 ? "" : "s",
-             whole_map ? "map" : "screen");
+    snprintf(
+        text, sizeof(text), "%d unit%s selected on the %s", count, count == 1 ? "" : "s", whole_map ? "map" : "screen");
     Hotkey_Message(text);
 }
 
@@ -618,8 +614,7 @@ void Hotkey_Cheer_Execute(HouseClass* house)
     }
     for (int index = 0; index < Infantry.Count(); index++) {
         InfantryClass* infantry = Infantry.Ptr(index);
-        if (infantry == NULL || !infantry->IsActive || infantry->IsInLimbo
-            || (HouseClass*)infantry->House != house) {
+        if (infantry == NULL || !infantry->IsActive || infantry->IsInLimbo || (HouseClass*)infantry->House != house) {
             continue;
         }
         if (infantry->Strength <= 0 || Target_Legal(infantry->NavCom) || Target_Legal(infantry->TarCom)) {

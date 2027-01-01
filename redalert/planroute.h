@@ -108,11 +108,7 @@ bool Plan_Route_Add_Order(PlanRoute& route, PlanOrder const& order);
 /*
 ** Route list operations. max_routes is the limit of routes per house.
 */
-bool Plan_Add_Order(std::vector<PlanRoute>& routes,
-                    int unit,
-                    int house,
-                    PlanOrder order,
-                    int max_routes);
+bool Plan_Add_Order(std::vector<PlanRoute>& routes, int unit, int house, PlanOrder order, int max_routes);
 bool Plan_Connect_Node(std::vector<PlanRoute>& routes, int unit, int house, int key, int max_routes);
 void Plan_Commit_Orders(std::vector<PlanRoute>& routes, int house);
 

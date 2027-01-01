@@ -669,8 +669,8 @@ void OptionsClass::Load_Settings(void)
     ** constructed before the table in another file is.
     */
     for (int i = 0; i < HOTKEY_COUNT; i++) {
-        HotkeyKeys[i] = (KeyNumType)(ini.Get_Int(HotkeyName, HotkeyTable[i].IniName, HotkeyTable[i].Default)
-                                     & ~WWKEY_VK_BIT);
+        HotkeyKeys[i] =
+            (KeyNumType)(ini.Get_Int(HotkeyName, HotkeyTable[i].IniName, HotkeyTable[i].Default) & ~WWKEY_VK_BIT);
     }
 
     KeyForceMove1 = (KeyNumType)(KeyForceMove1 & ~WWKEY_VK_BIT);

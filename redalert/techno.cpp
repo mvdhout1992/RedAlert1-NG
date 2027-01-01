@@ -5577,8 +5577,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
                 **	Never recruit sticky guard units to defend a base.
                 */
                 if (!unit->Is_Weapon_Equipped()
-                    || (!(unit->Mission >= 0 && MissionControl[unit->Mission].IsRecruitable)
-                        && Uses_Solo_Logic()))
+                    || (!(unit->Mission >= 0 && MissionControl[unit->Mission].IsRecruitable) && Uses_Solo_Logic()))
                     continue;
 
                 /*
@@ -5773,9 +5772,8 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
         **	is, unless it is owned by the computer. Normally, Tanya can't do anything substantial to a building
         **	except to blow it up.
         */
-        if ((House->IsHuman || (Uses_Solo_Logic() && House->IsPlayerControl))
-            && source->What_Am_I() == RTTI_BUILDING && What_Am_I() == RTTI_INFANTRY
-            && ((InfantryTypeClass const*)ttype)->IsBomber) {
+        if ((House->IsHuman || (Uses_Solo_Logic() && House->IsPlayerControl)) && source->What_Am_I() == RTTI_BUILDING
+            && What_Am_I() == RTTI_INFANTRY && ((InfantryTypeClass const*)ttype)->IsBomber) {
             return (false);
         }
 

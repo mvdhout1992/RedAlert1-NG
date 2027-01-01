@@ -99,10 +99,10 @@ unsigned char EventClass::EventLength[EventClass::LAST_EVENT] = {
     0,                                         //	PROPOSE_DRAW
     0,                                         //	RETRACT_DRAW
 #endif
-    size_of(EventClass, Data.General),   // REMOVE_PLAYER
-    0,                                   // CHEER
-    size_of(EventClass, Data.SellCell),  // BEACON_PLACE
-    size_of(EventClass, Data.SellCell),  // BEACON_DELETE
+    size_of(EventClass, Data.General),     // REMOVE_PLAYER
+    0,                                     // CHEER
+    size_of(EventClass, Data.SellCell),    // BEACON_PLACE
+    size_of(EventClass, Data.SellCell),    // BEACON_DELETE
     size_of(EventClass, Data.MegaMission), // PLAN_ORDER
     size_of(EventClass, Data.NavCom),      // PLAN_CONNECT
     size_of(EventClass, Data.Target),      // PLAN_DELETE
@@ -110,21 +110,15 @@ unsigned char EventClass::EventLength[EventClass::LAST_EVENT] = {
 };
 
 const char* EventClass::EventNames[EventClass::LAST_EVENT] = {
-    "EMPTY",         "ALLY",          "MEGAMISSION",  "MEGAMISSION_F", "IDLE",      "SCATTER",  "DESTRUCT",
-    "DEPLOY",        "PLACE",         "OPTIONS",      "GAMESPEED",     "PRODUCE",   "SUSPEND",  "ABANDON",
-    "PRIMARY",       "SPECIAL_PLACE", "EXIT",         "ANIMATION",     "REPAIR",    "SELL",     "SELLCELL",
-    "SPECIAL",       "FRAMESYNC",     "MESSAGE",      "RESPONSE_TIME", "FRAMEINFO", "SAVEGAME", "ARCHIVE",
+    "EMPTY",         "ALLY",          "MEGAMISSION",  "MEGAMISSION_F", "IDLE",       "SCATTER",      "DESTRUCT",
+    "DEPLOY",        "PLACE",         "OPTIONS",      "GAMESPEED",     "PRODUCE",    "SUSPEND",      "ABANDON",
+    "PRIMARY",       "SPECIAL_PLACE", "EXIT",         "ANIMATION",     "REPAIR",     "SELL",         "SELLCELL",
+    "SPECIAL",       "FRAMESYNC",     "MESSAGE",      "RESPONSE_TIME", "FRAMEINFO",  "SAVEGAME",     "ARCHIVE",
     "ADDPLAYER",     "TIMING",        "PROCESS_TIME",
 #ifdef FIXIT_VERSION_3 //	Stalemate games.
     "PROPOSE_DRAW",  "RETRACT_DRAW",
 #endif
-    "REMOVE_PLAYER",
-    "CHEER",
-    "BEACON_PLACE",
-    "BEACON_DELETE",
-    "PLAN_ORDER",
-    "PLAN_CONNECT",
-    "PLAN_DELETE",
+    "REMOVE_PLAYER", "CHEER",         "BEACON_PLACE", "BEACON_DELETE", "PLAN_ORDER", "PLAN_CONNECT", "PLAN_DELETE",
     "PLAN_COMMIT",
 };
 

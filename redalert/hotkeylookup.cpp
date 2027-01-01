@@ -38,11 +38,7 @@ HotkeyType Find_Hotkey(KeyNumType input, KeyNumType const* keys, bool& is_shift)
     return Find_Hotkey(input, keys, is_shift, HotkeyTable, HOTKEY_COUNT);
 }
 
-HotkeyType Find_Hotkey(KeyNumType input,
-                       KeyNumType const* keys,
-                       bool& is_shift,
-                       HotkeyInfo const* info,
-                       int count)
+HotkeyType Find_Hotkey(KeyNumType input, KeyNumType const* keys, bool& is_shift, HotkeyInfo const* info, int count)
 {
     input = (KeyNumType)(input & ~WWKEY_VK_BIT);
     is_shift = false;

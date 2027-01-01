@@ -62,11 +62,7 @@ extern HotkeyInfo const HotkeyTable[HOTKEY_COUNT];
 ** Finds the hotkey of an event. is_shift is set if it matched through the Shift variant of a row.
 */
 HotkeyType Find_Hotkey(KeyNumType input, KeyNumType const* keys, bool& is_shift);
-HotkeyType Find_Hotkey(KeyNumType input,
-                       KeyNumType const* keys,
-                       bool& is_shift,
-                       HotkeyInfo const* info,
-                       int count);
+HotkeyType Find_Hotkey(KeyNumType input, KeyNumType const* keys, bool& is_shift, HotkeyInfo const* info, int count);
 
 /*
 ** Is this the release of the key of a binding? The modifiers don't matter, because they can be

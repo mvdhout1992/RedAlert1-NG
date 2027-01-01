@@ -537,7 +537,7 @@ bool LobbyClass::Is_Valid() const
         return false;
     }
     for (char const* ptr = Current.Filename; *ptr != '\0'; ptr++) {
-        if ((unsigned char)*ptr < ' ' || strchr("\\/:*?\"<>|", *ptr) != NULL) {
+        if ((unsigned char)*ptr <= ' ' || strchr("\\/:*?\"<>|", *ptr) != NULL) {
             return false;
         }
     }
