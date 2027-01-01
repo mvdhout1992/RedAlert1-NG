@@ -74,6 +74,7 @@
  *   SidebarClass::Zoom_Mode_Control -- Handles the zoom mode toggle operation.                *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
+#include "classic-settings.h"
 #include "function.h"
 #include "hotkeys.h"
 #include "spawner.h"
@@ -883,7 +884,7 @@ static void Draw_Live_Statistics(void)
     for (int i = 0; i < Session.MaxPlayers && i < MAX_PLAYERS; i++) {
         HousesType house = (HousesType)(HOUSE_MULTI1 + i);
         HouseClass* hptr = HouseClass::As_Pointer(house);
-        if (hptr != NULL && !Spawner.Is_Spectator(house)) {
+        if (Classic_Spectator_Stat_Entry(hptr != NULL, Spawner.Is_Spectator(house))) {
             players[count++] = hptr;
         }
     }
@@ -896,7 +897,8 @@ static void Draw_Live_Statistics(void)
     }
     LogicPage->Fill_Rect(left, top, right, LAYOUT_HEIGHT - 1, BLACK);
 
-    if (Settings.Options.SpectatorCards) {
+    ClassicSpectatorView const view = Classic_Spectator_View(Settings.Options.SpectatorCards, Settings.Options.SpectatorTypes);
+    if (view == CLASSIC_SPECTATOR_CARDS) {
         /*
         ** One card per player: name, units alive, units killed and destroyed buildings.
         ** The counts are by category in the order Vehicle/Infantry/Building/Aircraft.
@@ -950,7 +952,7 @@ static void Draw_Live_Statistics(void)
             Fancy_Text_Print(line, left + RESFACTOR, y, color, TBLACK, text_style);
             y += row_height;
         }
-    } else if (Settings.Options.SpectatorTypes) {
+    } else if (view == CLASSIC_SPECTATOR_TYPES) {
         /*
         ** Per-unit-type view, opt-in locally and only drawn for spectators. Every player
         ** gets a name line followed by one line per fielded or lost unit type. If the
@@ -1019,17 +1021,11 @@ static void Draw_Live_Statistics(void)
                 HouseClass* hptr = players[i];
                 char totals[64];
                 if (list == 0) {
-                    snprintf(totals, sizeof(totals), "%d/%d/%d/%d",
-                             hptr->UnitTotals.Get_Grand_Total(),
-                             hptr->InfantryTotals.Get_Grand_Total(),
-                             hptr->BuildingTotals.Get_Grand_Total(),
-                             hptr->AircraftTotals.Get_Grand_Total());
+                    int counts[CLASSIC_SPECTATOR_CATEGORY_COUNT] = {hptr->UnitTotals.Get_Grand_Total(), hptr->InfantryTotals.Get_Grand_Total(), hptr->BuildingTotals.Get_Grand_Total(), hptr->AircraftTotals.Get_Grand_Total()};
+                    Classic_Spectator_Category_Line(totals, sizeof(totals), counts);
                 } else {
-                    snprintf(totals, sizeof(totals), "%d/%d/%d/%d",
-                             hptr->DestroyedUnits.Get_Grand_Total(),
-                             hptr->DestroyedInfantry.Get_Grand_Total(),
-                             hptr->DestroyedBuildings.Get_Grand_Total(),
-                             hptr->DestroyedAircraft.Get_Grand_Total());
+                    int counts[CLASSIC_SPECTATOR_CATEGORY_COUNT] = {hptr->DestroyedUnits.Get_Grand_Total(), hptr->DestroyedInfantry.Get_Grand_Total(), hptr->DestroyedBuildings.Get_Grand_Total(), hptr->DestroyedAircraft.Get_Grand_Total()};
+                    Classic_Spectator_Category_Line(totals, sizeof(totals), counts);
                 }
                 RemapControlType* color = hptr->IsDefeated ? &GreyScheme : &ColorRemaps[hptr->Text_Color()];
                 TextPrintType const row_style = hptr->IsDefeated ? style : style | TPF_USE_GRAD_PAL;

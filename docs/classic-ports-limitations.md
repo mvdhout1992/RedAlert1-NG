@@ -201,8 +201,14 @@ missing work from a testing gap; where the reason is not recorded it is marked u
   Reason: preserve classic display and save/network compatibility. The checklist labels
   the row implemented, but P018 is in this review set; live spectator coverage is a
   testing gap.
-- **Next action/test:** compare the default panel and `SpectatorTypes=yes` for all four
-  categories and each player, and verify no save or network change. See
+- **Test coverage and gaps:** `tests/classicsettings.cpp` (`TestSpectatorAndColors`) now
+  exercises the production helpers: the compact panel is the default, `SpectatorTypes`
+  and `SpectatorCards` select their views (cards win when both are set), spectator
+  houses are skipped from the player list, and the Vehicle/Infantry/Building/Aircraft
+  owned and killed breakdown order is formatted as expected. These helpers only choose
+  the view and format existing counters, so no save or network layout changed. Not
+  covered: on-screen rendering, every player/category combination in a live spectator
+  game, and a save/replay check with the option on. See
   [ports-observer.md](ports-observer.md).
 
 ### P084 - Extra colors (partial)
@@ -213,8 +219,13 @@ missing work from a testing gap; where the reason is not recorded it is marked u
   `PCOLOR_COUNT`, remap fields, lobby player messages and replay player blocks all assume
   the existing eight-color numbering and 16-player wire format, so 18 simultaneous colors
   were not implemented. Reason: avoid breaking compatibility.
-- **Next action/test:** test ramps, minimap, lobby and replay playback with the option off
-  and on; independent colors would need a versioned save/wire design first. See
+- **Test coverage and gaps:** `tests/classicsettings.cpp` (`TestSpectatorAndColors`) now
+  exercises the production helpers: with `ExtraMapColors` off every color keeps its
+  classic ramp and `TrueGray`/`DirtyGreen` names are ignored; with it on only the White
+  and Bright Green rows switch to True Gray and Dirty Green, the name spellings map to
+  those two existing colors, and unknown names fall through to the normal `Color`
+  number. Not covered: rendered ramps, minimap, lobby and replay playback with the
+  option on; independent colors would need a versioned save/wire design first. See
   [ports-visual.md](ports-visual.md) and [classic-ports.md](classic-ports.md).
 
 ## AI and combat

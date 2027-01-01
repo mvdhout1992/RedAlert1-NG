@@ -11,8 +11,57 @@ static void Check(bool actual, bool expected, const char* name)
     }
 }
 
+static void CheckInt(int actual, int expected, const char* name)
+{
+    if (actual != expected) {
+        std::printf("FAIL %s: got %d expected %d\n", name, actual, expected);
+        failures++;
+    }
+}
+
+static void TestSpectatorAndColors()
+{
+    // P018: classic compact panel is the default; each extra view is opt-in; cards win.
+    CheckInt(Classic_Spectator_View(false, false), CLASSIC_SPECTATOR_COMPACT, "stats default compact");
+    CheckInt(Classic_Spectator_View(false, true), CLASSIC_SPECTATOR_TYPES, "stats types on");
+    CheckInt(Classic_Spectator_View(true, false), CLASSIC_SPECTATOR_CARDS, "stats cards on");
+    CheckInt(Classic_Spectator_View(true, true), CLASSIC_SPECTATOR_CARDS, "stats cards precedence");
+    // Spectator houses are skipped in the statistics list; existing players are kept.
+    Check(Classic_Spectator_Stat_Entry(true, false), true, "stats player listed");
+    Check(Classic_Spectator_Stat_Entry(true, true), false, "stats spectator skipped");
+    Check(Classic_Spectator_Stat_Entry(false, false), false, "stats missing house");
+    // Breakdown order is Vehicle/Infantry/Building/Aircraft for owned and killed counts.
+    {
+        int const owned[CLASSIC_SPECTATOR_CATEGORY_COUNT] = {1, 2, 3, 4};
+        int const killed[CLASSIC_SPECTATOR_CATEGORY_COUNT] = {5, 6, 7, 8};
+        char line[64];
+        Classic_Spectator_Category_Line(line, sizeof(line), owned);
+        Check(strcmp(line, "1/2/3/4") == 0, true, "stats owned breakdown order");
+        Classic_Spectator_Category_Line(line, sizeof(line), killed);
+        Check(strcmp(line, "5/6/7/8") == 0, true, "stats killed breakdown order");
+    }
+    // P084: extra ramps replace only White and Bright Green, and only when enabled.
+    int const white = 0;
+    int const bright_green = 3;
+    for (int row = 0; row < 8; row++) {
+        CheckInt(Classic_Extra_Color_Ramp(row, false, white, bright_green), 0, "ramp classic off");
+        int const expected = row == white ? 1 : (row == bright_green ? 2 : 0);
+        CheckInt(Classic_Extra_Color_Ramp(row, true, white, bright_green), expected, "ramp extra on");
+    }
+    // Color names from scenario/house INI apply only with ExtraMapColors enabled.
+    CheckInt(Classic_Extra_Color_Name(white, bright_green, false, "TrueGray"), -1, "name off TrueGray");
+    CheckInt(Classic_Extra_Color_Name(white, bright_green, false, "Dirty Green"), -1, "name off DirtyGreen");
+    CheckInt(Classic_Extra_Color_Name(white, bright_green, true, "TrueGray"), white, "name TrueGray");
+    CheckInt(Classic_Extra_Color_Name(white, bright_green, true, "True Grey"), white, "name True Grey");
+    CheckInt(Classic_Extra_Color_Name(white, bright_green, true, "TrueGrey"), white, "name TrueGrey");
+    CheckInt(Classic_Extra_Color_Name(white, bright_green, true, "DirtyGreen"), bright_green, "name DirtyGreen");
+    CheckInt(Classic_Extra_Color_Name(white, bright_green, true, "Dirty Green"), bright_green, "name Dirty Green");
+    CheckInt(Classic_Extra_Color_Name(white, bright_green, true, "Red"), -1, "name unknown");
+}
+
 int main()
 {
+    TestSpectatorAndColors();
     // P001: expansion switches, absent -> classic default true.
     {
         INIClass ini;

@@ -54,6 +54,7 @@
  *   Load_Prolog_Page -- Loads the special pre-prolog "please wait" page.                      *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
+#include "classic-settings.h"
 #include "function.h"
 #include "spawner.h"
 #include "settings.h"
@@ -2159,12 +2160,15 @@ static void Add_Extra_Color_Ramps(GraphicViewPortClass& page)
     }
     for (int row = PCOLOR_WHITE; row < PCOLOR_TYPE; row++) {
         unsigned char const* ramp = ExtraColorRamps[row - PCOLOR_WHITE];
-        if (Settings.Options.ExtraMapColors) {
-            if (row == PCOLOR_WHITE) {
+        switch (Classic_Extra_Color_Ramp(row, Settings.Options.ExtraMapColors, PCOLOR_WHITE, PCOLOR_BRIGHT_GREEN)) {
+            case 1:
                 ramp = TrueGrayRamp;
-            } else if (row == PCOLOR_BRIGHT_GREEN) {
+                break;
+            case 2:
                 ramp = DirtyGreenRamp;
-            }
+                break;
+            default:
+                break;
         }
         for (int x = 0; x < 16; x++) {
             page.Put_Pixel(x, row, ramp[x]);

@@ -130,6 +130,7 @@
  *   HouseClass::Random_Cell_In_Zone -- Find a (technically) legal cell in the zone specified. *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
+#include "classic-settings.h"
 #include "function.h"
 #include "common/settings.h"
 #include "hotkeys.h"
@@ -7795,16 +7796,12 @@ int HouseClass::Get_Quantity(StructType building)
 */
 static bool Map_Color_Name(char const* name, PlayerColorType& color)
 {
-    if (!stricmp(name, "TrueGray") || !stricmp(name, "True Gray")
-        || !stricmp(name, "TrueGrey") || !stricmp(name, "True Grey")) {
-        color = PCOLOR_WHITE;
-        return true;
+    int const named = Classic_Extra_Color_Name(PCOLOR_WHITE, PCOLOR_BRIGHT_GREEN, Settings.Options.ExtraMapColors, name);
+    if (named < 0) {
+        return false;
     }
-    if (!stricmp(name, "DirtyGreen") || !stricmp(name, "Dirty Green")) {
-        color = PCOLOR_BRIGHT_GREEN;
-        return true;
-    }
-    return false;
+    color = (PlayerColorType)named;
+    return true;
 }
 
 /***********************************************************************************************
