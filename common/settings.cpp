@@ -34,6 +34,7 @@ SettingsClass::SettingsClass()
     Options.UseDOSInterfaceMod = false;
     Options.ExtendedMissionMenu = false;
     Options.SpectatorCards = false;
+    Options.ReplayDepartures = false;
     Options.ExtendedControls = false;
     Options.ExtendedDisplay = false;
     Options.ShowHealthBarOnHover = false;
@@ -111,6 +112,7 @@ void SettingsClass::Load(INIClass& ini)
     Options.UseDOSInterfaceMod = ini.Get_Bool("Options", "UseDOSInterfaceMod", Options.UseDOSInterfaceMod);
     Options.ExtendedMissionMenu = ini.Get_Bool("Options", "ExtendedMissionMenu", Options.ExtendedMissionMenu);
     Options.SpectatorCards = ini.Get_Bool("Options", "SpectatorCards", Options.SpectatorCards);
+    Options.ReplayDepartures = ini.Get_Bool("Options", "ReplayDepartures", Options.ReplayDepartures);
     Options.ExtendedControls = ini.Get_Bool("Options", "ExtendedControls", Options.ExtendedControls);
     Options.ExtendedDisplay = ini.Get_Bool("Options", "ExtendedDisplay", Options.ExtendedDisplay);
     Options.ShowHealthBarOnHover = ini.Get_Bool("Options", "ShowHealthBarOnHover", Options.ShowHealthBarOnHover);

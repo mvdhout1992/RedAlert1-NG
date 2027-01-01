@@ -826,6 +826,19 @@ static int Kills(HouseClass const* house)
 }
 
 /*
+** True if a recorded REMOVE_PLAYER event named this house on or before the current frame. This only
+** reads the departure index of the replay; it does not change the house or anything else.
+*/
+static bool Is_Departed_By_Replay(HouseClass const* house)
+{
+    if (!Options.ReplayDepartures) {
+        return false;
+    }
+    int frame = Get_Playback_Departure_Frame((int)house->Class->House);
+    return frame >= 0 && Frame >= frame;
+}
+
+/*
 ** Writes the state of the game at the current frame to a text file in the user's folder.
 */
 static void Export_World_State(void)
@@ -863,8 +876,9 @@ static void Export_World_State(void)
                         "\r\nHouse %d: %s%s\r\n  money: %d\r\n  units: %d\r\n  buildings: %d\r\n  kills: %d\r\n",
                         (int)house->Class->House,
                         house->IniName,
-                        house->IsDeparted ? " (departed)"
-                                          : (house->IsDefeated ? " (defeated)" : (house->IsHuman ? "" : " (computer)")),
+                        (house->IsDeparted || Is_Departed_By_Replay(house))
+                            ? " (departed)"
+                            : (house->IsDefeated ? " (defeated)" : (house->IsHuman ? "" : " (computer)")),
                         house->Available_Money(),
                         units,
                         house->CurBuildings,
@@ -949,7 +963,8 @@ static void Draw_Stats(void)
 
     for (int index = 0; index < count; index++) {
         HouseClass const* house = houses[index];
-        RemapControlType* color = &ColorRemaps[house->IsDefeated ? PCOLOR_GREY : house->RemapColor];
+        bool const is_departed = Is_Departed_By_Replay(house);
+        RemapControlType* color = &ColorRemaps[(house->IsDefeated || is_departed) ? PCOLOR_GREY : house->RemapColor];
         int units = house->CurUnits + house->CurInfantry + house->CurVessels + house->CurAircraft;
         int left = card.X + 3 * r;
         int right = card.X + card.W - 3 * r;
@@ -958,11 +973,15 @@ static void Draw_Stats(void)
 
         Draw_Panel(card, color->Color);
 
-        char name[HOUSE_NAME_MAX + 1];
+        static char const departs_text[] = " (left)";
+        char name[HOUSE_NAME_MAX + sizeof(departs_text)];
         strncpy(name,
                 Session.Type == GAME_NORMAL ? Text_String(house->Class->Full_Name()) : house->IniName,
                 sizeof(name) - 1);
         name[sizeof(name) - 1] = '\0';
+        if (is_departed) {
+            strncat(name, departs_text, sizeof(name) - strlen(name) - 1);
+        }
         char money[16];
         sprintf(money, "$%d", house->Available_Money());
 

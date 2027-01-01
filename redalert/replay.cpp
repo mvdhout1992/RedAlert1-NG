@@ -75,6 +75,21 @@ static bool HasPlaybackFrame = false;
 static ReplayFrameType PlaybackFrame;
 
 /*
+** The frame of the first recorded REMOVE_PLAYER event of each house, or -1. Filled in by
+** Find_Last_Playback_Frame.
+*/
+static int DepartureFrame[HOUSE_COUNT];
+static bool HasDepartureFrames = false;
+
+static void Reset_Departure_Frames(void)
+{
+    for (int house = 0; house < HOUSE_COUNT; house++) {
+        DepartureFrame[house] = -1;
+    }
+    HasDepartureFrames = true;
+}
+
+/*
 ** What is in the replay that is being recorded.
 */
 static ZipEntriesType RecordEntries;
@@ -519,6 +534,7 @@ bool Start_Playback(void)
     SavedUnitBuildPenalty = UnitBuildPenalty;
     IsPlaybackOutOfSync = false;
     HasPlaybackFrame = false;
+    Reset_Departure_Frames();
     Session.Play = true;
 
     char const* error = Load_Replay();
@@ -544,6 +560,7 @@ void Stop_Playback(void)
         CustomSeed = SavedCustomSeed;
         UnitBuildPenalty = SavedUnitBuildPenalty;
         IsPlaybackContinued = false;
+        Reset_Departure_Frames();
         PlaybackMapName.clear();
         std::string().swap(PlaybackMap);
         std::string().swap(PlaybackData);
@@ -608,6 +625,7 @@ int Find_Last_Playback_Frame(void)
     int const size = Session.RecordFile.Size();
     int last = -1;
 
+    Reset_Departure_Frames();
     Get_Playback_Position(position);
     while (Next_Playback_Frame() != NULL) {
         /*
@@ -618,11 +636,40 @@ int Find_Last_Playback_Frame(void)
             break;
         }
         last = PlaybackFrame.Frame;
-        Session.RecordFile.Seek(PlaybackFrame.EventCount * (int)sizeof(EventClass), SEEK_CUR);
+
+        /*
+        ** Note the first frame that names each house in a REMOVE_PLAYER event. The events are
+        ** only read here; nothing is executed, and the position is put back at the end.
+        */
+        bool ok = true;
+        for (int index = 0; index < PlaybackFrame.EventCount; index++) {
+            EventClass event;
+            if (Session.RecordFile.Read(&event, sizeof(EventClass)) != sizeof(EventClass)) {
+                ok = false;
+                break;
+            }
+            if (event.Type == EventClass::REMOVE_PLAYER) {
+                int house = event.Data.General.Value;
+                if (house >= 0 && house < HOUSE_COUNT && DepartureFrame[house] == -1) {
+                    DepartureFrame[house] = PlaybackFrame.Frame;
+                }
+            }
+        }
         Finish_Playback_Frame();
+        if (!ok) {
+            break;
+        }
     }
     Set_Playback_Position(position);
     return last;
+}
+
+int Get_Playback_Departure_Frame(int house)
+{
+    if (!HasDepartureFrames || house < 0 || house >= HOUSE_COUNT) {
+        return -1;
+    }
+    return DepartureFrame[house];
 }
 
 bool Is_Playback_Continued(void)
