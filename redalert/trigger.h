@@ -34,6 +34,20 @@
 
 #ifndef TRIGGER_H
 #define TRIGGER_H
+#include <stddef.h>
+
+#include "trigger-persistence.h"
+
+// P058 .TGD sidecar disk helpers (trigger-persistence.h).
+// save_filename is the resolved absolute save path; save_data/save_size are
+// the exact save bytes bound by length and SHA-256. enabled=false keeps
+// classic behaviour: save removes any stale .TGD, load clears old state.
+// Save returns true if the sidecar was written or removed as requested.
+// Load returns true only when a bound, valid sidecar was applied; old
+// disabled state is always cleared first.
+bool Trigger_Save_Disabled(char const* save_filename, void const* save_data, size_t save_size, bool enabled);
+bool Trigger_Load_Disabled(char const* save_filename, void const* save_data, size_t save_size, bool enabled);
+
 
 class TriggerClass;
 void Trigger_Disable(TriggerClass* trig);

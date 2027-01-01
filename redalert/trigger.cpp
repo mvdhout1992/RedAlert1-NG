@@ -44,6 +44,9 @@
 
 #include "function.h"
 #include <vector>
+#include "trigger-persistence.h"
+#include <cstdio>
+#include <string>
 
 /***********************************************************************************************
  * TriggerClass::TriggerClass -- constructor                                                   *
@@ -97,6 +100,116 @@ bool Trigger_Is_Disabled(TriggerClass* trig)
             return (true);
     }
     return (false);
+}
+
+
+// P058: .TGD sidecar disk persistence for disabled triggers.
+static std::string Trigger_Tgd_Path(char const* save_filename)
+{
+    return TriggerPersistence::Tgd_Path_For_Save(std::string(save_filename));
+}
+
+static void Trigger_Clear_Disabled(void)
+{
+    std::vector<TriggerClass*>& list = Disabled_Trigger_List();
+    while (!list.empty())
+        Trigger_Enable(list.back());
+}
+
+bool Trigger_Save_Disabled(char const* save_filename, void const* save_data, size_t save_size, bool enabled)
+{
+    if (save_filename == NULL || *save_filename == '\0')
+        return (false);
+    std::string tgd = Trigger_Tgd_Path(save_filename);
+    // Remove any stale sidecar first, even when persistence is disabled.
+    std::remove(tgd.c_str());
+    if (!enabled)
+        return (true);
+    if (save_data == NULL && save_size != 0)
+        return (false);
+    TriggerPersistence::State state;
+    state.binding = TriggerPersistence::Make_Binding((const uint8_t*)save_data, save_size);
+    int limit = Triggers.Length();
+    if (limit < 0)
+        limit = 0;
+    if (limit > (int)TriggerPersistence::kMaxTriggers)
+        limit = (int)TriggerPersistence::kMaxTriggers;
+    state.trigger_count = (uint32_t)limit;
+    std::vector<TriggerClass*> const& list = Disabled_Trigger_List();
+    for (size_t i = 0; i < list.size(); i++) {
+        TriggerClass* trig = list[i];
+        if (trig == NULL)
+            continue;
+        int id = trig->ID;
+        if (id < 0 || id >= limit)
+            continue;
+        bool duplicate = false;
+        for (size_t j = 0; j < state.disabled.size(); j++) {
+            if (state.disabled[j] == (uint32_t)id) {
+                duplicate = true;
+                break;
+            }
+        }
+        if (!duplicate)
+            state.disabled.push_back((uint32_t)id);
+    }
+    std::vector<uint8_t> encoded;
+    if (!TriggerPersistence::Encode(state, encoded)) {
+        std::remove(tgd.c_str());
+        return (false);
+    }
+    FILE* fp = fopen(tgd.c_str(), "wb");
+    if (fp == NULL) {
+        std::remove(tgd.c_str());
+        return (false);
+    }
+    bool ok = encoded.size() == fwrite(&encoded[0], 1, encoded.size(), fp);
+    if (fclose(fp) != 0)
+        ok = false;
+    if (!ok)
+        std::remove(tgd.c_str());
+    return (ok);
+}
+
+bool Trigger_Load_Disabled(char const* save_filename, void const* save_data, size_t save_size, bool enabled)
+{
+    // Always clear old runtime state before attempting to restore.
+    Trigger_Clear_Disabled();
+    if (save_filename == NULL || *save_filename == '\0' || !enabled)
+        return (false);
+    if (save_data == NULL && save_size != 0)
+        return (false);
+    std::string tgd = Trigger_Tgd_Path(save_filename);
+    FILE* fp = fopen(tgd.c_str(), "rb");
+    if (fp == NULL)
+        return (false);
+    std::vector<uint8_t> bytes;
+    uint8_t chunk[1024];
+    size_t got;
+    while ((got = fread(chunk, 1, sizeof(chunk), fp)) > 0) {
+        if (bytes.size() + got > TriggerPersistence::kMaxTgdBytes) {
+            fclose(fp);
+            return (false);
+        }
+        bytes.insert(bytes.end(), chunk, chunk + got);
+    }
+    bool read_ok = ferror(fp) == 0;
+    fclose(fp);
+    if (!read_ok || bytes.empty())
+        return (false);
+    TriggerPersistence::Binding actual = TriggerPersistence::Make_Binding((const uint8_t*)save_data, save_size);
+    TriggerPersistence::State state;
+    if (TriggerPersistence::Decode_Bound(&bytes[0], bytes.size(), actual, state) != TriggerPersistence::Status_Ok)
+        return (false);
+    for (size_t i = 0; i < state.disabled.size(); i++) {
+        uint32_t id = state.disabled[i];
+        if (id >= (uint32_t)Triggers.Length())
+            continue;
+        TriggerClass* trig = Triggers.Raw_Ptr((int)id);
+        if (trig != NULL && trig->ID == (int)id)
+            Trigger_Disable(trig);
+    }
+    return (true);
 }
 
 TriggerClass::TriggerClass(TriggerTypeClass* trigtype)

@@ -1518,6 +1518,12 @@ bool Parse_Command_Line(int argc, char* argv[])
             continue;
         }
 
+        if (stricmp(string, "-TRIGGERPERSISTENCE") == 0 || stricmp(string, "/TRIGGERPERSISTENCE") == 0) {
+            TriggerPersistence_Switch = true;
+            Settings.Options.TriggerPersistence = true;
+            continue;
+        }
+
         /*
         **	Start a mission directly, with an optional difficulty.
         */

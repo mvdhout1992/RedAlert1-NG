@@ -59,6 +59,60 @@
 #ifndef REMASTER_BUILD
 #include "beacon.h"
 #include "planning.h"
+#include "trigger.h"
+#include "trigger-persistence.h"
+#include "settings.h"
+#include "common/paths.h"
+#include <vector>
+#include <string>
+#include <stdio.h>
+#include <stdlib.h>
+
+// P058: disabled-trigger persistence is local, opt-in and normal single-player only.
+static bool P058_Normal_Single_Player(void)
+{
+    return Session.Type == GAME_NORMAL && !Session.Play && !Session.Record;
+}
+
+static std::string P058_Absolute_Path(char const* file_name)
+{
+    // Save_Game writes relative names through CDFileClass into Paths.User_Path().
+    std::string path(file_name);
+    if (!PathsClass::Is_Absolute(path.c_str())) {
+        path = Paths.Concatenate_Paths(Paths.User_Path(), path.c_str());
+    }
+#ifdef _WIN32
+    char full[4096];
+    if (_fullpath(full, path.c_str(), sizeof(full)) != NULL) {
+        return std::string(full);
+    }
+#endif
+    return path;
+}
+
+static bool P058_Read_Bytes(std::string const& path, std::vector<unsigned char>& out)
+{
+    out.clear();
+    FILE* fp = fopen(path.c_str(), "rb");
+    if (fp == NULL) {
+        return (false);
+    }
+    unsigned char buf[4096];
+    size_t got;
+    bool ok = true;
+    while ((got = fread(buf, 1, sizeof(buf), fp)) > 0) {
+        if (got > (size_t)-1 - out.size()) {
+            ok = false;
+            break;
+        }
+        out.insert(out.end(), buf, buf + got);
+    }
+    if (ferror(fp)) {
+        ok = false;
+    }
+    fclose(fp);
+    return (ok);
+}
 #endif
 
 #ifdef REMASTER_BUILD
@@ -540,10 +594,23 @@ bool Save_Game(const char* file_name, const char* descr)
     fpipe.Put(digest, sizeof(digest));
 
     pipe.End();
+    file.Close();
 
     Decode_All_Pointers();
 
     NowSavingGame = false; // TEMP MBL: Need to discuss better solution with Steve
+
+    if (P058_Normal_Single_Player()) {
+        std::string path = P058_Absolute_Path(file_name);
+        bool enabled = TriggerPersistence::Persistence_Allowed(Settings.Options.TriggerPersistence, true);
+        std::vector<unsigned char> bytes;
+        bool have_bytes = !enabled || P058_Read_Bytes(path, bytes);
+        Trigger_Save_Disabled(
+            path.c_str(),
+            (have_bytes && !bytes.empty()) ? &bytes[0] : NULL,
+            have_bytes ? bytes.size() : 0,
+            enabled && have_bytes);
+    }
 
     return (true);
 }
@@ -1203,6 +1270,18 @@ bool Load_Game(const char* file_name)
 
     if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
         Rule.IsSmartDefense = true;
+    }
+
+    if (P058_Normal_Single_Player()) {
+        std::string path = P058_Absolute_Path(file_name);
+        bool enabled = TriggerPersistence::Persistence_Allowed(Settings.Options.TriggerPersistence, true);
+        std::vector<unsigned char> bytes;
+        bool have_bytes = !enabled || P058_Read_Bytes(path, bytes);
+        Trigger_Load_Disabled(
+            path.c_str(),
+            (have_bytes && !bytes.empty()) ? &bytes[0] : NULL,
+            have_bytes ? bytes.size() : 0,
+            enabled && have_bytes);
     }
 
     return (true);

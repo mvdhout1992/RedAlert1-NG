@@ -3,6 +3,8 @@
 #include "ini.h"
 #include "miscasm.h"
 
+bool TriggerPersistence_Switch = false;
+
 SettingsClass Settings;
 
 SettingsClass::SettingsClass()
@@ -37,6 +39,7 @@ SettingsClass::SettingsClass()
     Options.SpectatorTypes = false;
     Options.ReplayDepartures = false;
     Options.ReplayChat = false;
+    Options.TriggerPersistence = false;
     Options.ExtraMapColors = false;
     Options.ExtendedControls = false;
     Options.ExtendedDisplay = false;
@@ -118,6 +121,8 @@ void SettingsClass::Load(INIClass& ini)
     Options.SpectatorTypes = ini.Get_Bool("Options", "SpectatorTypes", Options.SpectatorTypes);
     Options.ReplayDepartures = ini.Get_Bool("Options", "ReplayDepartures", Options.ReplayDepartures);
     Options.ReplayChat = ini.Get_Bool("Options", "ReplayChat", Options.ReplayChat);
+    Options.TriggerPersistence =
+        ini.Get_Bool("Options", "TriggerPersistence", Options.TriggerPersistence) || TriggerPersistence_Switch;
     Options.ExtraMapColors = ini.Get_Bool("Options", "ExtraMapColors", Options.ExtraMapColors);
     Options.ExtendedControls = ini.Get_Bool("Options", "ExtendedControls", Options.ExtendedControls);
     Options.ExtendedDisplay = ini.Get_Bool("Options", "ExtendedDisplay", Options.ExtendedDisplay);

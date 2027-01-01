@@ -324,16 +324,25 @@ missing work from a testing gap; where the reason is not recorded it is marked u
 - **Support and defaults:** actions 40 and 50-67 are covered; all new map options default
   off. With `[General]`/`[Basic] SecondaryColor=yes`, action 53 stores a separate runtime
   sidebar text color; the default uses the classic single `RemapColor`.
+- **Disabled-trigger persistence (opt-in):** `redalert.ini` `[Options]`
+  `TriggerPersistence=yes` (default no; command line `-TRIGGERPERSISTENCE` also enables it)
+  saves disabled trigger IDs in a bounded `.TGD` sidecar next to the save file in normal
+  single-player games only, using `Trigger_Save_Disabled`/`Trigger_Load_Disabled` with the
+  absolute save filename (relative names resolved against `Paths.User_Path()`, where
+  `Save_Game` writes) and the exact save bytes. The sidecar is the full save filename plus
+  `.TGD` (`SAVEGAME.001.TGD`, `SAVEGAME.002.TGD`); the extension is appended, never
+  replaced, so slots stay distinct and a `.TGD` input cannot delete itself. The sidecar
+  binds to save length and SHA-256 and is ignored if stale. Saving with the option off
+  still calls the save hook with `enabled=false` to remove that save's stale `.TGD` file
+  only; loading with it off calls the load hook with `enabled=false`, which clears runtime
+  disabled state without touching files.
+  Multiplayer, skirmish and playback neither read nor write `.TGD`.
 - **Remaining limitation:** map resize is not implemented. Secondary color is sidebar text
-  only and is not saved, replayed or synced. Disabling triggers through action 38 is
-  runtime-only and cleared on scenario reset, with no `.TGD` output and no disabled-state
-  persistence. Reason: resizing would require reallocating map/save structures; persisting
-  disabled state is deferred until it can bind safely to an exact save slot without stale
-  state, and the color/trigger changes avoid changing save, replay and network formats.
-- **Next action/test:** `test_classicsettings` covers only the action 53 secondary-color
-  option helper with the option off and on. The action ID enum mappings and dispatch for
-  actions 40 and 50-67, and the disabled-trigger reset code, are not covered by automated
-  tests. Still live gaps: play actions 40 and 50-67 in a mission, check action 53 sidebar
-  text color in game, save/replay and multiplayer sync, and confirm no `.TGD` is written
-  and disabled state is not restored after load. Scope map resize separately. See
-  [ports-map.md](ports-map.md).
+  only and is not saved, replayed or synced. `.TGD` is local to one computer, is not part
+  of the save, replay or network format, and is not synchronized between players.
+- **Next action/test:** `test_triggerpersistence` covers the codec, path helper and the
+  opt-in/normal-single-player gate; `test_classicsettings` covers the local INI default
+  and value. Still live gaps: play actions 40 and 50-67 in a mission, verify action 38
+  disabled triggers survive save/load with the option on and stay runtime-only with it
+  off, and compare class-specific trigger behavior against the reference executable. See
+  [ports-missions.md](ports-missions.md).

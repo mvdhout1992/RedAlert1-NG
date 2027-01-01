@@ -1,6 +1,8 @@
 #ifndef SETTINGS_H
 #define SETTINGS_H
 
+extern bool TriggerPersistence_Switch;
+
 #include <string>
 class INIClass;
 
@@ -70,6 +72,7 @@ public:
         bool SpectatorTypes;     // Red Alert: draw spectator statistics per unit type? Off by default.
         bool ReplayDepartures;   // Red Alert: mark players lost by a recorded REMOVE_PLAYER event in replays?
         bool ReplayChat;         // Red Alert: record public multiplayer chat in replays? Off by default.
+        bool TriggerPersistence; // Red Alert: save/load disabled triggers in a .TGD sidecar, normal single player? Off by default.
         bool ExtraMapColors;     // Red Alert: replace two extra player colors with True Gray and Dirty Green? Off by default.
 
         /* RedAlert1-NG port controls: local input extensions, off by default. */
