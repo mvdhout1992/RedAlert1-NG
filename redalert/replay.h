@@ -106,6 +106,14 @@ void Set_Playback_Position(PlaybackPositionType const& position);
 int Find_Last_Playback_Frame(void);
 
 /*
+** The number of the frame in which a recorded REMOVE_PLAYER event first named the given house
+** (a HousesType value), or -1 if the replay has no such event for it. Find_Last_Playback_Frame
+** fills in the index while it scans the replay, and Start_Playback and Stop_Playback clear it.
+** The index is only read; it does not change the game or the houses.
+*/
+int Get_Playback_Departure_Frame(int house);
+
+/*
 ** The state of the event queue that later frames depend on, see queue.cpp.
 */
 struct QueueStateType

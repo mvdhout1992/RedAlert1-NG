@@ -50,20 +50,37 @@ unchanged. No rules setting was added, because none of these change gameplay.
 
 ### P022 - Lost players in replays
 
-- Not changed. This item needs a decision, and the earlier playback hooks were removed again so
-  that classic playback is preserved: a replay plays to its natural end, or ends when the recorded
-  scenario ends (`End_Replay` in `redalert/replaybar.cpp` when someone wins, loses or restarts),
-  exactly as before.
-- What exists: on a live connection loss `Destroy_Connection` in `redalert/netdlg.cpp` queues a
-  `REMOVE_PLAYER` event, and `Queue_Record` writes it into the replay. In a live network game
-  `Queue_AI_Multiplayer` in `redalert/queue.cpp` handles that event for the other players.
-- Gap: native playback runs events through `EventClass::Execute` in `redalert/event.cpp`, which
-  has no `REMOVE_PLAYER` case, and the network handler in `queue.cpp` is not used while
-  `Session.Play` is set. So in a replay the `REMOVE_PLAYER` event does nothing: the lost player's
-  house is not marked departed, the statistics panel keeps showing it, and the replay does not
-  hold on the frame of the loss. Replays recorded before this work do not have the event at all.
-- Left out because removing a house or stopping playback early changes how existing replays play
-  back, and the work list item does not say which of the two the classic game should do.
+- Done, opt-in. `ReplayDepartures=yes` in the `[Options]` section of `REDALERT.INI`
+  (`Options.ReplayDepartures`) turns on the annotation of lost players in replays. The default is
+  `no`: without it, nothing in this section has any effect and playback behaves exactly as before.
+- What exists: on a live connection loss `Destroy_Connection` in `redalert/netdlg.cpp` marks the
+  house departed and queues a `REMOVE_PLAYER` event, whose `Data.General.Value` is the
+  `HousesType` of the player who left. `Queue_Record` in `redalert/queue.cpp` writes the event into
+  the replay. No replay format change was made: the event is already part of the recorded events.
+- Index: `Find_Last_Playback_Frame` in `redalert/replay.cpp` reads the events of every complete
+  frame during its scan (it does not execute them and puts the file position back) and records in
+  `DepartureFrame` the file frame of the first `REMOVE_PLAYER` event for each house.
+  `Get_Playback_Departure_Frame` returns it, or -1. `Start_Playback` and `Stop_Playback` clear the
+  index, and every `Find_Last_Playback_Frame` scan rebuilds it.
+- Display: with the setting on, `Is_Departed_By_Replay` in `redalert/replaybar.cpp` is true once
+  the current `Frame` is at or past the indexed frame. It only compares frames, so seeking,
+  rewinding through a snapshot and starting over need no extra state. The statistics panel draws
+  the card grey and adds ` (left)` to the name; `F5` world state export writes ` (departed)` for
+  that house instead of `defeated` or `computer`.
+- Never ends the replay: a departure does not call `End_Replay` or change `LastFrame`. The replay
+  still ends only at its natural last frame (`Frame > LastFrame` calls the existing `End_Replay`),
+  or when the recorded scenario ends through a win, loss or restart, as before.
+- No simulation change during playback: the annotation is not stored in `HouseClass`. The
+  simulation is not told about the loss, so after the departure frame the lost player's units,
+  buildings and money in the replay keep being simulated and counted exactly as they were before.
+- Limits: a departure is only recognised from a recorded `REMOVE_PLAYER` event. Replays made before
+  this event was recorded, single player and skirmish replays, and losses that produced no event
+  (for example a game that ended before the event was executed) have no entry, so nothing is
+  marked. The event is trusted only for its house number; an out-of-range value is ignored, and
+  only the first event for a house counts. `Data.General.Value` is assumed to be `HousesType` as
+  `netdlg.cpp` and `queue.cpp` use it. Seeking before the indexed frame clears the mark again.
+- Left out on purpose: nothing is written to the houses (`IsDeparted`), nobody is removed, and
+  playback is not stopped or delayed on a loss. Chat is still not recorded (see P015).
 
 ### P023 - Binary patch tooling / hook check
 
@@ -73,7 +90,10 @@ unchanged. No rules setting was added, because none of these change gameplay.
 
 ## Files changed
 
-- `redalert/replaybar.cpp`: world state export on `F5` (`Export_World_State`).
+- `redalert/replaybar.cpp`: world state export on `F5` (`Export_World_State`), and for P022
+  `Is_Departed_By_Replay` with the statistics panel and export annotation.
+- `redalert/replay.cpp`, `redalert/replay.h`: P022 departure index (`Get_Playback_Departure_Frame`).
+- `common/settings.h`, `common/settings.cpp`: P022 `[Options] ReplayDepartures`, default `no`.
 - `docs/ports-replay.md`: this file.
 
 ## Verification
@@ -91,6 +111,8 @@ Manual checks in a Vanilla RA x64 Debug build (`vanillara -MINIMIZED -NOAUDIO -N
    one block per house (human and computer, with departed/defeated/computer status), and the
    message says it was saved.
 4. Play a multiplayer replay where a player lost their connection: it plays to its natural end as
-   before (P022 is unchanged, see the gap above).
+   before. With `ReplayDepartures=yes` in `[Options]` of `REDALERT.INI`, that player's statistics
+   card turns grey with ` (left)`, the `F5` export says ` (departed)` from the loss frame on, and
+   jumping back before the loss frame clears the mark; with the default `no` nothing changes.
 5. Attract mode and a normal game behave as before; `F5` still opens chat for that player in a
    live multiplayer game.
