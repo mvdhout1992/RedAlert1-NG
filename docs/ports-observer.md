@@ -20,12 +20,20 @@ showing the player name in their colour, units alive, units killed and buildings
 destroyed. If there are more cards than fit, they page every five seconds. Observers no
 longer draw or process the production strips and repair/sell/map buttons.
 
-## P024 - Spectator house (not ported)
+## P024 - Spectator house (existing explicit synced opt-in)
 
-The previous attempt forced the neutral side on spectators. It was reverted because it
-changed legacy matches without an explicit synced spawn setting. No `spawner.cpp`
-changes remain from this group. P024 needs an explicit, synced opt-in before it can be
-implemented safely.
+Spectators use the existing `Multi1` to `Multi16` houses; the range of serialized houses
+is not changed and spectators are not assigned to the Neutral house. The explicit opt-in
+is `[MultiN] IsSpectator=yes` in the shared `spawn.ini` for a network or co-op game, or
+`[Settings] IsSpectator=yes` for a local skirmish. It defaults to **no**, so existing
+matches are unchanged. `SpawnerClass::Read_Houses` reads `[MultiN] IsSpectator` in
+`Start`, `Start_Playback` and `Start_Lobby`, and `Shareable_Settings` keeps it (it only
+redacts `Ip=` values), so every client and replay of that match reads the same value.
+A spectator house is marked `IsDefeated` from the start, gets no start waypoint or
+starting objects, starts at the center of the map and sees the observer interface. It
+still takes part in house assignment and its normal serialized state, so no class
+layout changed. No new `spawner.cpp` changes were needed for this entry; the earlier
+forced Neutral assignment stays removed.
 
 ## Manual verification
 
