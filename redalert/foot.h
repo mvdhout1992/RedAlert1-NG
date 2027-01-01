@@ -325,6 +325,7 @@ public:
     */
     virtual void AI(void);
     virtual void Sell_Back(int control);
+    void Eject_Cargo(void);
     virtual int Offload_Tiberium_Bail(void);
     virtual TARGET Greatest_Threat(ThreatType method) const;
     virtual void Detach(TARGET target, bool all);

@@ -391,6 +391,23 @@ bool RulesClass::General(CCINIClass& ini)
     static char const* const GENERAL = "General";
 
     /*
+    **	World ports options (P040, P075, P077, P095, P096, P115, P117, P118, P119, P122).
+    **	Read before the early return so a map's [General] overrides the base rules.
+    */
+    WorldPorts.IsFixTemplateTile255 = ini.Get_Bool(GENERAL, "FixTemplateTile255", WorldPorts.IsFixTemplateTile255);
+    WorldPorts.IsFixCountryBonusesInMissions = ini.Get_Bool(GENERAL, "FixCountryBonusesInMissions", WorldPorts.IsFixCountryBonusesInMissions);
+    WorldPorts.IsFixShortGameAnyDeployable = ini.Get_Bool(GENERAL, "FixShortGameAnyDeployable", WorldPorts.IsFixShortGameAnyDeployable);
+    WorldPorts.IsFixSellTransportCargo = ini.Get_Bool(GENERAL, "FixSellTransportCargo", WorldPorts.IsFixSellTransportCargo);
+    WorldPorts.IsFixTreeFireOnlyDamage = ini.Get_Bool(GENERAL, "FixTreeFireOnlyDamage", WorldPorts.IsFixTreeFireOnlyDamage);
+    WorldPorts.IsFixScatterFirstCell = ini.Get_Bool(GENERAL, "FixScatterFirstCell", WorldPorts.IsFixScatterFirstCell);
+    WorldPorts.IsFixRevealAllInCell = ini.Get_Bool(GENERAL, "FixRevealAllInCell", WorldPorts.IsFixRevealAllInCell);
+    WorldPorts.IsFixRepairResume = ini.Get_Bool(GENERAL, "FixRepairResume", WorldPorts.IsFixRepairResume);
+    WorldPorts.IsFixRepairNoMoneyMessage = ini.Get_Bool(GENERAL, "FixRepairNoMoneyMessage", WorldPorts.IsFixRepairNoMoneyMessage);
+    WorldPorts.IsFixSoldCountsAsDestroyed = ini.Get_Bool(GENERAL, "FixSoldCountsAsDestroyed", WorldPorts.IsFixSoldCountsAsDestroyed);
+    WorldPorts.IsFixCampaignOreCarryover = ini.Get_Bool(GENERAL, "FixCampaignOreCarryover", WorldPorts.IsFixCampaignOreCarryover);
+    WorldPorts.IsFixLandedHeliCargoEject = ini.Get_Bool(GENERAL, "FixLandedHeliCargoEject", WorldPorts.IsFixLandedHeliCargoEject);
+
+    /*
     **	A map sets this next to its other options. It is kept here, because the rules are read again
     **	from the map when a saved game is loaded.
     */

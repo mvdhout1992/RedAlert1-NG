@@ -5900,7 +5900,19 @@ void BuildingClass::Repair_AI(void)
                 Strength = Class->MaxStrength;
                 IsRepairing = false;
             }
-        } else {
+        } else if (Rule.WorldPorts.IsFixRepairNoMoneyMessage) {
+            /*
+            **	Tell the player once, stop this repair cycle; when credits are available
+            **	again the normal repair AI starts it over.
+            */
+            if (House->IsPlayerControl) {
+                Speak(VOX_NO_CASH);
+            }
+            IsRepairing = false;
+            if (Rule.WorldPorts.IsFixRepairResume) {
+                IsToRepair = true;
+            }
+        } else if (!Rule.WorldPorts.IsFixRepairResume) {
             IsRepairing = false;
         }
     }

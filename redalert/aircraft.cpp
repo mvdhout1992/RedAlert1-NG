@@ -1705,6 +1705,9 @@ ResultType AircraftClass::Take_Damage(int& damage, int distance, WarheadType war
     */
     switch (res) {
     case RESULT_DESTROYED: {
+        if (Rule.WorldPorts.IsFixLandedHeliCargoEject && Height == 0) {
+            Eject_Cargo();
+        }
         Kill_Cargo(source);
         Death_Announcement();
         COORDINATE coord = Target_Coord();

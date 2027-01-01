@@ -2241,6 +2241,59 @@ bool FootClass::Can_Demolish(void) const
  * HISTORY:                                                                                    *
  *   08/13/1995 JLB : Created.                                                                 *
  *=============================================================================================*/
+
+/***********************************************************************************************
+ * FootClass::Eject_Cargo -- Safely puts attached passengers back on the map.                  *
+ *                                                                                             *
+ *    Detaches each passenger and unlimbos it on the first free adjacent cell, using the       *
+ *    same limits as the normal unload logic. If no cell is free, the passenger is attached    *
+ *    again (and the rest are left aboard) so the caller can still destroy them with the      *
+ *    transport.                                                                               *
+ *=============================================================================================*/
+void FootClass::Eject_Cargo(void)
+{
+    assert(IsActive);
+
+    if (!Is_Something_Attached()) {
+        return;
+    }
+
+    static FacingType const exit_order[FACING_COUNT] = {
+        FACING_S, FACING_SW, FACING_SE, FACING_NW, FACING_NE, FACING_N, FACING_W, FACING_E};
+
+    while (Is_Something_Attached()) {
+        FootClass* passenger = Detach_Object();
+        if (passenger == NULL) {
+            break;
+        }
+
+        bool placed = false;
+        for (int i = 0; i < FACING_COUNT; i++) {
+            DirType newface = Facing_Dir(exit_order[i]);
+            CELL newcell = Adjacent_Cell(Coord_Cell(Coord), newface);
+
+            if (passenger->Can_Enter_Cell(newcell) == MOVE_OK) {
+                ScenarioInit++;
+                if (passenger->Unlimbo(Coord_Move(Coord, newface, 0x0080), newface)) {
+                    placed = true;
+                }
+                ScenarioInit--;
+                if (placed) {
+                    passenger->Assign_Mission(MISSION_MOVE);
+                    passenger->Assign_Destination(::As_Target(newcell));
+                    passenger->Look(false);
+                }
+                break;
+            }
+        }
+
+        if (!placed) {
+            Attach(passenger);
+            break;
+        }
+    }
+}
+
 void FootClass::Sell_Back(int control)
 {
     assert(IsActive);
@@ -2251,6 +2304,12 @@ void FootClass::Sell_Back(int control)
             Sound_Effect(VOC_CASHTURN);
         }
         House->Refund_Money(Refund_Amount());
+        if (Rule.WorldPorts.IsFixSellTransportCargo) {
+            Eject_Cargo();
+        }
+        if (Rule.WorldPorts.IsFixSoldCountsAsDestroyed) {
+            Record_The_Kill(NULL);
+        }
         Stun();
         Limbo();
         delete this;

@@ -6800,7 +6800,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
         }
 
 #ifdef FIXIT_VERSION_3
-        if (Session.Type == GAME_NORMAL) {
+        if (Session.Type == GAME_NORMAL && !Rule.WorldPorts.IsFixCountryBonusesInMissions) {
 #else
     if (Session.Type == GAME_NORMAL || PlayingAgainstVersion == VERSION_RED_ALERT_104
         || PlayingAgainstVersion == VERSION_RED_ALERT_107) {
