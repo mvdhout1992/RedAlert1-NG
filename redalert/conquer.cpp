@@ -83,6 +83,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <errno.h>
+#include <chrono>
+#include "mssleep.h"
 
 #include "interpal.h"
 #include "vortex.h"
@@ -2148,6 +2150,14 @@ static void Sync_Delay(void)
         }
 
         Frame_Limiter(FL_NONE);
+
+        /*
+        **	Legacy LimitCpuUsage (local option, default off): give up a millisecond in the
+        **	idle delay loop so the game uses less CPU.
+        */
+        if (Options.LimitCpuUsage) {
+            ms_sleep(1);
+        }
     }
     Color_Cycle();
     Call_Back();
@@ -2270,6 +2280,30 @@ bool Main_Loop()
         FrameTimer = Options.GameSpeed;
     }
 
+    /*
+    **	Opt-in render-only frameskip (local option [Options] FrameSkip, default off). When the
+    **	previous frame took longer than its budget, nothing is drawn in this pass. Never skip
+    **	two renders in a row, and never skip the simulation: input, Logic.AI and the rest of
+    **	Main_Loop still run every frame.
+    */
+    static bool rendered_last_frame = true;
+    static auto last_frame_tick = std::chrono::steady_clock::now();
+    bool skip_render = false;
+    {
+        auto now = std::chrono::steady_clock::now();
+        long elapsed_ms = long(std::chrono::duration_cast<std::chrono::milliseconds>(now - last_frame_tick).count());
+        last_frame_tick = now;
+        int budget_ms = int(Options.GameSpeed) * 1000 / 60;
+        if (Session.Type != GAME_NORMAL && Session.Type != GAME_SKIRMISH
+            && Session.CommProtocol == COMM_PROTOCOL_MULTI_E_COMP) {
+            budget_ms = (Session.Play && Session.Attract) ? 0 : (Session.DesiredFrameRate ? 1000 / Session.DesiredFrameRate : 60);
+        }
+        if (Options.FrameSkip && rendered_last_frame && budget_ms > 0 && elapsed_ms > budget_ms + budget_ms / 2) {
+            skip_render = true;
+        }
+        rendered_last_frame = !skip_render;
+    }
+
 #ifndef REMASTER_BUILD
     IsFrameHidden = Adjust_Replay_Delay();
 #endif
@@ -2288,10 +2322,14 @@ bool Main_Loop()
             if (input) {
                 Keyboard_Process(input);
             }
-            Map.Render();
+            if (!skip_render) {
+                Map.Render();
+            }
         }
     } else {
-        Map.Render();
+        if (!skip_render) {
+            Map.Render();
+        }
     }
 
 #ifndef SORTDRAW

@@ -32,10 +32,21 @@ Tracks the assigned classic RedAlert1-NG ports in this worktree, by ID.
   `SpawnerClass::IsIgnoredShortPhrases`, `Spawner_Is_Muted()`.
 - **P003 Frame limit**: `Video.FrameLimit` (default 120, `common/settings.cpp`) enforced by
   `Frame_Limiter` (`common/framelimit.cpp`). Added a `MaxFPS` alias in `[Video]` that is used
-  only when `FrameLimit` is absent; `FrameLimit` and its default are unchanged. Gap: there is
-  still no frameskip/behind behaviour like the old `MaxFPS` (only blocking).
-- **P004 Processor use and scrolling**: frame limiter exists without the old
-  `LimitCpuUsage`, `ScrollFix` and `LowCpuUsageScroll` options. Default behaviour unchanged.
+  only when `FrameLimit` is absent; `FrameLimit` and its default are unchanged. Opt-in local
+  `[Options] FrameSkip=yes` in `redalert.ini` (default no): in `Main_Loop`, when the time
+  since the previous frame start is more than 1.5 times the frame budget (`GameSpeed*1000/60`
+  ms, or `1000/DesiredFrameRate` in CnCNet network games), `Map.Render` is skipped for that
+  pass. Two renders are never skipped in a row, and input, `Logic.AI` and every other part of
+  the simulation still run; only drawing is skipped. Simulation state does not depend on the
+  option, so saves, replays and network stay compatible.
+- **P004 Processor use and scrolling**: the frame limiter, plus three opt-in local
+  `[Options]` keys (default no). `LimitCpuUsage=yes` sleeps 1 ms in each idle pass of the
+  `Sync_Delay` loop (the only idle delay loop in this port; menus already block in
+  `Frame_Limiter`, so the other dialog loops of `limit_cpu_usage.asm` need no switch).
+  `ScrollFix=yes` runs the edge scroll in `ScrollClass::AI` at most every 5 ms (the first
+  call always runs), or every 50 ms with `LowCpuUsageScroll=yes`; with both on the smooth
+  scroll step becomes `(_rate[rate]+8)*3` capped at 500 as in `scrollrate_fix.asm`. Default
+  behaviour is unchanged.
 
 ## Implemented here
 - **P005 Trigger index crash**: `LogicTriggerID` / `MapTriggerID` can go negative when a

@@ -106,6 +106,11 @@ OptionsClass::OptionsClass(void)
     , Contrast(1, 2)
     , AutoSaveReplays(true)
     , RightDragScroll(false)
+    , RightDragCoast(false)
+    , FrameSkip(false)
+    , LimitCpuUsage(false)
+    , ScrollFix(false)
+    , LowCpuUsageScroll(false)
     , AutoSave(false)
     , AutoSaveInterval(30)
     , AutoScroll(true)
@@ -590,6 +595,11 @@ void OptionsClass::Load_Settings(void)
     Set_Tint(ini.Get_Fixed(OPTIONS, "Tint", Tint));
     AutoSaveReplays = ini.Get_Bool(OPTIONS, "AutoSaveReplays", AutoSaveReplays);
     RightDragScroll = ini.Get_Bool(OPTIONS, "RightDragScroll", RightDragScroll);
+    RightDragCoast = ini.Get_Bool(OPTIONS, "RightDragCoast", RightDragCoast);
+    FrameSkip = ini.Get_Bool(OPTIONS, "FrameSkip", FrameSkip);
+    LimitCpuUsage = ini.Get_Bool(OPTIONS, "LimitCpuUsage", LimitCpuUsage);
+    ScrollFix = ini.Get_Bool(OPTIONS, "ScrollFix", ScrollFix);
+    LowCpuUsageScroll = ini.Get_Bool(OPTIONS, "LowCpuUsageScroll", LowCpuUsageScroll);
     AutoSave = ini.Get_Bool(OPTIONS, "AutoSave", AutoSave);
     AutoSaveInterval = ini.Get_Int(OPTIONS, "AutoSaveInterval", AutoSaveInterval);
     if (AutoSaveInterval < 1) {
@@ -875,6 +885,11 @@ void OptionsClass::Save_Settings(void)
     ini.Put_Fixed(OPTIONS, "Tint", Tint);
     ini.Put_Bool(OPTIONS, "AutoSaveReplays", AutoSaveReplays);
     ini.Put_Bool(OPTIONS, "RightDragScroll", RightDragScroll);
+    if (RightDragCoast) ini.Put_Bool(OPTIONS, "RightDragCoast", RightDragCoast);
+    if (FrameSkip) ini.Put_Bool(OPTIONS, "FrameSkip", FrameSkip);
+    if (LimitCpuUsage) ini.Put_Bool(OPTIONS, "LimitCpuUsage", LimitCpuUsage);
+    if (ScrollFix) ini.Put_Bool(OPTIONS, "ScrollFix", ScrollFix);
+    if (LowCpuUsageScroll) ini.Put_Bool(OPTIONS, "LowCpuUsageScroll", LowCpuUsageScroll);
     ini.Put_Bool(OPTIONS, "AutoSave", AutoSave);
     ini.Put_Int(OPTIONS, "AutoSaveInterval", AutoSaveInterval);
     ini.Put_Bool(OPTIONS, "AutoScroll", AutoScroll);

@@ -94,6 +94,11 @@ public:
     fixed Contrast;                    // Value
     unsigned AutoSaveReplays : 1;      // Record every game to a replay file?
     unsigned RightDragScroll : 1;      // Does holding the right button and dragging scroll the map?
+    unsigned RightDragCoast : 1;       // Does a right-button drag coast after the button is released?
+    unsigned FrameSkip : 1;            // Skip a render (never the simulation) when behind schedule?
+    unsigned LimitCpuUsage : 1;        // Sleep 1 ms in the idle frame delay to lower CPU use?
+    unsigned ScrollFix : 1;            // Limit how often edge scrolling runs?
+    unsigned LowCpuUsageScroll : 1;    // With ScrollFix: slower scroll interval and larger steps?
     unsigned AutoSave : 1;             // Save the mission to the autosave slot every so often?
     int AutoSaveInterval;              // Seconds between autosaves.
     unsigned AutoScroll : 1;           // Does map autoscroll?

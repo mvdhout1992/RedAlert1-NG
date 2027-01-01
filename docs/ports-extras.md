@@ -14,7 +14,7 @@ changes were checked by reading the code, by focused source checks and by `git d
 | --- | --- | --- |
 | P019 | Oil Pump income and capture bonus | Implemented, optional, default off |
 | P027 | Autosave | Implemented (autosave part); memory-first saving not done |
-| P031 | Right-button drag scrolling | Implemented as drag-to-scroll, optional, default off; coasting inertia not done |
+| P031 | Right-button drag scrolling | Implemented as drag-to-scroll and opt-in coasting, default off; `ScrollMethod` modes not done |
 | P035 | Income from buildings (`ProvidesCredits`) | Implemented, optional per building type, default off |
 | P050 | Long settings lines (up to 1,024 characters) | Implemented |
 | P079 | `Custom1` to `Custom4` theaters | Implemented |
@@ -137,9 +137,24 @@ while `Keyboard->Down(KN_RMOUSE)` and the cancel on release. All drag state is f
 in `redalert/display.cpp` (no new `DisplayClass` data members, vtable unchanged) and is
 reset in `DisplayClass::Init_Theater` when a scenario starts.
 
-Limitation (partial): the Yuri's Revenge "scroll coasting" inertia and the `ScrollMethod`
-1/2 modes of reference `ec03d4a` are not ported; this is a simple pointer-following drag.
-No `Set_Video_Mouse`/pointer-warping changes were made.
+Coasting is a second local option, off by default, in the same section:
+
+```ini
+[Options]
+RightDragCoast=yes
+```
+
+With `RightDragScroll=yes` and `RightDragCoast=yes`, releasing a drag that moved keeps the
+map moving with the last per-frame drag step, slowed to 3/4 each frame until it drops below
+half a view pixel per frame. Coasting stops when the speed reaches zero, when `Scroll_Map`
+reports the map edge, when the right button is pressed again (a new drag or click), and when
+the left button is held. The speed is in view pixels, so the stop rule is the same at every
+zoom level. Coast state lives in the same file-static variables and is cleared by
+`Right_Drag_Reset`.
+
+Limitation (partial): the `ScrollMethod` 1/2 modes of Yuri's Revenge reference `ec03d4a`
+are not ported; no reference code for them was available in this workspace, so no mode
+semantics were invented. No `Set_Video_Mouse`/pointer-warping changes were made.
 
 ### P050 Long settings lines
 

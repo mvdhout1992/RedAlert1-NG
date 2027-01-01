@@ -35,6 +35,7 @@
  *   ScrollClass::Set_Autoscroll -- Turns autoscrolling on or off.                             *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
+#include <chrono>
 #include "function.h"
 
 #define SCROLL_DELAY 1
@@ -81,6 +82,29 @@ ScrollClass::ScrollClass(void)
  *   08/25/1995 JLB : Handles new scrolling option.                                            *
  *=============================================================================================*/
 #define EVA_WIDTH 80
+/*
+**	Legacy ScrollFix / LowCpuUsageScroll (local options, default off). Limit how often the
+**	edge scroll runs: at most once every 5 ms, or every 50 ms with LowCpuUsageScroll.
+**	The first call always scrolls.
+*/
+static bool Scroll_Fix_Allow(void)
+{
+    if (!Options.ScrollFix) {
+        return true;
+    }
+    static bool started = false;
+    static auto last = std::chrono::steady_clock::now();
+    auto now = std::chrono::steady_clock::now();
+    auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now - last).count();
+    long min_ms = Options.LowCpuUsageScroll ? 50 : 5;
+    if (started && ms < min_ms) {
+        return false;
+    }
+    started = true;
+    last = now;
+    return true;
+}
+
 void ScrollClass::AI(KeyNumType& input, int x, int y)
 {
 #ifndef REMASTER_BUILD
@@ -112,7 +136,7 @@ void ScrollClass::AI(KeyNumType& input, int x, int y)
             /*
 			**	Verify that the mouse is over a scroll region.
 			*/
-            if (Inertia || at_screen_edge) {
+            if ((Inertia || at_screen_edge) && (!at_screen_edge || Scroll_Fix_Allow())) {
                 if (at_screen_edge) {
 
                     player_scrolled = true;
@@ -188,7 +212,18 @@ void ScrollClass::AI(KeyNumType& input, int x, int y)
 				**	The rates are for the normal size, so that the map moves over the screen at the same speed
 				**	when it is zoomed.
 				*/
-                int distance = max(Screen_To_View(_rate[rate] / 2), 1);
+                /*
+                **	ScrollFix + LowCpuUsageScroll: scroll less often, so take a larger step:
+                **	(_rate[rate] + 8) * 3, at most 500.
+                */
+                int step = _rate[rate] / 2;
+                if (Options.ScrollFix && Options.LowCpuUsageScroll) {
+                    step = (_rate[rate] + 8) * 3;
+                    if (step > 500) {
+                        step = 500;
+                    }
+                }
+                int distance = max(Screen_To_View(step), 1);
 
                 if (!Scroll_Map(direction, distance, false)) {
                     Override_Mouse_Shape((MouseType)(MOUSE_NO_N + control), false);

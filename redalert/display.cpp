@@ -160,6 +160,10 @@ static int RightDragStartX = 0;
 static int RightDragStartY = 0;
 static int RightDragLastX = 0;
 static int RightDragLastY = 0;
+static long RightDragStepX = 0;    // Last drag movement, in view pixels.
+static long RightDragStepY = 0;
+static long RightDragCoastVX = 0;  // Coasting velocity, 1/16 view pixel per frame.
+static long RightDragCoastVY = 0;
 
 static void Right_Drag_Reset(void)
 {
@@ -169,6 +173,10 @@ static void Right_Drag_Reset(void)
     RightDragStartY = 0;
     RightDragLastX = 0;
     RightDragLastY = 0;
+    RightDragStepX = 0;
+    RightDragStepY = 0;
+    RightDragCoastVX = 0;
+    RightDragCoastVY = 0;
 }
 
 /***********************************************************************************************
@@ -197,6 +205,38 @@ static void Right_Drag_Move(DisplayClass* map, int dx, int dy)
         int distance = Pixel_To_Lepton(-dy);
         map->Scroll_Map(DIR_S, distance, true);
         RightDragMoved = true;
+    }
+}
+
+/*
+**	Right_Drag_Coast -- Coasting after a right-button drag (local option RightDragCoast).
+**	The map keeps moving with the release speed, slowed to 3/4 each frame, until it stops
+**	on its own, reaches the map edge, or the player presses a mouse button again. Stopping
+**	uses the same rules at every zoom level because the speed is in view pixels.
+*/
+static void Right_Drag_Coast(DisplayClass* map)
+{
+    if (RightDragCoastVX == 0 && RightDragCoastVY == 0) {
+        return;
+    }
+    int dx = int(RightDragCoastVX / 16);
+    int dy = int(RightDragCoastVY / 16);
+    bool was_moved = RightDragMoved;
+    Right_Drag_Move(map, dx, dy);
+    bool moved = RightDragMoved;
+    RightDragMoved = was_moved;
+    if (!moved) {
+        RightDragCoastVX = 0;
+        RightDragCoastVY = 0;
+        return;
+    }
+    RightDragCoastVX = RightDragCoastVX * 3 / 4;
+    RightDragCoastVY = RightDragCoastVY * 3 / 4;
+    if (RightDragCoastVX > -8 && RightDragCoastVX < 8) {
+        RightDragCoastVX = 0;
+    }
+    if (RightDragCoastVY > -8 && RightDragCoastVY < 8) {
+        RightDragCoastVY = 0;
     }
 }
 
@@ -1144,6 +1184,8 @@ void DisplayClass::AI(KeyNumType& input, int x, int y)
                 if (dx != 0 || dy != 0) {
                     Right_Drag_Move(this, dx, dy);
                 }
+                RightDragStepX = dx;
+                RightDragStepY = dy;
             }
             RightDragLastX = vx;
             RightDragLastY = vy;
@@ -1151,7 +1193,25 @@ void DisplayClass::AI(KeyNumType& input, int x, int y)
             RightDragActive = false;
             if (!RightDragMoved) {
                 Mouse_Right_Press();
+            } else if (Options.RightDragCoast) {
+                RightDragCoastVX = RightDragStepX * 16;
+                RightDragCoastVY = RightDragStepY * 16;
             }
+            RightDragStepX = 0;
+            RightDragStepY = 0;
+        }
+    }
+
+    /*
+    **	Coasting after a right-button drag. A mouse press stops it, and the map edge stops
+    **	it inside Right_Drag_Coast.
+    */
+    if (Options.RightDragScroll && Options.RightDragCoast && !RightDragActive) {
+        if (Keyboard->Down(KN_RMOUSE) || Keyboard->Down(KN_LMOUSE)) {
+            RightDragCoastVX = 0;
+            RightDragCoastVY = 0;
+        } else {
+            Right_Drag_Coast(this);
         }
     }
 
@@ -3515,6 +3575,10 @@ int DisplayClass::TacticalClass::Action(unsigned flags, KeyNumType& key)
                 RightDragStartY = y;
                 RightDragLastX = x;
                 RightDragLastY = y;
+                RightDragStepX = 0;
+                RightDragStepY = 0;
+                RightDragCoastVX = 0;
+                RightDragCoastVY = 0;
             }
         } else if (flags & RIGHTPRESS) {
             Map.Mouse_Right_Press();
