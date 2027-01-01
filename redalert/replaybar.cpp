@@ -23,6 +23,7 @@
 #include "common/fading.h"
 #include "common/font.h"
 #include "common/framelimit.h"
+#include "common/paths.h"
 #include <chrono>
 #include <vector>
 
@@ -214,6 +215,8 @@ static void Redraw_Controls(void)
 {
     Map.Flag_To_Redraw(false);
 }
+
+static void Export_World_State(void);
 
 static void Seek_To(int frame)
 {
@@ -647,6 +650,10 @@ bool Replay_Bar_Key(KeyNumType input)
         Redraw_Controls();
         break;
 
+    case KN_F5:
+        Export_World_State();
+        break;
+
     default:
         return false;
     }
@@ -816,6 +823,74 @@ static int Kills(HouseClass const* house)
         total += house->UnitsKilled[index];
     }
     return total;
+}
+
+/*
+** Writes the state of the game at the current frame to a text file in the user's folder.
+*/
+static void Export_World_State(void)
+{
+    enum
+    {
+        MAX_EXPORTED_HOUSES = MAX_PLAYERS,
+        MAX_EXPORT_SIZE = 64 * 1024
+    };
+
+    std::string const name = "world-" + Time_Stamp() + ".txt";
+    std::string const path = Paths.Concatenate_Paths(Paths.User_Path(), name.c_str());
+    char buffer[512];
+    int size = 0;
+    std::string text;
+
+    size = snprintf(buffer, sizeof(buffer), "Red Alert replay world state\r\nFrame: %d\r\n", Frame);
+    if (size > 0) {
+        if (size >= (int)sizeof(buffer)) {
+            size = (int)sizeof(buffer) - 1;
+        }
+        text.append(buffer, size);
+    }
+
+    int exported = 0;
+    for (int index = 0; index < Houses.Count() && exported < MAX_EXPORTED_HOUSES; index++) {
+        HouseClass const* house = Houses.Ptr(index);
+        if (house == NULL || !house->IsActive || house->Class->House == HOUSE_NEUTRAL) {
+            continue;
+        }
+        exported++;
+        int const units = house->CurUnits + house->CurInfantry + house->CurVessels + house->CurAircraft;
+        size = snprintf(buffer,
+                        sizeof(buffer),
+                        "\r\nHouse %d: %s%s\r\n  money: %d\r\n  units: %d\r\n  buildings: %d\r\n  kills: %d\r\n",
+                        (int)house->Class->House,
+                        house->IniName,
+                        house->IsDeparted ? " (departed)"
+                                          : (house->IsDefeated ? " (defeated)" : (house->IsHuman ? "" : " (computer)")),
+                        house->Available_Money(),
+                        units,
+                        house->CurBuildings,
+                        Kills(house));
+        if (size > 0) {
+            if (size >= (int)sizeof(buffer)) {
+                size = (int)sizeof(buffer) - 1;
+            }
+            if (text.size() + (size_t)size > MAX_EXPORT_SIZE) {
+                break;
+            }
+            text.append(buffer, size);
+        }
+    }
+
+    FILE* file = fopen(path.c_str(), "wb");
+    bool ok = file != NULL && fwrite(text.data(), 1, text.size(), file) == text.size();
+    if (file != NULL && fclose(file) != 0) {
+        ok = false;
+    }
+
+    char message[160];
+    snprintf(message, sizeof(message), ok ? "Saved world state to %s" : "Could not save world state", name.c_str());
+    Session.Messages.Add_Message(
+        NULL, 0, message, ok ? PCOLOR_GOLD : PCOLOR_RED, TPF_TEXT, Rule.MessageDelay * TICKS_PER_MINUTE);
+    Map.Flag_To_Redraw(false);
 }
 
 static void Draw_Stats(void)
