@@ -100,8 +100,11 @@ Tracks the assigned classic RedAlert1-NG ports in this worktree, by ID.
   only when the key is present, and again after `[General]` is read as a fallback for a map or
   layered rules, so all spawned clients and replays that contain the same `spawn.ini` run the
   same simulation. Lobby-generated settings clear the override, and absent keys leave the
-  rules value alone. `TechCenterBugFix` is still ignored on purpose: its actual game logic is
-  not implemented here, no substitute behaviour was invented, and it is documented as a gap.
+  rules value alone. `TechCenterBugFix` is an accepted permanent gap: the reference only
+  reads and saves it (`src/spawn.asm:1230`, `src/loading.asm`, `src/ext/savegame_support.asm`);
+  its commented `%include "src/tech_center_bug_fix.asm"` in `src/todo/main.asm:105` points to a
+  file absent from ra-patches, and no reference code consults the flag. No behaviour was
+  invented; the key remains ignored and classic defaults are unchanged.
 - **P025 Diagnostic log (opt-in, local)**: `[Options] DiagnosticLog=no` in the local
   `CONQUER.INI`; default **no**. When enabled, `RA_DIAG.LOG` in the user folder receives startup
   stages (paths, crash handler, command line parsed, configuration/settings, video, rules, game
