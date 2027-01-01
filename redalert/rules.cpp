@@ -391,6 +391,24 @@ bool RulesClass::General(CCINIClass& ini)
     static char const* const GENERAL = "General";
 
     /*
+    **	Combat port options are read with the current value as fallback, so layered
+    **	rules and map overrides keep values they do not mention.
+    */
+    CombatPorts.FixWideAreaDamage = ini.Get_Bool(GENERAL, "FixWideAreaDamage", CombatPorts.FixWideAreaDamage);
+    CombatPorts.RangeInEveryDirection = ini.Get_Bool(GENERAL, "RangeInEveryDirection", CombatPorts.RangeInEveryDirection);
+    CombatPorts.ZeroDamageWarheads = ini.Get_Bool(GENERAL, "ZeroDamageWarheads", CombatPorts.ZeroDamageWarheads);
+    CombatPorts.ShipsTargetShips = ini.Get_Bool(GENERAL, "ShipsTargetShips", CombatPorts.ShipsTargetShips);
+    CombatPorts.AtomRadius = ini.Get_Int(GENERAL, "AtomRadius", CombatPorts.AtomRadius);
+    CombatPorts.UseSinglePlayerAtomDamage = ini.Get_Bool(GENERAL, "UseSinglePlayerAtomDamage", CombatPorts.UseSinglePlayerAtomDamage);
+    CombatPorts.UseAtomWhiteScreenEffectInMP = ini.Get_Bool(GENERAL, "UseAtomWhiteScreenEffectInMP", CombatPorts.UseAtomWhiteScreenEffectInMP);
+    CombatPorts.MultipleTimeQuakes = ini.Get_Bool(GENERAL, "MultipleTimeQuakes", CombatPorts.MultipleTimeQuakes);
+    CombatPorts.LongRangeScatter = ini.Get_Bool(GENERAL, "LongRangeScatter", CombatPorts.LongRangeScatter);
+    CombatPorts.SeekerGuard = ini.Get_Bool(GENERAL, "SeekerGuard", CombatPorts.SeekerGuard);
+    CombatPorts.BestTargetScore = ini.Get_Bool(GENERAL, "BestTargetScore", CombatPorts.BestTargetScore);
+    CombatPorts.RealDiagonalDistance = ini.Get_Bool(GENERAL, "RealDiagonalDistance", CombatPorts.RealDiagonalDistance);
+    CombatPorts.NormalReloadAfterMoving = ini.Get_Bool(GENERAL, "NormalReloadAfterMoving", CombatPorts.NormalReloadAfterMoving);
+
+    /*
     **	A map sets this next to its other options. It is kept here, because the rules are read again
     **	from the map when a saved game is loaded.
     */

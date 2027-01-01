@@ -926,6 +926,27 @@ public:
     } HealthBarDisplayMode;
 
     /*
+    **	Combat port options (P045, P062-P069, P109-P113). All default to vanilla behaviour.
+    */
+    struct CombatOptions
+    {
+        bool FixWideAreaDamage = false;            // P045
+        bool RangeInEveryDirection = false;        // P062, P110, P111
+        bool ZeroDamageWarheads = false;           // P063
+        bool ShipsTargetShips = false;             // P064
+        int AtomRadius = 0;                        // P065: 0 keeps the vanilla radius
+        bool UseSinglePlayerAtomDamage = false;    // P066
+        bool UseAtomWhiteScreenEffectInMP = false; // P066
+        bool MultipleTimeQuakes = false;           // P067
+        bool LongRangeScatter = false;             // P068 (prototype)
+        bool SeekerGuard = false;                  // P069
+        bool BestTargetScore = false;              // P109
+        bool RealDiagonalDistance = false;         // P112
+        bool NormalReloadAfterMoving = false;      // P113
+    };
+    CombatOptions CombatPorts;
+
+    /*
     **	Resource bar display mode
     */
     enum eResourceBarDisplayMode

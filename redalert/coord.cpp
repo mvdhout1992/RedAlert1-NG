@@ -116,6 +116,25 @@ int Distance(TARGET target1, TARGET target2)
  * HISTORY:                                                                                    *
  *   05/27/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
+static unsigned long long Isqrt64(unsigned long long n)
+{
+    unsigned long long res = 0;
+    unsigned long long bit = 1ULL << 62;
+    while (bit > n) {
+        bit >>= 2;
+    }
+    while (bit != 0) {
+        if (n >= res + bit) {
+            n -= res + bit;
+            res = (res >> 1) + bit;
+        } else {
+            res >>= 1;
+        }
+        bit >>= 2;
+    }
+    return (res);
+}
+
 int Distance(COORDINATE coord1, COORDINATE coord2)
 {
     int diff1, diff2;
@@ -126,6 +145,11 @@ int Distance(COORDINATE coord1, COORDINATE coord2)
     diff2 = Coord_X(coord1) - Coord_X(coord2);
     if (diff2 < 0)
         diff2 = -diff2;
+    if (Rule.CombatPorts.RealDiagonalDistance) {
+        unsigned long long d = (unsigned long long)diff1 * (unsigned long long)diff1
+            + (unsigned long long)diff2 * (unsigned long long)diff2;
+        return ((int)Isqrt64(d));
+    }
     if (diff1 > diff2) {
         return (diff1 + ((unsigned)diff2 / 2));
     }

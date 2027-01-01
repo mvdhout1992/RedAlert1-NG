@@ -1320,7 +1320,11 @@ bool TechnoClass::In_Range(TARGET target, int which, bool reciprocal_check) cons
             range += ((building->Class->Width() + building->Class->Height()) * (ICON_LEPTON_W / 4));
         }
         FireDataType data = Fire_Data(which);
-        if (MAX(0, ::Distance(data.Center, As_Coord(target)) - data.Distance) <= range) {
+        if (Rule.CombatPorts.RangeInEveryDirection) {
+            if (::Distance(Center_Coord(), As_Coord(target)) <= range) {
+                return (true);
+            }
+        } else if (MAX(0, ::Distance(data.Center, As_Coord(target)) - data.Distance) <= range) {
             return (true);
         }
 
@@ -1377,7 +1381,11 @@ bool TechnoClass::In_Range(ObjectClass const* target, int which, bool reciprocal
             range += ((building->Class->Width() + building->Class->Height()) * (ICON_LEPTON_W / 4));
         }
         FireDataType data = Fire_Data(which);
-        if (MAX(0, ::Distance(data.Center, target->Center_Coord()) - data.Distance) <= range) {
+        if (Rule.CombatPorts.RangeInEveryDirection) {
+            if (::Distance(Center_Coord(), target->Center_Coord()) <= range) {
+                return (true);
+            }
+        } else if (MAX(0, ::Distance(data.Center, target->Center_Coord()) - data.Distance) <= range) {
             return (true);
         }
 
@@ -1424,6 +1432,9 @@ bool TechnoClass::In_Range(COORDINATE coord, int which) const
 {
     assert(IsActive);
 
+    if (Rule.CombatPorts.RangeInEveryDirection) {
+        return (IsLocked && ::Distance(Center_Coord(), coord) <= Weapon_Range(which));
+    }
     return (IsLocked && ::Distance(Fire_Coord(which), coord) <= Weapon_Range(which));
 }
 
@@ -1664,6 +1675,27 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
     if (!tclass->IsLegalTarget) {
         BEnd(BENCH_EVAL_OBJECT);
         return (false); // Legality failure.
+    }
+
+    /*
+    ** Combat port P063: reject targets whose armor no weapon of ours can hurt.
+    */
+    if (Rule.CombatPorts.ZeroDamageWarheads) {
+        ArmorType armor = object->Class_Of().Armor;
+        TechnoTypeClass const* mytype = Techno_Type_Class();
+        bool can_hurt = false;
+        WeaponTypeClass const* weapons[2] = {mytype->PrimaryWeapon, mytype->SecondaryWeapon};
+        for (int wi = 0; wi < 2; wi++) {
+            if (weapons[wi] != NULL && weapons[wi]->WarheadPtr != NULL
+                && weapons[wi]->WarheadPtr->Modifier[armor] != 0) {
+                can_hurt = true;
+                break;
+            }
+        }
+        if (!can_hurt) {
+            BEnd(BENCH_EVAL_OBJECT);
+            return (false);
+        }
     }
 
     /*
@@ -2207,7 +2239,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
                 crange = max(Weapon_Range(0), Weapon_Range(1)) / ICON_LEPTON_W;
                 crange++;
             }
-            CELL cell = Coord_Cell(Fire_Coord(0));
+            CELL cell = Coord_Cell(Rule.CombatPorts.RangeInEveryDirection ? Center_Coord() : Fire_Coord(0));
 
             /*
             ** BG: Miserable hack to get the stupid doctor to actually do area
@@ -2279,6 +2311,9 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
                         if (Evaluate_Cell(method, mask, newcell, range, &object, value, zone)) {
                             if (bestval < value) {
                                 bestobject = object;
+                                if (Rule.CombatPorts.BestTargetScore) {
+                                    bestval = value;
+                                }
                             }
                         }
                         if (bestobject == NULL) {
@@ -2295,6 +2330,9 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
                         if (Evaluate_Cell(method, mask, newcell, range, &object, value, zone)) {
                             if (bestval < value) {
                                 bestobject = object;
+                                if (Rule.CombatPorts.BestTargetScore) {
+                                    bestval = value;
+                                }
                             }
                         }
                         if (bestobject == NULL) {
@@ -2323,6 +2361,9 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
                         if (Evaluate_Cell(method, mask, newcell, range, &object, value, zone)) {
                             if (bestval < value) {
                                 bestobject = object;
+                                if (Rule.CombatPorts.BestTargetScore) {
+                                    bestval = value;
+                                }
                             }
                         }
                         if (bestobject == NULL) {
@@ -2339,6 +2380,9 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
                         if (Evaluate_Cell(method, mask, newcell, range, &object, value, zone)) {
                             if (bestval < value) {
                                 bestobject = object;
+                                if (Rule.CombatPorts.BestTargetScore) {
+                                    bestval = value;
+                                }
                             }
                         }
                         if (bestobject == NULL) {
@@ -2893,6 +2937,14 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
             ((which == 0) ? Techno_Type_Class()->PrimaryWeapon : Techno_Type_Class()->SecondaryWeapon);
         if (weapon == NULL) {
             return (FIRE_CANT);
+        }
+
+        /*
+        ** Combat port P063: do not fire a warhead that cannot hurt this armor.
+        */
+        if (Rule.CombatPorts.ZeroDamageWarheads && object != NULL && weapon->WarheadPtr != NULL
+            && weapon->WarheadPtr->Modifier[object->Class_Of().Armor] == 0) {
+            return (FIRE_ILLEGAL);
         }
 
         /*

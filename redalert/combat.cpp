@@ -457,7 +457,13 @@ void Wide_Area_Damage(COORDINATE coord, LEPTON radius, int rawdamage, TechnoClas
 
             int dist_from_center =
                 Distance(XY_Coord(x + cell_radius, y + cell_radius), XY_Coord(cell_radius, cell_radius));
-            int damage = rawdamage * Inverse(fixed(cell_radius, dist_from_center));
+            int damage;
+            if (Rule.CombatPorts.FixWideAreaDamage) {
+                int falloff = cell_radius - min(dist_from_center, cell_radius);
+                damage = (cell_radius > 0) ? (int)(((long long)rawdamage * falloff) / cell_radius) : rawdamage;
+            } else {
+                damage = rawdamage * Inverse(fixed(cell_radius, dist_from_center));
+            }
             Explosion_Damage(Cell_Coord(tcell), damage, source, warhead);
             if (warhead == WARHEAD_FIRE && damage > 100) {
                 new SmudgeClass(Random_Pick(SMUDGE_SCORCH1, SMUDGE_SCORCH6), Cell_Coord(tcell));

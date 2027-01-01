@@ -1324,6 +1324,9 @@ TARGET VesselClass::Greatest_Threat(ThreatType threat) const
         return (TARGET_NONE);
     }
 #endif
+    if (Rule.CombatPorts.ShipsTargetShips && (*this == VESSEL_CA || *this == VESSEL_MISSILESUB)) {
+        threat = threat | THREAT_BOATS;
+    }
     return (FootClass::Greatest_Threat(threat));
 }
 
