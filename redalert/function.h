@@ -506,7 +506,7 @@ void Add_CRC(unsigned int* crc, unsigned int val);
 /*
 **	REINF.CPP
 */
-bool Do_Reinforcements(TeamTypeClass const* team);
+bool Do_Reinforcements(TeamTypeClass const* team, bool at_waypoint = false);
 bool Create_Special_Reinforcement(HouseClass* house,
                                   TechnoTypeClass const* type,
                                   TechnoTypeClass const* another,

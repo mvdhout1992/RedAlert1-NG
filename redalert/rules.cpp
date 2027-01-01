@@ -468,6 +468,30 @@ bool RulesClass::General(CCINIClass& ini)
     ControlsPorts.IsHarvesterAreaGuard = ini.Get_Bool(GENERAL, "ControlsHarvesterAreaGuard", ControlsPorts.IsHarvesterAreaGuard);
 
     /*
+    **	Map-only options. Read before the early return so layered rules files and maps
+    **	keep values from the layer below when an entry is missing.
+    */
+    MapPorts.NoBuildingCrew = ini.Get_Bool(GENERAL, "NoBuildingCrew", MapPorts.NoBuildingCrew);
+    MapPorts.BuildingsGetInstantlyCaptured = ini.Get_Bool(GENERAL, "BuildingsGetInstantlyCaptured", MapPorts.BuildingsGetInstantlyCaptured);
+    MapPorts.ChronoReinforceTanks = ini.Get_Bool(GENERAL, "ChronoReinforceTanks", MapPorts.ChronoReinforceTanks);
+    MapPorts.AllowAllNonInfantryToChrono = ini.Get_Bool(GENERAL, "AllowAllNonInfantryToChrono", MapPorts.AllowAllNonInfantryToChrono);
+    MapPorts.AllowAllNonInfantryToChrono = ini.Get_Bool(
+        GENERAL,
+        "Allow_all_non_infantry_technotypes_to_chrono_not_just_chrono_tank",
+        MapPorts.AllowAllNonInfantryToChrono);
+    MapPorts.ReinforceAtWaypoint = ini.Get_Bool(GENERAL, "ReinforceAtWaypoint", MapPorts.ReinforceAtWaypoint);
+
+    MapPorts.NoBuildingCrew = ini.Get_Bool("Basic", "NoBuildingCrew", MapPorts.NoBuildingCrew);
+    MapPorts.BuildingsGetInstantlyCaptured = ini.Get_Bool("Basic", "BuildingsGetInstantlyCaptured", MapPorts.BuildingsGetInstantlyCaptured);
+    MapPorts.ChronoReinforceTanks = ini.Get_Bool("Basic", "ChronoReinforceTanks", MapPorts.ChronoReinforceTanks);
+    MapPorts.AllowAllNonInfantryToChrono = ini.Get_Bool("Basic", "AllowAllNonInfantryToChrono", MapPorts.AllowAllNonInfantryToChrono);
+    MapPorts.AllowAllNonInfantryToChrono = ini.Get_Bool(
+        "Basic",
+        "Allow_all_non_infantry_technotypes_to_chrono_not_just_chrono_tank",
+        MapPorts.AllowAllNonInfantryToChrono);
+    MapPorts.ReinforceAtWaypoint = ini.Get_Bool("Basic", "ReinforceAtWaypoint", MapPorts.ReinforceAtWaypoint);
+
+    /*
     **	A map sets this next to its other options. It is kept here, because the rules are read again
     **	from the map when a saved game is loaded.
     */

@@ -52,6 +52,10 @@ public:
     CELL Cell;
 };
 
+class BaseClass;
+BaseClass* Base_Get_Plan(HousesType house);
+void Base_Reset_Plans(void);
+
 /****************************************************************************
 ** This is the class that defines a pre-built base for the computer AI.
 ** (Despite its name, this is NOT the "base" class for C&C's class hierarchy!)
@@ -75,6 +79,7 @@ public:
     {
         House = HOUSE_NONE;
         Nodes.Clear();
+        Base_Reset_Plans();
     }
 
     /*

@@ -47,6 +47,63 @@
 
 #include "function.h"
 
+/*
+**	Additional base plans for maps that give more than one computer player a base.
+**	The primary plan stays in the global Base object so the existing save format is unchanged.
+*/
+static BaseClass* ExtraBasePlans[HOUSE_COUNT];
+static bool ExtraBasePlansUsed[HOUSE_COUNT];
+
+void Base_Reset_Plans(void)
+{
+    for (int index = 0; index < HOUSE_COUNT; index++) {
+        if (ExtraBasePlansUsed[index]) {
+            delete ExtraBasePlans[index];
+            ExtraBasePlans[index] = NULL;
+            ExtraBasePlansUsed[index] = false;
+        }
+    }
+}
+
+BaseClass* Base_Get_Plan(HousesType house)
+{
+    if (house < HOUSE_FIRST || house >= HOUSE_COUNT)
+        return (NULL);
+    if (Base.House == house)
+        return (&Base);
+    if (ExtraBasePlansUsed[house])
+        return (ExtraBasePlans[house]);
+    return (NULL);
+}
+
+static void Read_Base_Section(BaseClass& plan, CCINIClass& ini, char const* section, HousesType default_house)
+{
+    char buf[128];
+    char uname[12];
+    BaseNodeClass node;
+
+    plan.Nodes.Clear();
+    plan.House = ini.Get_HousesType(section, "Player", default_house);
+    int count = ini.Get_Int(section, "Count", 0);
+    for (int i = 0; i < count; i++) {
+        sprintf(uname, "%03d", i);
+        buf[0] = 0;
+        ini.Get_String(section, uname, NULL, buf, sizeof(buf));
+        if (buf[0] == 0)
+            continue;
+        char* name = strtok(buf, ",");
+        char* cell = strtok(NULL, ",");
+        if (name == NULL || cell == NULL)
+            continue;
+        StructType type = BuildingTypeClass::From_Name(name);
+        if (type == STRUCT_NONE)
+            continue;
+        node.Type = type;
+        node.Cell = (CELL)atoi(cell);
+        plan.Nodes.Add(node);
+    }
+}
+
 /***********************************************************************************************
  * BaseNodeClass::operator == -- equality operator                                             *
  *                                                                                             *
@@ -431,47 +488,37 @@ BaseNodeClass* BaseClass::Next_Buildable(StructType type)
  *=============================================================================================*/
 void BaseClass::Read_INI(CCINIClass& ini)
 {
-    char buf[128];
-    char uname[12];
-    BaseNodeClass node; // node to add to list
-
     Mono_Clear_Screen();
-    /*
-    **	First, determine the house of the human player, and set the Base's house
-    **	accordingly.
-    */
-    House = ini.Get_HousesType(INI_Name(), "Player", PlayerPtr->Class->House);
 
     /*
-    **	Read the number of buildings that will go into the base node list
+    **	The original single-plan section.
     */
-    int count = ini.Get_Int(INI_Name(), "Count", 0);
+    Base_Reset_Plans();
+    Read_Base_Section(*this, ini, INI_Name(), PlayerPtr->Class->House);
 
     /*
-    **	Read each entry in turn, in the same order they were written out.
+    **	A map can give further computer players their own plan in Base1 to Base8.
+    **	Each has the same format as Base, including its own Player= entry.
     */
-    for (int i = 0; i < count; i++) {
+    for (int index = 1; index <= 8; index++) {
+        char section[16];
+        sprintf(section, "Base%d", index);
+        if (!ini.Is_Present(section))
+            continue;
+        HousesType house = ini.Get_HousesType(section, "Player", HOUSE_NONE);
+        if (house == HOUSE_NONE || house == Base.House || house < HOUSE_FIRST || house >= HOUSE_COUNT)
+            continue;
 
-        /*
-        ** Get an INI entry
-        */
-        sprintf(uname, "%03d", i);
-        ini.Get_String(INI_Name(), uname, NULL, buf, sizeof(buf));
-
-        /*
-        ** Set the node's building type
-        */
-        node.Type = BuildingTypeClass::From_Name(strtok(buf, ","));
-
-        /*
-        ** Read & set the node's coordinate
-        */
-        node.Cell = atoi(strtok(NULL, ","));
-
-        /*
-        ** Add this node to the Base's list
-        */
-        Nodes.Add(node);
+        BaseClass* plan = new BaseClass();
+        if (plan == NULL)
+            continue;
+        Read_Base_Section(*plan, ini, section, house);
+        if (plan->House == HOUSE_NONE) {
+            delete plan;
+            continue;
+        }
+        ExtraBasePlans[plan->House] = plan;
+        ExtraBasePlansUsed[plan->House] = true;
     }
 }
 

@@ -35,6 +35,11 @@
 #ifndef TRIGGER_H
 #define TRIGGER_H
 
+class TriggerClass;
+void Trigger_Disable(TriggerClass* trig);
+void Trigger_Enable(TriggerClass* trig);
+bool Trigger_Is_Disabled(TriggerClass* trig);
+
 class TriggerClass
 {
 public:

@@ -3626,7 +3626,13 @@ int AircraftClass::Mission_Enter(void)
 #else
                 Limbo();
 #endif
-                Contact_With_Whom()->Attach(this);
+                if (Contact_With_Whom() != NULL) {
+                    TechnoClass* transport = Contact_With_Whom();
+                    transport->Attach(this);
+                    if (transport->Trigger.Is_Valid()) {
+                        transport->Trigger->Spring(TEVENT_PLAYER_ENTERED, this);
+                    }
+                }
                 break;
 
             default:

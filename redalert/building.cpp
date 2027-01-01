@@ -1306,10 +1306,9 @@ ResultType BuildingClass::Take_Damage(int& damage, int distance, WarheadType war
             **	Add the building to the base prebuild list if allowed. This will force
             **	the computer to rebuild this structure if it can.
             */
-            if (IsToRebuild && Class->Level != -1 && Base.House == House->Class->House && Base.Get_Node(this) == 0) {
-                //				if (IsToRebuild && Class->IsBuildable && Base.House == House->Class->House &&
-                //Base.Get_Node(this) == 0) {
-                Base.Nodes.Add(BaseNodeClass(Class->Type, Coord_Cell(Coord)));
+            BaseClass* plan = Base_Get_Plan(House->Class->House);
+            if (IsToRebuild && Class->Level != -1 && plan != NULL && plan->Get_Node(this) == 0) {
+                plan->Nodes.Add(BaseNodeClass(Class->Type, Coord_Cell(Coord)));
             }
 
             /*
@@ -2222,7 +2221,8 @@ int BuildingClass::Exit_Object(TechnoClass* base)
             **	routine will return failure. The calling routine will probably abandon this
             **	building in preference to building another.
             */
-            BaseNodeClass* node = Base.Next_Buildable(((BuildingClass*)base)->Class->Type);
+            BaseClass* plan = Base_Get_Plan(House->Class->House);
+            BaseNodeClass* node = plan ? plan->Next_Buildable(((BuildingClass*)base)->Class->Type) : NULL;
             COORDINATE coord = 0;
             if (node) {
                 coord = Cell_Coord(node->Cell);
@@ -6096,6 +6096,8 @@ void BuildingClass::Animation_AI(void)
  *=============================================================================================*/
 int BuildingClass::How_Many_Survivors(void) const
 {
+    if (Rule.MapPorts.NoBuildingCrew)
+        return (0);
     if (IsSurvivorless || !Class->IsCrew)
         return (0);
 

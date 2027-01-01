@@ -669,9 +669,9 @@ void InfantryClass::Per_Cell_Process(PCPType why)
                             iscapturable = tech->Can_Capture();
                         }
 #ifdef FIXIT_ENGINEER //	checked - ajw 9/28/98
-                        if (iscapturable && (oil_pump_capture || tech->Health_Ratio() <= EngineerCaptureLevel)) {
+                        if (iscapturable && (oil_pump_capture || Rule.MapPorts.BuildingsGetInstantlyCaptured || tech->Health_Ratio() <= EngineerCaptureLevel)) {
 #else
-                        if (iscapturable && (oil_pump_capture || tech->Health_Ratio() <= Rule.ConditionRed)) {
+                        if (iscapturable && (oil_pump_capture || Rule.MapPorts.BuildingsGetInstantlyCaptured || tech->Health_Ratio() <= Rule.ConditionRed)) {
 #endif
                             if (tech->Trigger.Is_Valid()) {
                                 tech->Trigger->Spring(TEVENT_PLAYER_ENTERED, this);
@@ -917,6 +917,9 @@ void InfantryClass::Per_Cell_Process(PCPType why)
             if (Transmit_Message(RADIO_IM_IN) == RADIO_ATTACH) {
                 Limbo();
                 techno->Attach(this);
+                if (techno->Trigger.Is_Valid()) {
+                    techno->Trigger->Spring(TEVENT_PLAYER_ENTERED, this);
+                }
             }
             BEnd(BENCH_PCP);
             return;
@@ -2977,9 +2980,9 @@ ActionType InfantryClass::What_Action(ObjectClass const* object) const
 
                 if (bldg->Can_Capture()) {
 #ifdef FIXIT_ENGINEER //	checked - ajw 9/28/98
-                    if (oil_pump_capture || bldg->Health_Ratio() <= EngineerCaptureLevel) {
+                    if (oil_pump_capture || Rule.MapPorts.BuildingsGetInstantlyCaptured || bldg->Health_Ratio() <= EngineerCaptureLevel) {
 #else
-                    if (oil_pump_capture || bldg->Health_Ratio() <= Rule.ConditionRed) {
+                    if (oil_pump_capture || Rule.MapPorts.BuildingsGetInstantlyCaptured || bldg->Health_Ratio() <= Rule.ConditionRed) {
 #endif
                         return (ACTION_CAPTURE);
                     }

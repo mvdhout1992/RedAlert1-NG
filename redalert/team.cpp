@@ -75,6 +75,23 @@
 #include "function.h"
 #include "mission.h"
 
+/*
+**	Chronoshift by script/team logic. Vanilla only allows the Chrono Tank in the
+**	team spy/attack cell mission. A map can enable any non-infantry object through
+**	ChronoReinforceTanks or AllowAllNonInfantryToChrono.
+*/
+static bool Is_Chrono_Capable(FootClass const* unit)
+{
+    if (unit == NULL)
+        return (false);
+    if (unit->What_Am_I() == RTTI_UNIT && *(UnitClass const*)unit == UNIT_CHRONOTANK)
+        return (true);
+    if (!Rule.MapPorts.ChronoReinforceTanks && !Rule.MapPorts.AllowAllNonInfantryToChrono)
+        return (false);
+    RTTIType type = unit->What_Am_I();
+    return (type == RTTI_UNIT || type == RTTI_VESSEL || type == RTTI_AIRCRAFT);
+}
+
 /***********************************************************************************************
  * _Is_It_Breathing -- Checks to see if unit is an active team member.                         *
  *                                                                                             *
@@ -1651,8 +1668,7 @@ void TeamClass::Coordinate_Attack(void)
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98
                 FootClass* unit = Member;
                 TeamMissionClass const* mission = &Class->MissionList[CurrentMission];
-                if (unit->What_Am_I() != RTTI_UNIT || *(UnitClass*)unit != UNIT_CHRONOTANK
-                    || mission->Mission != TMISSION_SPY)
+                if (!Is_Chrono_Capable(unit) || mission->Mission != TMISSION_SPY)
 #endif
                     Target = 0; // invalidize the target so it'll go to next mission.
             }
@@ -1678,15 +1694,17 @@ void TeamClass::Coordinate_Attack(void)
                     unit->Assign_Target(Target);
                 } else {
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98
-                    if (mission->Mission == TMISSION_SPY && unit->What_Am_I() == RTTI_UNIT
-                        && *(UnitClass*)unit == UNIT_CHRONOTANK) {
-                        UnitClass* tank = (UnitClass*)unit;
-                        tank->Teleport_To(::As_Cell(Target));
-                        tank->MoebiusCountDown = ChronoTankDuration * TICKS_PER_MINUTE;
+                    if (mission->Mission == TMISSION_SPY && Is_Chrono_Capable(unit)) {
+                        if (unit->What_Am_I() == RTTI_UNIT || unit->What_Am_I() == RTTI_VESSEL) {
+                            ((DriveClass*)unit)->Teleport_To(::As_Cell(Target));
+                        }
+                        if (unit->What_Am_I() == RTTI_UNIT) {
+                            ((UnitClass*)unit)->MoebiusCountDown = ChronoTankDuration * TICKS_PER_MINUTE;
+                        }
                         Scen.Do_BW_Fade();
                         Sound_Effect(VOC_CHRONOTANK1, unit->Coord);
-                        tank->Assign_Target(TARGET_NONE);
-                        tank->Assign_Mission(MISSION_GUARD);
+                        unit->Assign_Target(TARGET_NONE);
+                        unit->Assign_Mission(MISSION_GUARD);
                     } else {
 #endif
                         if (unit->Mission != MISSION_ATTACK && unit->Mission != MISSION_ENTER
@@ -2769,10 +2787,10 @@ int TeamClass::TMission_Spy(void)
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98
         else {
             FootClass* member = Member;
-            if (member->What_Am_I() == RTTI_UNIT && *(UnitClass*)member == UNIT_CHRONOTANK) {
+            if (member != NULL && Is_Chrono_Capable(member)) {
                 bool finished = true;
                 while (member) {
-                    if (!((UnitClass*)member)->MoebiusCountDown)
+                    if (member->What_Am_I() == RTTI_UNIT && !((UnitClass*)member)->MoebiusCountDown)
                         finished = false;
                     member = member->Member;
                 }
