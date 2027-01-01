@@ -53,7 +53,12 @@
     "  -SOCKET   = Network Socket ID (0 - 16383)\n"                                                                    \
     "  -STEALTH  = Hide multiplayer names (\"Boss mode\")\r\n"                                                         \
     "  -MESSAGES = Allow messages from outside this game.\r\n"                                                         \
-    "  -SPAWN    = Start the game described in SPAWN.INI.\r\n"                                                         \
+    "  -SPAWN    = Start the game described in SPAWN.INI.\r\n"
+    "  -SKIRMISH = Go straight to the skirmish menu.\r\n"                                                              \
+    "  -LAN      = Go straight to the network menu.\r\n"                                                               \
+    "  -ANTMISSIONS = Start the ant missions.\r\n"                                                                     \
+    "  -MISSION <file> = Start a mission directly, for example CMU01EA.INI.\r\n"                                      \
+    "  -EASY, -NORMAL, -HARD = Difficulty for a mission started directly.\r\n"                                                         \
     "  -MINIMIZED = Start minimized and keep running in the background.\r\n"                                           \
     "  -NOAUDIO  = Run without sound.\r\n"                                                                             \
     "  -NOINTRO  = Skip the startup movie.\r\n"                                                                        \

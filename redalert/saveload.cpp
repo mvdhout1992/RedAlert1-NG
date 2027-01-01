@@ -1039,7 +1039,7 @@ bool Load_Game(const char* file_name)
         }
 #endif
 
-        if (Scen.Scenario == 1) {
+        if (Scen.Scenario == 1 || Is_Custom_Mission(Scen.ScenarioName)) {
             RequiredCD = -1;
         } else {
 #ifdef FIXIT_ANTS

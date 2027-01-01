@@ -38,6 +38,7 @@
 #include "textbtn.h"
 #include "common/framelimit.h"
 #include "common/ini.h"
+#include "common/settings.h"
 
 #ifdef FIXIT_VERSION_3
 #include "wolstrng.h"
@@ -314,6 +315,25 @@ void EListClass::Draw_Entry(int index, int x, int y, int width, int selected)
     char buffer[256];
     RemapControlType* scheme = GadgetClass::Get_Color_Scheme();
 
+    if (Settings.Options.ExtendedMissionMenu) {
+        TextPrintType flags = TextFlags;
+        if (selected) {
+            flags = flags | TPF_BRIGHT_COLOR;
+            LogicPage->Fill_Rect(x, y, x + width - 1, y + LineHeight - 1, 1);
+        } else if (!(flags & TPF_USE_GRAD_PAL)) {
+            flags = flags | TPF_MEDIUM_COLOR;
+        }
+        Conquer_Clip_Text_Print(Get_Object(index)->Name,
+                                x + 100,
+                                y,
+                                scheme,
+                                TBLACK,
+                                flags & ~(TPF_CENTER),
+                                width,
+                                Tabs);
+        return;
+    }
+
     int text = TXT_NONE;
     if (Get_Object(index)->House == HOUSE_GOOD) {
         text = TXT_ALLIES;
@@ -337,11 +357,202 @@ void EListClass::Draw_Entry(int index, int x, int y, int width, int selected)
 }
 
 #ifdef FIXIT_VERSION_3
+/*
+**	Adds a mission to the mission menu, if its file exists.
+*/
+static void Mission_Add(EListClass& list, char const* filename, HousesType house, int scenario, char const* name = NULL)
+{
+    CCFileClass file(filename);
+    if (!file.Is_Available()) {
+        return;
+    }
+    EObjectClass* obj = new EObjectClass;
+    if (name != NULL) {
+        strcpy(obj->Name, name);
+    } else {
+        INIClass ini;
+        ini.Load(file);
+        ini.Get_String("Basic", "Name", filename, obj->Name, sizeof(obj->Name));
+    }
+    strcpy(obj->FullName, filename);
+    obj->House = house;
+    obj->Scenario = scenario;
+    list.Add_Object(obj);
+}
+
+/*
+**	The extended mission menu: Counterstrike, Aftermath, custom missions and bonus ant missions
+**	share one dialog with tabs. [Options] ExtendedMissionMenu turns it on.
+*/
+static bool Revamped_Mission_Dialog(void)
+{
+    enum
+    {
+        TAB_CS = 0,
+        TAB_AM,
+        TAB_CUSTOM,
+        TAB_BONUS,
+        TAB_COUNT
+    };
+    int const TAB_BASE = 300;
+    int const tabw = 127 * RESFACTOR;
+    int const tabh = 9 * RESFACTOR;
+    int const tabx = OPTION_X + 20;
+    int const taby = OPTION_Y + 22;
+
+    TextButtonClass ok(200, TXT_OK, TPF_BUTTON, OPTION_X + 40, OPTION_Y + OPTION_HEIGHT - 50);
+    TextButtonClass cancel(201, TXT_CANCEL, TPF_BUTTON, OPTION_X + OPTION_WIDTH - 85, OPTION_Y + OPTION_HEIGHT - 50);
+    TextButtonClass tabCS(TAB_BASE + TAB_CS, "Counterstrike", TPF_BUTTON, tabx, taby, tabw, tabh);
+    TextButtonClass tabAM(TAB_BASE + TAB_AM, "Aftermath", TPF_BUTTON, tabx + (tabw + 4), taby, tabw, tabh);
+    TextButtonClass tabCustom(TAB_BASE + TAB_CUSTOM, "Custom", TPF_BUTTON, tabx + 2 * (tabw + 4), taby, tabw, tabh);
+    TextButtonClass tabBonus(TAB_BASE + TAB_BONUS, "Bonus", TPF_BUTTON, tabx + 3 * (tabw + 4), taby, tabw, tabh);
+
+    EListClass list(202,
+                    OPTION_X + 35,
+                    OPTION_Y + 42,
+                    OPTION_WIDTH - 70,
+                    OPTION_HEIGHT - 98,
+                    TPF_BUTTON,
+                    MFCD::Retrieve("BTN-UP.SHP"),
+                    MFCD::Retrieve("BTN-DN.SHP"));
+
+    GadgetClass* buttons = &ok;
+    cancel.Add(*buttons);
+    list.Add(*buttons);
+    tabCS.Add(*buttons);
+    tabAM.Add(*buttons);
+    tabCustom.Add(*buttons);
+    tabBonus.Add(*buttons);
+
+    int current = TAB_CS;
+    if (!Expansion_CS_Present()) {
+        if (Expansion_AM_Present()) {
+            current = TAB_AM;
+        } else {
+            current = TAB_CUSTOM;
+        }
+    }
+
+    struct Filler
+    {
+        EListClass& List;
+        void operator()(int tab) const
+        {
+            while (List.Count() > 0) {
+                delete List.Get_Object(0);
+                List.Remove_Item((int)0);
+            }
+            char filename[_MAX_FNAME + _MAX_EXT];
+            if (tab == TAB_CS || tab == TAB_AM) {
+                if ((tab == TAB_CS && !Expansion_CS_Present()) || (tab == TAB_AM && !Expansion_AM_Present())) {
+                    return;
+                }
+                int first = (tab == TAB_CS) ? 20 : 36;
+                int last = (tab == TAB_CS) ? 36 : 54;
+                for (int index = first; index < last; index++) {
+                    char const* name = NULL;
+#if defined(GERMAN) || defined(FRENCH)
+                    name = XlatNames[index - ARRAYOFFSET];
+#endif
+                    sprintf(filename, "%s.INI", ExpandNames[index - 20]);
+                    Mission_Add(List, filename, filename[2] == 'G' ? HOUSE_GOOD : HOUSE_BAD, index, name);
+                }
+            } else if (tab == TAB_CUSTOM) {
+                for (int number = 1; number <= MAX_CUSTOM_MISSIONS; number++) {
+                    sprintf(filename, number < 100 ? "CMU%02dEA.INI" : "CMU%03dEA.INI", number);
+                    Mission_Add(List, filename, HOUSE_BAD, CUSTOM_MISSION_BASE + number);
+                }
+            } else {
+                for (int number = 1; number <= 4; number++) {
+                    sprintf(filename, "SCA%02dEA.INI", number);
+                    Mission_Add(List, filename, HOUSE_GOOD, number);
+                }
+            }
+            List.Set_Selected_Index(0);
+        }
+    };
+    Filler fill = {list};
+    fill(current);
+
+    Set_Logic_Page(SeenBuff);
+    bool display = true;
+    bool process = true;
+    bool okval = true;
+
+    while (process) {
+        if (AllSurfaces.SurfacesRestored) {
+            AllSurfaces.SurfacesRestored = false;
+            display = true;
+        }
+
+        Call_Back();
+
+        if (display) {
+            display = false;
+            Hide_Mouse();
+            Load_Title_Page();
+            CCPalette.Set();
+            Dialog_Box(OPTION_X, OPTION_Y, OPTION_WIDTH, OPTION_HEIGHT);
+            Draw_Caption("Missions", OPTION_X, OPTION_Y, OPTION_WIDTH);
+            buttons->Draw_All();
+            Show_Mouse();
+        }
+
+        KeyNumType input = buttons->Input();
+        int code = (int)input & 0x7FFF;
+        switch (input) {
+        case KN_RETURN:
+        case (200 | KN_BUTTON):
+            if (list.Current_Object()) {
+                Whom = list.Current_Object()->House;
+                Scen.Scenario = list.Current_Object()->Scenario;
+                strcpy(Scen.ScenarioName, list.Current_Object()->FullName);
+#ifdef FIXIT_ANTS
+                AntsEnabled = (strnicmp(Scen.ScenarioName, "SCA", 3) == 0);
+#endif
+                process = false;
+                okval = true;
+            }
+            break;
+
+        case KN_ESC:
+        case (201 | KN_BUTTON):
+            process = false;
+            okval = false;
+            break;
+
+        default:
+            if (code >= TAB_BASE && code < TAB_BASE + TAB_COUNT) {
+                current = code - TAB_BASE;
+                fill(current);
+                display = true;
+            }
+            break;
+        }
+
+        Frame_Limiter();
+    }
+
+    while (list.Count() > 0) {
+        delete list.Get_Object(0);
+        list.Remove_Item((int)0);
+    }
+
+    return (okval);
+}
+#endif
+
+#ifdef FIXIT_VERSION_3
 bool Expansion_Dialog(bool bCounterstrike) //	If not bCounterstrike, then this was called for Aftermath.
 #else
 bool Expansion_Dialog(void)
 #endif
 {
+#ifdef FIXIT_VERSION_3
+    if (Settings.Options.ExtendedMissionMenu) {
+        return (Revamped_Mission_Dialog());
+    }
+#endif
     GadgetClass* buttons = NULL;
 
     TextButtonClass ok(200, TXT_OK, TPF_BUTTON, OPTION_X + 40, OPTION_Y + OPTION_HEIGHT - 50);

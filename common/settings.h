@@ -64,6 +64,7 @@ public:
         bool UseBetaSubmarine;
         bool UseBetaGunboat;
         bool UseDOSInterfaceMod;
+        bool ExtendedMissionMenu; // Red Alert: one mission menu with tabs for expansions, custom and bonus missions.
     } Options;
 
     /*

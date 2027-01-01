@@ -36,6 +36,7 @@
 #include "function.h"
 #include "textbtn.h"
 #include "common/framelimit.h"
+#include "common/settings.h"
 #include <time.h>
 
 /*****************************
@@ -561,8 +562,11 @@ int Main_Menu(unsigned int)
     ControlClass* commands = NULL; // the button list
 
 #ifdef FIXIT_VERSION_3
+    bool extendedMenus = Settings.Options.ExtendedMissionMenu;
     int ystep = 14 * RESFACTOR;
-    if (bExpansionCS) {
+    if (extendedMenus) {
+        ystep = 12 * RESFACTOR;
+    } else if (bExpansionCS) {
         if (bExpansionAM)
             ystep = 12 * RESFACTOR;
         else
@@ -570,13 +574,18 @@ int Main_Menu(unsigned int)
     } else if (bExpansionAM)
         ystep = 13 * RESFACTOR;
 
-    TextButtonClass expandbtnCS(
-        BUTTON_EXPAND, TXT_WOL_CS_MISSIONS, TPF_BUTTON, d_start_x, starty, d_start_w, d_start_h);
-    if (bExpansionCS)
+    TextButtonClass expandbtnCS(BUTTON_EXPAND,
+                                extendedMenus ? "Missions" : TXT_WOL_CS_MISSIONS,
+                                TPF_BUTTON,
+                                d_start_x,
+                                starty,
+                                d_start_w,
+                                d_start_h);
+    if (bExpansionCS || extendedMenus)
         starty += ystep;
     TextButtonClass expandbtnAM(
         BUTTON_EXPAND_AM, TXT_WOL_AM_MISSIONS, TPF_BUTTON, d_start_x, starty, d_start_w, d_start_h);
-    if (bExpansionAM)
+    if (bExpansionAM && !extendedMenus)
         starty += ystep;
 #else
     int ystep = 12 * RESFACTOR;
@@ -628,9 +637,9 @@ int Main_Menu(unsigned int)
     */
     commands = &startbtn;
 #ifdef FIXIT_VERSION_3
-    if (bExpansionCS)
+    if (bExpansionCS || extendedMenus)
         expandbtnCS.Add_Tail(*commands);
-    if (bExpansionAM)
+    if (bExpansionAM && !extendedMenus)
         expandbtnAM.Add_Tail(*commands);
 #else
     if (expansions) {
@@ -651,15 +660,26 @@ int Main_Menu(unsigned int)
     **	Fill array of button ptrs
     */
 #ifdef FIXIT_VERSION_3
-    curbutton = bExpansionCS ? 0 : (bExpansionAM ? 1 : 2);
+    if (extendedMenus) {
+        curbutton = 0;
+        buttons[0] = &expandbtnCS;
+        buttons[1] = nullptr;
+        buttons[2] = &startbtn;
+        buttons[3] = &loadbtn;
+        buttons[4] = &multibtn;
+        buttons[5] = Is_Demo() ? nullptr : &introbtn;
+        buttons[6] = &exitbtn;
+    } else {
+        curbutton = bExpansionCS ? 0 : (bExpansionAM ? 1 : 2);
 
-    buttons[0] = &expandbtnCS;
-    buttons[1] = &expandbtnAM;
-    buttons[2] = &startbtn;
-    buttons[3] = &loadbtn;
-    buttons[4] = &multibtn;
-    buttons[5] = Is_Demo() ? nullptr : &introbtn;
-    buttons[6] = &exitbtn;
+        buttons[0] = &expandbtnCS;
+        buttons[1] = &expandbtnAM;
+        buttons[2] = &startbtn;
+        buttons[3] = &loadbtn;
+        buttons[4] = &multibtn;
+        buttons[5] = Is_Demo() ? nullptr : &introbtn;
+        buttons[6] = &exitbtn;
+    }
 #else
     if (expansions) {
         curbutton = 0;
@@ -843,28 +863,37 @@ int Main_Menu(unsigned int)
         case KN_UP:
             buttons[curbutton]->Turn_Off();
             buttons[curbutton]->Flag_To_Redraw();
+#ifdef FIXIT_VERSION_3
+            if (extendedMenus) {
+                do {
+                    curbutton = (curbutton + max_buttons - 1) % max_buttons;
+                } while (buttons[curbutton] == nullptr);
+            } else {
+                do {
+                    curbutton--;
+                } while (buttons[curbutton] == nullptr && curbutton > 0);
+                switch (curbutton) {
+                case -1:
+                    curbutton = max_buttons - 1;
+                    break;
+                case 0:
+                    if (!bExpansionCS)
+                        curbutton = max_buttons - 1;
+                    break;
+                case 1:
+                    if (!bExpansionAM) {
+                        if (bExpansionCS)
+                            curbutton = 0;
+                        else
+                            curbutton = max_buttons - 1;
+                    }
+                    break;
+                }
+            }
+#else
             do {
                 curbutton--;
             } while (buttons[curbutton] == nullptr && curbutton > 0);
-#ifdef FIXIT_VERSION_3
-            switch (curbutton) {
-            case -1:
-                curbutton = max_buttons - 1;
-                break;
-            case 0:
-                if (!bExpansionCS)
-                    curbutton = max_buttons - 1;
-                break;
-            case 1:
-                if (!bExpansionAM) {
-                    if (bExpansionCS)
-                        curbutton = 0;
-                    else
-                        curbutton = max_buttons - 1;
-                }
-                break;
-            }
-#else
             if (expansions) {
                 if (curbutton < 0) {
                     curbutton = max_buttons - 1;
@@ -882,20 +911,29 @@ int Main_Menu(unsigned int)
         case KN_DOWN:
             buttons[curbutton]->Turn_Off();
             buttons[curbutton]->Flag_To_Redraw();
+#ifdef FIXIT_VERSION_3
+            if (extendedMenus) {
+                do {
+                    curbutton = (curbutton + 1) % max_buttons;
+                } while (buttons[curbutton] == nullptr);
+            } else {
+                do {
+                    curbutton++;
+                } while (buttons[curbutton] == nullptr && curbutton < max_buttons);
+                if (curbutton == max_buttons) {
+                    if (bExpansionCS)
+                        curbutton = 0;
+                    else if (bExpansionAM)
+                        curbutton = 1;
+                    else
+                        curbutton = 2;
+                } else if (curbutton == 1 && !bExpansionAM)
+                    curbutton = 2;
+            }
+#else
             do {
                 curbutton++;
             } while (buttons[curbutton] == nullptr && curbutton < max_buttons);
-#ifdef FIXIT_VERSION_3
-            if (curbutton == max_buttons) {
-                if (bExpansionCS)
-                    curbutton = 0;
-                else if (bExpansionAM)
-                    curbutton = 1;
-                else
-                    curbutton = 2;
-            } else if (curbutton == 1 && !bExpansionAM)
-                curbutton = 2;
-#else
             if (curbutton > (max_buttons - 1)) {
                 if (expansions) {
                     curbutton = 0;

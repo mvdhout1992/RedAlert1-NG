@@ -1096,6 +1096,15 @@ void Do_Win(void)
         ** score and map selection, don't increment scenario, and set it to
         ** variation B.
         */
+        if (Is_Custom_Mission(Scen.ScenarioName) && !Scen.IsNoMapSel) {
+            /*
+            **	The map selection only knows the missions of the campaigns.
+            */
+            GameActive = false;
+            Show_Mouse();
+            return;
+        }
+
         if (Scen.IsNoMapSel) {
             // force it to play the second half of scenario 10
 #ifdef FIXIT_ANTS
@@ -1108,7 +1117,12 @@ void Do_Win(void)
                 memcpy(&scenarioname[3], buf, 2);
                 Scen.Set_Scenario_Name(scenarioname);
             } else {
-                Scen.ScenarioName[6] = 'B';
+                char* extension = strchr(Scen.ScenarioName, '.');
+                if (extension != NULL && extension > Scen.ScenarioName) {
+                    extension[-1] = 'B';
+                } else {
+                    Scen.ScenarioName[6] = 'B';
+                }
             }
 
 #else
@@ -2091,11 +2105,24 @@ void ScenarioClass::Set_Scenario_Name(int scenario, ScenarioPlayerType player, S
 #endif
 }
 
+/*
+**	Is this one of the missions that players can add, CMU01EA.INI to CMU999EA.INI?
+*/
+bool Is_Custom_Mission(char const* filename)
+{
+    return (filename != NULL && strnicmp(filename, "CMU", 3) == 0 && filename[3] >= '0' && filename[3] <= '9');
+}
+
 void ScenarioClass::Set_Scenario_Name(char const* name)
 {
     if (name != NULL) {
         strncpy(ScenarioName, name, sizeof(ScenarioName));
         ScenarioName[ARRAY_SIZE(ScenarioName) - 1] = '\0';
+
+        if (Is_Custom_Mission(ScenarioName)) {
+            Scenario = CUSTOM_MISSION_BASE + atoi(&ScenarioName[3]);
+            return;
+        }
 
         char buf[3];
         memcpy(buf, &ScenarioName[3], 2);
@@ -2178,7 +2205,7 @@ bool Read_Scenario_INI(char* fname, bool)
         /*
         ** If this is scenario 1 then it should be on all CDs unless its an ant scenario
         */
-        if (Scen.Scenario == 1 && Scen.ScenarioName[2] != 'A') {
+        if ((Scen.Scenario == 1 && Scen.ScenarioName[2] != 'A') || Is_Custom_Mission(Scen.ScenarioName)) {
             RequiredCD = -1;
         } else {
             //			Mono_Printf("Read_SCen_INI scenario is: %s\n", Scen.ScenarioName);
@@ -2302,7 +2329,7 @@ bool Read_Scenario_INI(char* fname, bool)
         **	24 will not care if the message digest is in error. All other
         **	maps will abort the scenario load.
         */
-        if (Scen.ScenarioName[2] != 'M' || Scen.Scenario >= 25) {
+        if ((Scen.ScenarioName[2] != 'M' || Scen.Scenario >= 25) && !Is_Custom_Mission(Scen.ScenarioName)) {
 #if (1)
             GlyphX_Debug_Print("Scenario digest is wrong");
 #else

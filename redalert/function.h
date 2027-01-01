@@ -342,6 +342,14 @@ void Nod_Ending(void);
 */
 bool Expansion_Present(void);
 bool Expansion_Dialog(void);
+
+/*
+**	Missions that players add are called CMU01EA.INI to CMU999EA.INI. Their scenario numbers come
+**	after those of the campaigns.
+*/
+bool Is_Custom_Mission(char const* filename);
+int const MAX_CUSTOM_MISSIONS = 999;
+int const CUSTOM_MISSION_BASE = 19;
 bool Expansion_CS_Present(void);
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98
 bool Expansion_AM_Present(void);

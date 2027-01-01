@@ -116,6 +116,20 @@ bool Expansion_Dialog(bool bCounterstrike);
 
 extern bool Is_Mission_Counterstrike(char* file_name);
 
+/*
+**	What the command line opens instead of the main menu.
+*/
+static enum
+{
+    START_MAIN_MENU,
+    START_SKIRMISH,
+    START_LAN,
+    START_ANT_MISSIONS
+} StartMenu = START_MAIN_MENU;
+
+static char DirectMissionName[64] = "";
+static int DirectMissionDifficulty = -1;
+
 /***********************************************************************************************
  * Load_Prolog_Page -- Loads the special pre-prolog "please wait" page.                        *
  *                                                                                             *
@@ -544,6 +558,85 @@ bool Select_Game(bool fade)
     }
 
     /*
+    **	The command line can start a mission directly or open part of the main menu once.
+    */
+    bool directMission = false;
+    if (!Spawner.IsActive && !Session.Play) {
+        if (DirectMissionName[0] != '\0') {
+            char mission[64];
+            strcpy(mission, DirectMissionName);
+            DirectMissionName[0] = '\0';
+
+            Scen.CarryOverMoney = 0;
+            BuildLevel = 10;
+            IsTanyaDead = false;
+            SaveTanya = false;
+            Scen.Set_Scenario_Name(mission);
+            Whom = (strnicmp(Scen.ScenarioName, "SCU", 3) == 0) ? HOUSE_BAD : HOUSE_GOOD;
+            if (DirectMissionDifficulty >= 0) {
+                switch (DirectMissionDifficulty) {
+                case 0:
+                    Scen.CDifficulty = DIFF_HARD;
+                    Scen.Difficulty = DIFF_EASY;
+                    break;
+
+                case 1:
+                    Scen.CDifficulty = DIFF_HARD;
+                    Scen.Difficulty = DIFF_NORMAL;
+                    break;
+
+                case 2:
+                    Scen.CDifficulty = DIFF_NORMAL;
+                    Scen.Difficulty = DIFF_NORMAL;
+                    break;
+
+                case 3:
+                    Scen.CDifficulty = DIFF_EASY;
+                    Scen.Difficulty = DIFF_NORMAL;
+                    break;
+
+                case 4:
+                    Scen.CDifficulty = DIFF_EASY;
+                    Scen.Difficulty = DIFF_HARD;
+                    break;
+                }
+            }
+            DirectMissionDifficulty = -1;
+#ifdef FIXIT_ANTS
+            AntsEnabled = (strnicmp(Scen.ScenarioName, "SCA", 3) == 0);
+#endif
+            Session.Type = GAME_NORMAL;
+            selection = SEL_START_NEW_GAME;
+            directMission = true;
+            process = false;
+        } else {
+            switch (StartMenu) {
+            case START_SKIRMISH:
+                Session.Type = GAME_SKIRMISH;
+                selection = SEL_MULTIPLAYER_GAME;
+                break;
+
+            case START_LAN:
+                Session.Type = GAME_IPX;
+                selection = SEL_MULTIPLAYER_GAME;
+                break;
+
+            case START_ANT_MISSIONS:
+                if (Is_Counterstrike_Installed()) {
+                    AntsEnabled = true;
+                    Session.Type = GAME_NORMAL;
+                    selection = SEL_START_NEW_GAME;
+                }
+                break;
+
+            default:
+                break;
+            }
+        }
+        StartMenu = START_MAIN_MENU;
+    }
+
+    /*
     **	Main menu processing.
     */
     /*
@@ -561,7 +654,7 @@ bool Select_Game(bool fade)
             return (false);
         }
         process = false;
-    } else {
+    } else if (!directMission) {
 
         /*
         **	Menu selection processing loop
@@ -642,7 +735,25 @@ bool Select_Game(bool fade)
             SaveTanya = false;
 
 #ifdef FIXIT_VERSION_3
-            if (selection == SEL_NEW_SCENARIO_CS) {
+            if (Settings.Options.ExtendedMissionMenu) {
+                if (Expansion_CS_Present() || Expansion_AM_Present()) {
+                    int cd = 2;
+                    if (Expansion_AM_Present()) {
+                        cd = Expansion_CS_Present() ? 4 : 3; // 4 is either of the two discs
+                    }
+                    if (!Force_CD_Available(cd)) {
+                        selection = SEL_NONE;
+                        break;
+                    }
+                }
+#ifdef FIXIT_CSII
+                cdcheck = Expansion_AM_Present() ? (Expansion_CS_Present() ? 4 : 3) : 2;
+#endif
+                if (!Expansion_Dialog(false)) {
+                    selection = SEL_NONE;
+                    break;
+                }
+            } else if (selection == SEL_NEW_SCENARIO_CS) {
                 if (!Force_CD_Available(2)) {
                     selection = SEL_NONE;
                     break;
@@ -1377,6 +1488,88 @@ bool Parse_Command_Line(int argc, char* argv[])
             */
             puts(TEXT_OPTIONS);
             return (false);
+        }
+
+        /*
+        **	Go straight to a part of the main menu.
+        */
+        if (stricmp(string, "-SKIRMISH") == 0) {
+            StartMenu = START_SKIRMISH;
+            continue;
+        }
+#ifdef NETWORKING
+        if (stricmp(string, "-LAN") == 0) {
+            StartMenu = START_LAN;
+            continue;
+        }
+#endif
+        if (stricmp(string, "-ANTMISSIONS") == 0) {
+            StartMenu = START_ANT_MISSIONS;
+            continue;
+        }
+
+        /*
+        **	Start a mission directly, with an optional difficulty.
+        */
+        if (stricmp(string, "-EASY") == 0) {
+            DirectMissionDifficulty = 0;
+            continue;
+        }
+        if (stricmp(string, "-MEDIUM") == 0) {
+            DirectMissionDifficulty = 1;
+            continue;
+        }
+        if (stricmp(string, "-NORMAL") == 0) {
+            DirectMissionDifficulty = 2;
+            continue;
+        }
+        if (stricmp(string, "-HARD") == 0) {
+            DirectMissionDifficulty = 4;
+            continue;
+        }
+        if (stricmp(string, "-MISSION") == 0 || strnicmp(string, "-MISSION=", 9) == 0) {
+            char const* value = NULL;
+            char raw[64];
+            if (string[8] == '=') {
+                value = &string[9];
+            } else if (index + 1 < argc) {
+                char* src = argv[++index];
+                int n = 0;
+                while (*src && n < (int)sizeof(raw) - 1) {
+                    if (*src != '"') {
+                        raw[n++] = *src;
+                    }
+                    src++;
+                }
+                raw[n] = '\0';
+                strupr(raw);
+                value = raw;
+            }
+            if (value != NULL && value[0] != '\0') {
+                strncpy(DirectMissionName, value, sizeof(DirectMissionName) - 1);
+                DirectMissionName[sizeof(DirectMissionName) - 1] = '\0';
+                if (strchr(DirectMissionName, '.') == NULL
+                    && strlen(DirectMissionName) + 4 < sizeof(DirectMissionName)) {
+                    strcat(DirectMissionName, ".INI");
+                }
+            }
+            continue;
+        }
+
+        /*
+        **	A scenario file name on the command line starts that mission.
+        */
+        if (DirectMissionName[0] == '\0' && string[0] != '-' && string[0] != '/') {
+            char probe[64];
+            strncpy(probe, string, sizeof(probe) - 1);
+            probe[sizeof(probe) - 1] = '\0';
+            if (strstr(probe, ".INI") == NULL && strlen(probe) + 4 < sizeof(probe)) {
+                strcat(probe, ".INI");
+            }
+            if (CCFileClass(probe).Is_Available()) {
+                strcpy(DirectMissionName, probe);
+                continue;
+            }
         }
 
         bool processed = true;

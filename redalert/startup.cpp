@@ -233,7 +233,7 @@ int DLL_Startup(const char* command_line_in)
     */
     DWORD readed = GetModuleFileNameA(instance, &path_to_exe[0], 280);
     if (readed >= 280 - 1) {
-        MessageBoxA(NULL, "Path to remaster is too large.", "Command & Conquer", MB_ICONEXCLAMATION | MB_OK);
+        MessageBoxA(NULL, "Path to remaster is too large.", "Red Alert", MB_ICONEXCLAMATION | MB_OK);
         return -1;
     }
 
@@ -284,7 +284,7 @@ int DLL_Startup(const char* command_line_in)
     } while (command_char != 0 && command_char != 13 && argc < 20);
 
     if (argc >= 20) {
-        MessageBoxA(NULL, "Too many arguments on command line.", "Command & Conquer", MB_ICONEXCLAMATION | MB_OK);
+        MessageBoxA(NULL, "Too many arguments on command line.", "Red Alert", MB_ICONEXCLAMATION | MB_OK);
         return -1;
     }
 
