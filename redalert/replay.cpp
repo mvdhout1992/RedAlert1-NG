@@ -12,6 +12,7 @@
 
 #include "function.h"
 #include "replay.h"
+#include "msglist.h"
 #include "carry.h"
 #include "event.h"
 #include "list.h"
@@ -56,6 +57,89 @@ struct ReplayHeaderType
 
 static char const ReplayMagic[4] = {'R', 'A', 'R', 'P'};
 static unsigned int const REPLAY_VERSION = 4;
+static unsigned int const REPLAY_VERSION_CHAT = 5;
+static char const ReplayChatEntry[] = "replay-chat.bin";
+static char const ReplayChatMagic[4] = {'R', 'A', 'P', 'C'};
+static unsigned int const REPLAY_CHAT_VERSION = 1;
+struct ReplayChatRecord { unsigned int Frame; unsigned char Color; std::string Name; std::string Text; };
+static std::vector<ReplayChatRecord> RecordedChat;
+static std::vector<ReplayChatRecord> PlaybackChat;
+static size_t PlaybackChatNext = 0;
+static int PlaybackChatLastFrame = -1;
+static bool Read_Header(CCFileClass& file, ZipEntriesType& entries, ReplayHeaderType& header);
+static bool Add_Entry(char const* name, std::string const& data);
+static void Put_U16(std::string& s, unsigned int v) { s.push_back((char)(v & 0xff)); s.push_back((char)((v >> 8) & 0xff)); }
+static void Put_U32(std::string& s, unsigned int v) { Put_U16(s, v & 0xffff); Put_U16(s, v >> 16); }
+static bool Get_U16(std::string const& s, size_t& p, unsigned int& v) { if (p + 2 > s.size()) return false; v = (unsigned char)s[p] | ((unsigned char)s[p+1] << 8); p += 2; return true; }
+static bool Get_U32(std::string const& s, size_t& p, unsigned int& v) { unsigned int lo, hi; if (!Get_U16(s,p,lo) || !Get_U16(s,p,hi)) return false; v = lo | (hi << 16); return true; }
+void Replay_Record_Chat(char const* name, char const* text, int color)
+{
+    if (!Session.Record || !Settings.Options.ReplayChat || text == NULL || *text == '\0') return;
+    ReplayChatRecord r;
+    r.Frame = (unsigned int)Frame;
+    r.Color = (unsigned char)color;
+    r.Name = name != NULL ? name : "";
+    if (r.Name.size() > 1024 || r.Text.size() > 1024) return;
+    r.Text = text;
+    if (RecordedChat.size() >= 2000) RecordedChat.erase(RecordedChat.begin());
+    RecordedChat.push_back(r);
+}
+static void Save_Recorded_Chat(void)
+{
+    if (RecordedChat.empty() || !Session.RecordFile.Is_Open()) return;
+    std::string data(ReplayChatMagic, sizeof(ReplayChatMagic));
+    Put_U32(data, REPLAY_CHAT_VERSION);
+    Put_U32(data, (unsigned int)RecordedChat.size());
+    for (size_t i = 0; i < RecordedChat.size(); ++i) {
+        Put_U32(data, RecordedChat[i].Frame);
+        data.push_back((char)RecordedChat[i].Color);
+        Put_U16(data, (unsigned int)RecordedChat[i].Name.size());
+        data.append(RecordedChat[i].Name);
+        Put_U16(data, (unsigned int)RecordedChat[i].Text.size());
+        data.append(RecordedChat[i].Text);
+    }
+    Add_Entry(ReplayChatEntry, data);
+}
+static void Load_Playback_Chat(void)
+{
+    PlaybackChat.clear();
+    PlaybackChatNext = 0;
+    PlaybackChatLastFrame = -1;
+    CCFileClass archive(Session.RecordFile.File_Name());
+    ZipEntriesType entries;
+    ReplayHeaderType header;
+    if (!archive.Open(READ) || !Read_Header(archive, entries, header)) return;
+    std::string data;
+    for (size_t i = 0; i < entries.size(); ++i) {
+        if (strcmp(entries[i].Name.c_str(), ReplayChatEntry) != 0) continue;
+        if (!Zip_Read_Entry(archive, entries[i], data) || data.size() < 12 || memcmp(data.data(), ReplayChatMagic, 4) != 0) return;
+        size_t p = 4; unsigned int ver, count;
+        if (!Get_U32(data, p, ver) || ver != REPLAY_CHAT_VERSION || !Get_U32(data, p, count)) return;
+        if (count > 2000) return;
+        for (unsigned int n = 0; n < count && p < data.size(); ++n) {
+            ReplayChatRecord r; unsigned int frame, len; unsigned char color;
+            if (!Get_U32(data, p, frame) || p >= data.size()) break;
+            color = (unsigned char)data[p++];
+            if (!Get_U16(data, p, len) || len > 1024 || p + len > data.size()) break;
+            r.Name.assign(data, p, len); p += len;
+            if (!Get_U16(data, p, len) || len > 1024 || p + len > data.size()) break;
+            r.Text.assign(data, p, len); p += len;
+            r.Frame = frame; r.Color = color;
+            PlaybackChat.push_back(r);
+        }
+        return;
+    }
+}
+static void Show_Playback_Chat(int frame)
+{
+    while (PlaybackChatNext < PlaybackChat.size() && (int)PlaybackChat[PlaybackChatNext].Frame <= frame) {
+        ReplayChatRecord const& r = PlaybackChat[PlaybackChatNext++];
+        if ((int)r.Frame > PlaybackChatLastFrame) {
+            Session.Messages.Add_Message(r.Name.empty() ? NULL : r.Name.c_str(), 0, r.Text.c_str(), (PlayerColorType)r.Color, (TextPrintType)0, 300);
+        }
+    }
+    PlaybackChatLastFrame = frame;
+}
 
 std::string Time_Stamp(void)
 {
@@ -227,7 +311,7 @@ static bool Read_Header(CCFileClass& file, ZipEntriesType& entries, ReplayHeader
     }
 
     if (!Zip_Read_Entry_Start(file, *data, &header, sizeof(header))
-        || memcmp(header.Magic, ReplayMagic, sizeof(header.Magic)) != 0 || header.Version != REPLAY_VERSION
+        || memcmp(header.Magic, ReplayMagic, sizeof(header.Magic)) != 0 || (header.Version != REPLAY_VERSION && header.Version != REPLAY_VERSION_CHAT)
         || header.EventSize != sizeof(EventClass) || header.PlayerSize != sizeof(NodeNameType)) {
         return false;
     }
@@ -280,7 +364,7 @@ static bool Begin_Replay(std::string const& map, bool is_continued)
     ReplayHeaderType header;
     memset(&header, 0, sizeof(header));
     memcpy(header.Magic, ReplayMagic, sizeof(header.Magic));
-    header.Version = REPLAY_VERSION;
+    header.Version = Settings.Options.ReplayChat ? REPLAY_VERSION_CHAT : REPLAY_VERSION;
     header.EventSize = sizeof(EventClass);
     header.PlayerSize = sizeof(NodeNameType);
     strncpy(header.ScenarioName, Scen.ScenarioName, sizeof(header.ScenarioName) - 1);
@@ -399,9 +483,11 @@ void Stop_Recording(void)
 {
     if (Session.Record) {
         if (Session.RecordFile.Is_Open()) {
+            if (Settings.Options.ReplayChat) Save_Recorded_Chat();
             Finish_Replay();
         }
         RecordEntries.clear();
+        RecordedChat.clear();
         Session.RecordFile.Close();
         Session.RecordFile.Set_Name(COMMAND_LINE_REPLAY_NAME);
         Session.Record = false;
@@ -544,6 +630,7 @@ bool Start_Playback(void)
         WWMessageBox().Process(error);
         return false;
     }
+    Load_Playback_Chat();
     return true;
 }
 
@@ -588,6 +675,9 @@ ReplayFrameType const* Next_Playback_Frame(void)
     if (!HasPlaybackFrame) {
         HasPlaybackFrame = Transfer(Session.RecordFile, false, PlaybackFrame);
     }
+    if (HasPlaybackFrame) {
+        Show_Playback_Chat((int)PlaybackFrame.Frame);
+    }
     return HasPlaybackFrame ? &PlaybackFrame : NULL;
 }
 
@@ -618,6 +708,9 @@ void Set_Playback_Position(PlaybackPositionType const& position)
     PlaybackFrame = position.NextFrame;
     HasPlaybackFrame = position.HasNextFrame;
     IsPlaybackOutOfSync = position.IsOutOfSync;
+    PlaybackChatNext = 0;
+    PlaybackChatLastFrame = HasPlaybackFrame ? (int)PlaybackFrame.Frame : -1;
+    while (PlaybackChatNext < PlaybackChat.size() && (int)PlaybackChat[PlaybackChatNext].Frame <= PlaybackChatLastFrame) ++PlaybackChatNext;
 }
 
 int Find_Last_Playback_Frame(void)

@@ -35,6 +35,7 @@ SettingsClass::SettingsClass()
     Options.ExtendedMissionMenu = false;
     Options.SpectatorCards = false;
     Options.ReplayDepartures = false;
+    Options.ReplayChat = false;
     Options.ExtraMapColors = false;
     Options.ExtendedControls = false;
     Options.ExtendedDisplay = false;
@@ -114,6 +115,7 @@ void SettingsClass::Load(INIClass& ini)
     Options.ExtendedMissionMenu = ini.Get_Bool("Options", "ExtendedMissionMenu", Options.ExtendedMissionMenu);
     Options.SpectatorCards = ini.Get_Bool("Options", "SpectatorCards", Options.SpectatorCards);
     Options.ReplayDepartures = ini.Get_Bool("Options", "ReplayDepartures", Options.ReplayDepartures);
+    Options.ReplayChat = ini.Get_Bool("Options", "ReplayChat", Options.ReplayChat);
     Options.ExtraMapColors = ini.Get_Bool("Options", "ExtraMapColors", Options.ExtraMapColors);
     Options.ExtendedControls = ini.Get_Bool("Options", "ExtendedControls", Options.ExtendedControls);
     Options.ExtendedDisplay = ini.Get_Bool("Options", "ExtendedDisplay", Options.ExtendedDisplay);

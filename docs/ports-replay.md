@@ -116,3 +116,18 @@ Manual checks in a Vanilla RA x64 Debug build (`vanillara -MINIMIZED -NOAUDIO -N
    jumping back before the loss frame clears the mark; with the default `no` nothing changes.
 5. Attract mode and a normal game behave as before; `F5` still opens chat for that player in a
    live multiplayer game.
+
+## Replay chat, departed players and autosave
+
+- **P015 replay chat (opt-in):** local `redalert.ini` `[Options] ReplayChat=yes` records public chat
+  (`MessageRecipient == MESSAGE_TO_ALL`, never allies or private messages) sent by the local player,
+  with frame, colour, name and text, into a versioned `replay-chat.bin` zip entry (`RAPC` magic,
+  version 1). Replays without the option stay version 4 with no chat entry; old replays load
+  unchanged. Playback shows lines up to the current frame; seeking skips lines at or before the
+  target frame. Chat recorded after the last completed archive rewrite may be lost if the game crashes.
+- **P022 departed players:** opt-in `ReplayDepartures=yes` still labels players named by recorded
+  `REMOVE_PLAYER` events only in the statistics panel and `F5` export. Playback is not held on the
+  loss frame and the lost player's units and money keep running; this is display-only, not a full
+  simulation of a departure. Replays without the event show no mark.
+- **P027 autosave:** no memory-first speed-up is attempted yet; save pauses in long missions still
+  need to be measured before changing the save writer.

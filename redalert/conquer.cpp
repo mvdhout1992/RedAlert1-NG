@@ -1591,7 +1591,11 @@ static void Message_Input(KeyNumType& input)
                     strcpy(Session.GPacket.Message.Buf, text);
                 }
 
-#ifdef FIXIT_CSII //	checked - ajw 9/28/98
+if (Settings.Options.ReplayChat && MessageRecipient == MESSAGE_TO_ALL) {
+                    Replay_Record_Chat(Session.Players[0]->Name, Session.GPacket.Message.Buf, Session.ColorIdx);
+                }
+
+                #ifdef FIXIT_CSII //	checked - ajw 9/28/98
                 if (MessageRecipient == MESSAGE_TO_ALL) {
                     char* ptr = &Session.GPacket.Message.Buf[0];
                     if (!strncmp(ptr, "SECRET UNITS ON ", 15) && NewUnitsEnabled) {

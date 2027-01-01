@@ -140,4 +140,9 @@ LoadMenuType Select_Load_Menu_Type(void);
 */
 bool Select_Replay(void);
 
+/*
+** Records one non-private chat line at the current game frame when ReplayChat is enabled.
+*/
+void Replay_Record_Chat(char const* name, char const* text, int color);
+
 #endif
