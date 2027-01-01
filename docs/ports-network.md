@@ -63,14 +63,56 @@ Tracks the assigned classic RedAlert1-NG ports in this worktree, by ID.
   `redalert/conquer.cpp`, `redalert/spawner.cpp` and `redalert/combat.cpp`; other games keep
   using `spawn.ini` only.
 
+## Implemented here (continued)
+- **P007 SouthAdvantageFix, explicit only**: `[Settings] SouthAdvantageFix=yes` in a live
+  `-SPAWN` `spawn.ini`, or in the `spawn.ini` stored in a replay, now sets
+  `Rule.CombatPorts.RangeInEveryDirection` (the existing P062/P110/P111 option). It is applied
+  only when the key is present, and again after `[General]` is read as a fallback for a map or
+  layered rules, so all spawned clients and replays that contain the same `spawn.ini` run the
+  same simulation. Lobby-generated settings clear the override, and absent keys leave the
+  rules value alone. `TechCenterBugFix` is still ignored on purpose: its actual game logic is
+  not implemented here, no substitute behaviour was invented, and it is documented as a gap.
+- **P025 Diagnostic log (opt-in, local)**: `[Options] DiagnosticLog=no` in the local
+  `CONQUER.INI`; default **no**. When enabled, `RA_DIAG.LOG` in the user folder receives startup
+  stages (paths, crash handler, command line parsed, configuration/settings, video, rules, game
+  data, game initialized, entering/finished game, shutdown), the scenario basename, and on
+  Windows the crash offset and module basename from the crash handler. It records no player
+  names, network addresses, command-line arguments or other secrets, and sends nothing over
+  the network. The setting is read directly at startup before the rest of the settings so
+  early crashes can be logged too.
+- **P026 RemovePlayerAddresses (opt-in, live `-SPAWN` only)**: `[Settings]
+  RemovePlayerAddresses=yes` in the physical live `spawn.ini`; default **no**. After the file is
+  fully read and the live spawner has started, only the values of `Ip=` entries inside
+  `[OtherN]` sections are replaced with `0.0.0.0` in the physical file. All other bytes,
+  including line endings, whitespace, inline `;` comments and sections, are preserved. The
+  original is re-read and compared before writing a temporary file next to it; the temporary
+  file is created exclusively and an existing `.tmp` file is never overwritten or deleted
+  (startup aborts and preserves it on a collision). The temporary file is read back and
+  verified, the source is checked again immediately before the atomic rename, and on any
+  mismatch or failure only the temporary file created by this attempt is removed while the
+  original is left untouched; startup then fails closed with a message. It runs only after
+  the live `spawn.ini` was read and all settings/players were accepted. It never runs for
+  replays (`Start_Playback`), lobby settings (`Start_Lobby`), saved games loaded through
+  replay, `Shareable_Settings()`, or when the setting is absent; the in-memory `File` keeps
+  the addresses for the current match.
+
 ## Not implemented
-- **P007** `spawn.ini` `TechCenterBugFix` / `SouthAdvantageFix`: not read, game logic missing.
-- **P025** `RA_DIAG.LOG`: no existing safe diagnostic logger to reuse; not added (no log with
-  private data was created).
-- **P026** Removing private addresses from `spawn.ini`: not implemented; `Shareable_Settings()`
-  masks `Ip` as `0.0.0.0` in shared settings, the user's file is not rewritten.
 - **P084** True Gray and Dirty Green colors: not implemented.
 
 ## Verification
 - Source review of `git diff`; `git diff --check` clean.
 - No configure/build/run here; in-game checks are left to the central build.
+- P007: verified by source review only: `SouthAdvantageFix` is read with `Is_Present`, defaults
+  off, is applied in live `Start`, `Start_Playback` and `RulesClass::General`, and is cleared
+  in `Start_Lobby`; `Stop_Playback` and `On_Mission_Loaded` restore the saved rule value so
+  the override does not leak. No serialized class layout was changed. `TechCenterBugFix` is
+  not parsed. In-game sync/replay check pending.
+- P025: verified by source review only: `DiagnosticLog` defaults off in `SettingsClass`, is read
+  from `[Options]`, and every log call site emits only static stage names, a basename or a
+  crash offset/module basename. Writing `RA_DIAG.LOG` itself was not run here (no user data
+  touched).
+- P026: verified by source review only: redaction scans bytes line by line and changes only
+  `Ip=` values under `[OtherN]`; write path is temp file, read-back verification and rename;
+  replay/lobby/default paths never call it. No fixture file was written into user data; a
+  central build should test a temporary fixture `spawn.ini` with mixed line endings and
+  unrelated sections.

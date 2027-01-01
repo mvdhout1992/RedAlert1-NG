@@ -3,6 +3,16 @@
 #include "msgbox.h"
 #include "common/debugstring.h"
 #include "common/xstraw.h"
+#include "common/rawfile.h"
+#ifdef _WIN32
+#include <windows.h>
+#include <tchar.h>
+#include "common/utf.h"
+#else
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 #ifdef NETWORKING
 #include "common/wspudp.h"
 #endif
@@ -58,11 +68,16 @@ SpawnerClass::SpawnerClass()
     , IsParabombsInMultiplayer(false)
     , IsQuickMatch(false)
     , IsSuperTeslaFix(false)
+    , HasSouthAdvantageFix(false)
+    , IsSouthAdvantageFix(false)
     , HumanCount(0)
     , HouseCount(0)
     , IsStarted(false)
     , IsSinglePlayer(false)
     , HasPresetAllies(false)
+    , IsRemovePlayerAddresses(false)
+    , DidOverrideRangeInEveryDirection(false)
+    , SavedRangeInEveryDirection(false)
     , GameID(0)
     , StartTime(0)
     , IsConnectionLost(false)
@@ -109,6 +124,190 @@ bool SpawnerClass::Fail(const char* message) const
     return false;
 }
 
+
+/*
+** Replaces only the value of Ip= lines in [OtherN] sections. Every other byte, including line
+** endings and whitespace, is kept as it is.
+*/
+static bool Is_Other_Section(std::string const& line, size_t first)
+{
+    size_t close = line.find(']', first);
+    if (close == std::string::npos) {
+        return false;
+    }
+
+    size_t const name_start = first + 1;
+    size_t end = close;
+    while (end > name_start && (line[end - 1] == ' ' || line[end - 1] == '\t')) {
+        end--;
+    }
+    if (end - name_start < 6 || strnicmp(line.c_str() + name_start, "Other", 5) != 0) {
+        return false;
+    }
+    for (size_t i = name_start + 5; i < end; i++) {
+        if (line[i] < '0' || line[i] > '9') {
+            return false;
+        }
+    }
+    return true;
+}
+
+static std::string Redact_Player_Addresses(std::string const& text)
+{
+    static char const _no_ip[] = "0.0.0.0";
+    std::string result;
+    result.reserve(text.size());
+    bool is_other = false;
+
+    for (size_t start = 0; start < text.size();) {
+        size_t end = text.find('\n', start);
+        size_t const next = end == std::string::npos ? text.size() : end + 1;
+        std::string line = text.substr(start, next - start);
+        start = next;
+
+        size_t const first = line.find_first_not_of(" \t");
+        if (first != std::string::npos && line[first] == '[') {
+            is_other = Is_Other_Section(line, first);
+        } else if (is_other && first != std::string::npos && strnicmp(line.c_str() + first, "Ip", 2) == 0) {
+            size_t const divider = line.find_first_not_of(" \t", first + 2);
+            if (divider != std::string::npos && line[divider] == '=') {
+                size_t const value = line.find_first_not_of(" \t", divider + 1);
+                if (value != std::string::npos && line[value] != ';' && line[value] != '\r' && line[value] != '\n') {
+                    size_t end = value;
+                    while (end < line.size() && line[end] != ' ' && line[end] != '\t' && line[end] != ';'
+                           && line[end] != '\r' && line[end] != '\n') {
+                        end++;
+                    }
+                    if (end > value) {
+                        line.replace(value, end - value, _no_ip);
+                    }
+                }
+            }
+        }
+        result += line;
+    }
+    return result;
+}
+
+static bool Read_File_Bytes(std::string const& path, std::string& data)
+{
+    RawFileClass file(path.c_str());
+    if (!file.Open(READ)) {
+        return false;
+    }
+    int const size = file.Size();
+    if (size < 0) {
+        file.Close();
+        return false;
+    }
+    data.assign((size_t)size, '\0');
+    int const got = size > 0 ? file.Read(&data[0], size) : 0;
+    file.Close();
+    return got == size;
+}
+
+/*
+** Creates a new file exclusively. An existing file with the same name is never touched.
+*/
+static bool Write_Exclusive_File_Bytes(std::string const& path, std::string const& data)
+{
+#ifdef _WIN32
+    HANDLE file = CreateFile(UTF8ToTCHAR(path.c_str()), GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    DWORD wrote = 0;
+    BOOL const ok = data.empty() ? TRUE : WriteFile(file, data.data(), (DWORD)data.size(), &wrote, NULL);
+    CloseHandle(file);
+    if (!ok || wrote != (DWORD)data.size()) {
+        DeleteFile(UTF8ToTCHAR(path.c_str()));
+        return false;
+    }
+    return true;
+#else
+    int const fd = open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0600);
+    if (fd < 0) {
+        return false;
+    }
+    size_t written = 0;
+    while (written < data.size()) {
+        ssize_t const n = write(fd, data.data() + written, data.size() - written);
+        if (n <= 0) {
+            close(fd);
+            unlink(path.c_str());
+            return false;
+        }
+        written += (size_t)n;
+    }
+    if (close(fd) != 0) {
+        unlink(path.c_str());
+        return false;
+    }
+    return true;
+#endif
+}
+
+static bool Redact_Spawn_Ini(std::string const& path, std::string const& original)
+{
+    if (path.empty()) {
+        return false;
+    }
+
+    std::string const redacted = Redact_Player_Addresses(original);
+    if (redacted == original) {
+        return true;
+    }
+
+    /*
+    ** Do not replace a file that changed after it was read.
+    */
+    std::string current;
+    if (!Read_File_Bytes(path, current) || current != original) {
+        return false;
+    }
+
+    std::string const temp = path + ".tmp";
+    if (!Write_Exclusive_File_Bytes(temp, redacted)) {
+        return false;
+    }
+
+    /*
+    ** Verify the complete temporary file and the source before replacing the original.
+    ** The temporary file exists, so it is safe to remove only our own file on failure.
+    */
+    std::string check;
+    if (!Read_File_Bytes(temp, check) || check != redacted) {
+        RawFileClass(temp.c_str()).Delete();
+        return false;
+    }
+    if (!Read_File_Bytes(path, check) || check != original) {
+        RawFileClass(temp.c_str()).Delete();
+        return false;
+    }
+    if (!Rename_File(temp.c_str(), path.c_str())) {
+        RawFileClass(temp.c_str()).Delete();
+        return false;
+    }
+    return true;
+}
+
+bool SpawnerClass::Remove_Player_Addresses(std::string const& path) const
+{
+    return !IsRemovePlayerAddresses || Redact_Spawn_Ini(path, File);
+}
+
+void SpawnerClass::Apply_South_Advantage_Fix(void)
+{
+    if (!HasSouthAdvantageFix) {
+        return;
+    }
+    if (!DidOverrideRangeInEveryDirection) {
+        SavedRangeInEveryDirection = Rule.CombatPorts.RangeInEveryDirection;
+        DidOverrideRangeInEveryDirection = true;
+    }
+    Rule.CombatPorts.RangeInEveryDirection = IsSouthAdvantageFix;
+}
+
 bool SpawnerClass::Start(bool& gameloaded)
 {
     /*
@@ -127,7 +326,11 @@ bool SpawnerClass::Start(bool& gameloaded)
     ** Keep the contents, because the client can change the file during the game.
     */
     CCFileClass file(SPAWN_INI);
+    std::string spawn_path;
     if (file.Open(READ)) {
+        if (file.File_Name() != NULL) {
+            spawn_path = file.File_Name();
+        }
         File.assign(file.Size(), '\0');
         file.Read(&File[0], (int)File.size());
         file.Close();
@@ -143,6 +346,7 @@ bool SpawnerClass::Start(bool& gameloaded)
         return false;
     }
     IsClientGame = true;
+    Apply_South_Advantage_Fix();
 
     /*
     ** Continue a mission or a skirmish from a saved game.
@@ -154,6 +358,9 @@ bool SpawnerClass::Start(bool& gameloaded)
         if (!Load_Game(ini.Get_Int(SETTINGS, "SaveGameNumber", 1000))) {
             return Fail("The saved game could not be loaded.");
         }
+        if (!Remove_Player_Addresses(spawn_path)) {
+            return Fail("SPAWN.INI could not be updated.");
+        }
         gameloaded = true;
         return true;
     }
@@ -163,6 +370,9 @@ bool SpawnerClass::Start(bool& gameloaded)
     }
 
     if (IsSinglePlayer) {
+        if (!Remove_Player_Addresses(spawn_path)) {
+            return Fail("SPAWN.INI could not be updated.");
+        }
         return true;
     }
 
@@ -172,7 +382,15 @@ bool SpawnerClass::Start(bool& gameloaded)
     Read_Houses(ini);
 
     Options.ScoreVolume = Options.MultiScoreVolume;
-    return Session.Type != GAME_INTERNET || Start_Network(ini);
+    if (Session.Type == GAME_INTERNET) {
+        if (!Start_Network(ini)) {
+            return false;
+        }
+    }
+    if (!Remove_Player_Addresses(spawn_path)) {
+        return Fail("SPAWN.INI could not be updated.");
+    }
+    return true;
 }
 
 std::string SpawnerClass::Shareable_Settings() const
@@ -216,6 +434,7 @@ bool SpawnerClass::Start_Playback(std::string const& settings)
     if (!ini.Load(straw, false) || !Read_Settings(ini)) {
         return false;
     }
+    Apply_South_Advantage_Fix();
 
     if (!IsSinglePlayer) {
         if (!Read_Players(ini)) {
@@ -257,6 +476,8 @@ bool SpawnerClass::Start_Lobby(std::string const& settings)
     Scen.Set_Scenario_Name(filename.c_str());
     Scen.Scenario = scenario;
     IsClientGame = false;
+    HasSouthAdvantageFix = false;
+    IsSouthAdvantageFix = false;
 
     if (!is_valid || !Check_Players()) {
         Stop_Playback();
@@ -269,6 +490,9 @@ bool SpawnerClass::Start_Lobby(std::string const& settings)
 void SpawnerClass::Stop_Playback()
 {
     bool const is_requested = IsRequested;
+    if (DidOverrideRangeInEveryDirection) {
+        Rule.CombatPorts.RangeInEveryDirection = SavedRangeInEveryDirection;
+    }
 
     /*
     ** Nothing else turns these options of the lobby off again.
@@ -334,6 +558,9 @@ void SpawnerClass::On_Mission_Loaded()
     */
     bool const is_spawned = IsRequested && IsActive;
     bool const is_started = IsStarted;
+    if (DidOverrideRangeInEveryDirection) {
+        Rule.CombatPorts.RangeInEveryDirection = SavedRangeInEveryDirection;
+    }
 
     *this = SpawnerClass();
     IsRequested = is_spawned;
@@ -383,6 +610,9 @@ bool SpawnerClass::Read_Settings(CCINIClass& ini)
     */
     Seed = ini.Get_Int(SETTINGS, "Seed", 0);
     CustomSeed = Seed;
+    HasSouthAdvantageFix = ini.Is_Present(SETTINGS, "SouthAdvantageFix");
+    IsSouthAdvantageFix = HasSouthAdvantageFix && ini.Get_Bool(SETTINGS, "SouthAdvantageFix", false);
+    IsRemovePlayerAddresses = ini.Get_Bool(SETTINGS, "RemovePlayerAddresses", false);
 
     if (IsSinglePlayer) {
         Session.Type = GAME_NORMAL;

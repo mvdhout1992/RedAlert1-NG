@@ -61,6 +61,7 @@
 #include "msgbox.h"
 #include "loaddlg.h"
 #include "replay.h"
+#include "diaglog.h"
 
 #ifdef NETWORKING
 #include "wsproto.h"
@@ -292,6 +293,7 @@ bool Init_Game(int, char*[])
     **	Find and process any rules for this game.
     */
     Spawner.Init();
+    Diag_Log(Spawner.IsActive ? "startup: spawner active" : "startup: spawner inactive");
     Load_Rules();
     Rule.Process(RuleINI);
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98
@@ -302,6 +304,7 @@ bool Init_Game(int, char*[])
     }
 #endif
 
+    Diag_Log("startup: rules loaded");
     Session.MaxPlayers = Rule.MaxPlayers;
 
     /*
@@ -377,6 +380,7 @@ bool Init_Game(int, char*[])
     **	before the regular game starts.
     */
     Init_Bulk_Data();
+    Diag_Log("startup: game data loaded");
 
     /*
     **	Remember the rules as they are now, so that every scenario can start with them.

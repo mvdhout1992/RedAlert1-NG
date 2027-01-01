@@ -1,4 +1,5 @@
 #include "crashreport.h"
+#include "diaglog.h"
 
 #if defined(_WIN32) && !defined(REMASTER_BUILD)
 
@@ -84,6 +85,7 @@ static DWORD WINAPI Report_Crash(void* data)
     char const* slash = strrchr(module, '\\');
     char const* module_name = slash != NULL ? slash + 1 : module;
     unsigned long long const offset = address - base;
+    Diag_Log_Crash(offset, base != NULL ? module_name : NULL);
 
     char dump_name[64];
     snprintf(dump_name, sizeof(dump_name), "ra95crash-0x%08llx.dmp", offset);
