@@ -711,6 +711,7 @@ public:
     int Factory_Count(RTTIType rtti) const;
     DiffType Assign_Handicap(DiffType handicap);
     TARGET Find_Juicy_Target(COORDINATE coord) const;
+    TARGET Find_Carrier_Building_Target(COORDINATE coord) const;
     void Print_Zone_Stats(int x, int y, ZoneType zone, MonoClass* mono) const;
     CELL Where_To_Go(FootClass const* object) const;
     CELL Zone_Cell(ZoneType zone) const;

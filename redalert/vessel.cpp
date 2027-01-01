@@ -602,7 +602,13 @@ void VesselClass::AI(void)
     }
     if (Rule.AiPorts.HelicarriersFindTargets && *this == VESSEL_CARRIER && !House->IsHuman
         && Mission == MISSION_HUNT && !Target_Legal(TarCom) && How_Many()) {
-        TARGET target = House->Find_Juicy_Target(Coord);
+        TARGET target = TARGET_NONE;
+        if (Rule.AiPorts.HelicarriersFindBuildings) {
+            target = House->Find_Carrier_Building_Target(Coord);
+        }
+        if (!Target_Legal(target)) {
+            target = House->Find_Juicy_Target(Coord);
+        }
         if (Target_Legal(target)) {
             Assign_Target(target);
         }

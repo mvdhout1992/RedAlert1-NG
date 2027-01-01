@@ -20,6 +20,8 @@ through the existing `_default_rules` snapshot (`CombatOptions` defaults all off
 | `UseAtomWhiteScreenEffectInMP` | bool | false | P066 |
 | `MultipleTimeQuakes` | bool | false | P067 |
 | `LongRangeScatter` | bool | false | P068 (prototype) |
+| `LongRangeScatterDivisor` | int | 16 | P068 scatter divisor, clamped 1..256 |
+| `LongRangeScatterMinimum` | int | 0 | P068 scatter reduction, clamped 0..4096 |
 | `SeekerGuard` | bool | false | P069 |
 | `BestTargetScore` | bool | false | P109 |
 | `RealDiagonalDistance` | bool | false | P112 |
@@ -49,15 +51,18 @@ through the existing `_default_rules` snapshot (`CombatOptions` defaults all off
   damage. Globals are not part of the save layout. Limitation: `ReplayBar` only stores one
   `TimeQuakeCenter`, so replay seeking with this option enabled does not restore every queued
   quake centre; normal play and network sync are unaffected.
-- **P068 Long-range scatter — partial / prototype.** `LongRangeScatter` removes the 64-lepton
-  dead zone from the inaccurate-projectile scatter distance (both homing and ballistic paths),
-  still capped by `HomingScatter` / `BallisticScatter`. The original notes call this a
-  prototype; this implements the distance term change without inventing new INI tuning values.
-- **P069 SeekerGuard — partial.** `SeekerGuard` keeps fixed-wing aircraft looking for a new
-  target while they still have ammo instead of ending the attack after the current target, and
-  lets airborne weapon-equipped aircraft on guard acquire a `THREAT_NORMAL` target. Helicopters
-  that lose a target still return to base first and re-acquire through guard/idle; the option
-  does not change ammo or rate of fire.
+- **P068 Long-range scatter — opt-in tuning.** Rules `[General]` `LongRangeScatter` (default
+  false) removes the 64-lepton dead zone from inaccurate-projectile scatter on homing and
+  ballistic paths. `LongRangeScatterDivisor` (default 16, clamped 1..256) sets the distance
+  divisor and `LongRangeScatterMinimum` (default 0, clamped 0..4096) subtracts a fixed scatter
+  reduction before the existing `HomingScatter` / `BallisticScatter` cap and zero floor. With
+  the toggle off, distance, random calls and spread are unchanged. The reference notes describe
+  a prototype, so this tuning is deterministic but not a verified match for every range.
+- **P069 SeekerGuard — partial.** Rules `[General]` `SeekerGuard` (default false) keeps
+  fixed-wing aircraft and helicopters seeking a new `THREAT_NORMAL` target while they have ammo
+  instead of returning to base on losing a target, and lets airborne weapon-equipped aircraft on
+  guard acquire a target. Unarmed or camera aircraft, aircraft in a team, and aircraft with no
+  ammo still return to base to rearm. Ammo and rate of fire are unchanged.
 - **P109 Most dangerous target — done.** `BestTargetScore` updates `bestval` in the four area
   scan branches so the highest-scoring target wins instead of the last one found. Full-map scans
   already updated the score.
@@ -94,10 +99,10 @@ No build or game run was made in this worker (the integrated build is central). 
 4. P063: order a rifle/AP weapon at armour with zero warhead modifier; it should not select or
    fire at it. P064: cruiser and missile submarine should acquire enemy ships.
 5. P067: detonate several MAD tanks together; each quake centre should damage objects near it.
-6. P068: shoot inaccurate ballistic/homing shots at short and long range; inspect miss spread vs
-   the vanilla branch.
-7. P069: send fixed-wing aircraft against several targets with enough ammo; they should keep
-   seeking targets until ammo reaches zero, then return.
+6. P068: shoot inaccurate ballistic/homing shots at short and long range with the toggle off, then
+   on with different divisor/minimum values; off must match vanilla and on must stay capped.
+7. P069: send fixed-wing aircraft and helicopters against several targets with enough ammo; they
+   should keep seeking until ammo reaches zero, then return; unarmed/camera aircraft still land.
 8. P109: place several enemy targets in range with different values; the highest-value target
    must be chosen regardless of scan order.
 9. P113: stop a no-fire-while-moving vehicle after moving and measure its first shot delay;

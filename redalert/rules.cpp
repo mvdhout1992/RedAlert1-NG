@@ -406,6 +406,18 @@ bool RulesClass::General(CCINIClass& ini)
     CombatPorts.MultipleTimeQuakes = ini.Get_Bool(GENERAL, "MultipleTimeQuakes", CombatPorts.MultipleTimeQuakes);
     CombatPorts.LongRangeScatter = ini.Get_Bool(GENERAL, "LongRangeScatter", CombatPorts.LongRangeScatter);
     CombatPorts.SeekerGuard = ini.Get_Bool(GENERAL, "SeekerGuard", CombatPorts.SeekerGuard);
+    CombatPorts.LongRangeScatterDivisor =
+        ini.Get_Int(GENERAL, "LongRangeScatterDivisor", CombatPorts.LongRangeScatterDivisor);
+    CombatPorts.LongRangeScatterMinimum =
+        ini.Get_Int(GENERAL, "LongRangeScatterMinimum", CombatPorts.LongRangeScatterMinimum);
+    if (CombatPorts.LongRangeScatterDivisor < 1)
+        CombatPorts.LongRangeScatterDivisor = 1;
+    if (CombatPorts.LongRangeScatterDivisor > 256)
+        CombatPorts.LongRangeScatterDivisor = 256;
+    if (CombatPorts.LongRangeScatterMinimum < 0)
+        CombatPorts.LongRangeScatterMinimum = 0;
+    if (CombatPorts.LongRangeScatterMinimum > 4096)
+        CombatPorts.LongRangeScatterMinimum = 4096;
     CombatPorts.BestTargetScore = ini.Get_Bool(GENERAL, "BestTargetScore", CombatPorts.BestTargetScore);
     CombatPorts.RealDiagonalDistance = ini.Get_Bool(GENERAL, "RealDiagonalDistance", CombatPorts.RealDiagonalDistance);
     CombatPorts.NormalReloadAfterMoving = ini.Get_Bool(GENERAL, "NormalReloadAfterMoving", CombatPorts.NormalReloadAfterMoving);
@@ -427,6 +439,8 @@ bool RulesClass::General(CCINIClass& ini)
     AiPorts.UseSuperweapons = ini.Get_Bool(GENERAL, "UseSuperweapons", AiPorts.UseSuperweapons);
     AiPorts.HelicarriersFindTargets =
         ini.Get_Bool(GENERAL, "HelicarriersFindTargets", AiPorts.HelicarriersFindTargets);
+    AiPorts.HelicarriersFindBuildings =
+        ini.Get_Bool(GENERAL, "HelicarriersFindBuildings", AiPorts.HelicarriersFindBuildings);
     AiPorts.BuildMedicsAndMechanics =
         ini.Get_Bool(GENERAL, "BuildMedicsAndMechanics", AiPorts.BuildMedicsAndMechanics);
     AiPorts.UseAIReserves = ini.Get_Bool(GENERAL, "UseAIReserves", AiPorts.UseAIReserves);

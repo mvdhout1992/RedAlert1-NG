@@ -194,8 +194,8 @@ Rules options live in `RulesClass` nested option structs, are read with the curr
 | P065 `AtomRadius` | implemented | Non-zero overrides SP and MP radius, clamped 1..20; 0 keeps vanilla 4/3. |
 | P066 SP nuke damage/white flash in MP | implemented | `UseSinglePlayerAtomDamage` and `UseAtomWhiteScreenEffectInMP`; single player unchanged. |
 | P067 Several time quakes | implemented | `MultipleTimeQuakes` queues up to 16 centres; replay seeking restores only one quake centre. |
-| P068 Long-range scatter | partial | Prototype: removes the 64-lepton dead zone, still capped by scatter values; no new INI tuning. |
-| P069 `SeekerGuard` | partial | Fixed-wing aircraft keep seeking until out of ammo; helicopters return to base first; no ammo/rate-of-fire change. |
+| P068 Long-range scatter | partial | Opt-in deterministic distance tuning (`LongRangeScatterDivisor`, `LongRangeScatterMinimum`); prototype reference, capped by scatter values. |
+| P069 `SeekerGuard` | implemented | Fixed-wing aircraft and helicopters reacquire while ammo remains; empty, unarmed, camera or team aircraft return to base; no ammo/rate-of-fire change. |
 | P109 Most dangerous target | implemented | `BestTargetScore` updates the best score in the area scan branches. |
 | P110 Target scan from unit | implemented | Shared `RangeInEveryDirection`; area scan origin is `Center_Coord()`. |
 | P111 Range in every direction (overlap) | implemented | Same shared option as P062 and P110. |

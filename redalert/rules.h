@@ -98,6 +98,7 @@ public:
         bool UseAircraftChoice;
         bool UseSuperweapons;
         bool HelicarriersFindTargets;
+        bool HelicarriersFindBuildings;
         bool BuildMedicsAndMechanics;
         bool UseAIReserves;
         bool AISellUsesIQ;
@@ -118,6 +119,7 @@ public:
             , UseAircraftChoice(false)
             , UseSuperweapons(false)
             , HelicarriersFindTargets(false)
+            , HelicarriersFindBuildings(false)
             , BuildMedicsAndMechanics(false)
             , UseAIReserves(false)
             , AISellUsesIQ(false)
@@ -1134,6 +1136,8 @@ public:
         bool UseAtomWhiteScreenEffectInMP = false; // P066
         bool MultipleTimeQuakes = false;           // P067
         bool LongRangeScatter = false;             // P068 (prototype)
+        int LongRangeScatterDivisor = 16;          // P068 tuning (1..256)
+        int LongRangeScatterMinimum = 0;           // P068 tuning (scatter units)
         bool SeekerGuard = false;                  // P069
         bool BestTargetScore = false;              // P109
         bool RealDiagonalDistance = false;         // P112

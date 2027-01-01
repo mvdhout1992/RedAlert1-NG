@@ -7487,6 +7487,38 @@ CELL HouseClass::Where_To_Go(FootClass const* object) const
 }
 
 /***********************************************************************************************
+ * HouseClass::Find_Carrier_Building_Target -- Finds a nearby enemy building for carriers.       *
+ *=============================================================================================*/
+TARGET HouseClass::Find_Carrier_Building_Target(COORDINATE coord) const
+{
+    assert(Houses.ID(this) == ID);
+
+    BuildingClass* best = 0;
+    int value = 0;
+
+    for (int index = 0; index < Buildings.Count(); index++) {
+        BuildingClass* building = Buildings.Ptr(index);
+
+        if (building && building->IsActive && !building->IsInLimbo && building->House
+            && !Is_Ally(building)) {
+            int val = Distance(coord, building->Center_Coord());
+
+            if (building->Anti_Air())
+                val *= 2;
+
+            if (value == 0 || val < value) {
+                value = val;
+                best = building;
+            }
+        }
+    }
+    if (best) {
+        return (best->As_Target());
+    }
+    return (TARGET_NONE);
+}
+
+/***********************************************************************************************
  * HouseClass::Find_Juicy_Target -- Finds a suitable field target.                             *
  *                                                                                             *
  *    This routine is used to find targets out in the field and away from base defense.        *

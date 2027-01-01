@@ -2571,6 +2571,20 @@ int AircraftClass::Mission_Attack(void)
         return (Mission_Hunt());
     }
 
+    auto seeker_reacquire = [this]() -> bool {
+        if (!Rule.CombatPorts.SeekerGuard || Ammo <= 0 || !Is_Weapon_Equipped()
+            || Class->PrimaryWeapon == NULL || Class->PrimaryWeapon->IsCamera
+            || Team.Is_Valid()) {
+            return false;
+        }
+        TARGET target = Greatest_Threat(THREAT_NORMAL);
+        if (Target_Legal(target)) {
+            Assign_Target(target);
+            return true;
+        }
+        return false;
+    };
+
     enum
     {
         VALIDATE_AZ,
@@ -2587,7 +2601,7 @@ int AircraftClass::Mission_Attack(void)
     **	Double check target and validate the attack zone.
     */
     case VALIDATE_AZ:
-        if (!Target_Legal(TarCom)) {
+        if (!Target_Legal(TarCom) && !seeker_reacquire()) {
             Status = RETURN_TO_BASE;
         } else {
             Status = PICK_ATTACK_LOCATION;
@@ -2598,7 +2612,7 @@ int AircraftClass::Mission_Attack(void)
     **	Pick a good location to attack from.
     */
     case PICK_ATTACK_LOCATION:
-        if (!Target_Legal(TarCom)) {
+        if (!Target_Legal(TarCom) && !seeker_reacquire()) {
             Status = RETURN_TO_BASE;
         } else {
             Assign_Destination(Good_Fire_Location(TarCom));
@@ -2679,7 +2693,7 @@ int AircraftClass::Mission_Attack(void)
     */
     case FIRE_AT_TARGET:
         if (!Target_Legal(TarCom)) {
-            Status = RETURN_TO_BASE;
+            Status = seeker_reacquire() ? FIRE_AT_TARGET2 : RETURN_TO_BASE;
             return (1);
         }
 
@@ -2715,7 +2729,7 @@ int AircraftClass::Mission_Attack(void)
     */
     case FIRE_AT_TARGET2:
         if (!Target_Legal(TarCom)) {
-            Status = RETURN_TO_BASE;
+            Status = seeker_reacquire() ? PICK_ATTACK_LOCATION : RETURN_TO_BASE;
             return (1);
         }
 
@@ -2759,6 +2773,7 @@ int AircraftClass::Mission_Attack(void)
     */
     case RETURN_TO_BASE:
         /*
+        **	SeekerGuard never reacquires here: empty or unarmed aircraft must land to rearm.
         **	Break off of firing at the target if there is no more
         **	point in attacking it this mission. The player will
         **	reassign a target for the next mission.
@@ -3873,7 +3888,8 @@ int AircraftClass::Mission_Guard(void)
             return (MissionControl[Mission].Normal_Delay());
         }
 
-        if (Rule.CombatPorts.SeekerGuard && Ammo > 0 && Is_Weapon_Equipped()) {
+        if (Rule.CombatPorts.SeekerGuard && Ammo > 0 && Is_Weapon_Equipped()
+            && !(Class->PrimaryWeapon != NULL && Class->PrimaryWeapon->IsCamera)) {
             TARGET target = Greatest_Threat(THREAT_NORMAL);
             if (Target_Legal(target)) {
                 Assign_Target(target);

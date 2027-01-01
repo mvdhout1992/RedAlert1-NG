@@ -18,6 +18,7 @@ All settings live in the `[General]` section of a rules file or map rules INI an
 | `UseAircraftChoice` | bool | false | Lets the computer choose any allowed combat aircraft with a primary weapon, respecting airfield/helipad capacity. |
 | `UseSuperweapons` | bool | false | Lets the computer fire the Iron Curtain and Chronosphere when ready and at `IQSuperWeapons`. |
 | `HelicarriersFindTargets` | bool | false | Loaded computer carriers stay on hunt orders and acquire field targets. |
+| `HelicarriersFindBuildings` | bool | false | With `HelicarriersFindTargets`, carriers also target nearby enemy buildings. |
 | `BuildMedicsAndMechanics` | bool | false | Adds restricted-weight medic and mechanic choices to computer infantry production. |
 | `UseAIReserves` | bool | false | Enables reserve checks even when the three reserve values are zero. |
 | `BuildingReserve` | int | 0 | Money kept back when the computer chooses a building (also enabled by a non-zero value). |
@@ -38,7 +39,7 @@ All settings live in the `[General]` section of a rules file or map rules INI an
 - **P056 (L276) `GuardAreaLoadTransportsInSingleplayer`** — **implemented**. `UnitClass::Mission_Guard_Area()` enables the existing APC/phase transport loading logic in `GAME_NORMAL` missions as well.
 - **P057 (L277) Aircraft choice** — **implemented**. `UseAircraftChoice` makes `AI_Aircraft()` collect every allowed aircraft with a primary weapon, respecting fixed-wing airstrip and rotor helipad capacity, then chooses among them; the old fixed Longbow/Hind/Mig/Yak order is untouched when off.
 - **P070 (L297) Iron Curtain and Chronosphere** — **implemented (heuristic)**. `Super_Weapon_Handler()` fires the ready Iron Curtain on the computer's strongest armed unit and the Chronosphere teleports its strongest armed non-chrono unit to the highest-value enemy building. Limitation: target choice is deliberately simple and does not use the mouse-based targeting path.
-- **P071 (L298) Helicarriers** — **partial**. Loaded computer carriers with `HelicarriersFindTargets` no longer retreat from `MISSION_HUNT` and acquire `Find_Juicy_Target()` targets. Limitation: carriers only consider targets from the existing juicy-target helper (field units), not buildings.
+- **P071 (L298) Helicarriers** — **done for opt-in targeting**. Loaded computer carriers with `HelicarriersFindTargets` no longer retreat from `MISSION_HUNT` and acquire `Find_Juicy_Target()` targets. With the additional opt-in `HelicarriersFindBuildings` they prefer nearby enemy buildings. Defaults stay off; the reference does not settle whether buildings should always be included.
 - **P072 (L299) Medics and Mechanics** — **implemented**. `BuildMedicsAndMechanics` gives both infantry types a low weight in `AI_Infantry()` while fewer than two are owned; barracks prerequisites still apply.
 - **P073 (L300) `BuildingReserve`, `UnitReserve`, `AircraftReserve`** — **implemented**. Non-zero reserves (or `UseAIReserves`) subtract the reserve from available money in building, unit and aircraft selection; existing `InfantryReserve` behaviour is unchanged.
 - **P074 (L301) RepairConstructedBuildingsInSingleplayer** — **implemented**. Shares the P038 implementation, including the construction yard animation.

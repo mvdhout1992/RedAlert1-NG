@@ -768,7 +768,10 @@ bool BulletClass::Unlimbo(COORDINATE coord, DirType dir)
             */
             if (/*Class->ROT != 0 ||*/ Class->IsArcing) {
                 int scatterdist = (::Distance(coord, tcoord) / 16);
-                if (!Rule.CombatPorts.LongRangeScatter) {
+                if (Rule.CombatPorts.LongRangeScatter) {
+                    scatterdist = (::Distance(coord, tcoord) / Rule.CombatPorts.LongRangeScatterDivisor)
+                        - Rule.CombatPorts.LongRangeScatterMinimum;
+                } else {
                     scatterdist -= 0x0040;
                 }
                 scatterdist = min(scatterdist, Rule.HomingScatter);
@@ -778,7 +781,10 @@ bool BulletClass::Unlimbo(COORDINATE coord, DirType dir)
                 tcoord = Coord_Scatter(tcoord, Random_Pick(0, scatterdist));
             } else {
                 int scatterdist = (::Distance(coord, tcoord) / 16);
-                if (!Rule.CombatPorts.LongRangeScatter) {
+                if (Rule.CombatPorts.LongRangeScatter) {
+                    scatterdist = (::Distance(coord, tcoord) / Rule.CombatPorts.LongRangeScatterDivisor)
+                        - Rule.CombatPorts.LongRangeScatterMinimum;
+                } else {
                     scatterdist -= 0x0040;
                 }
                 scatterdist = min(scatterdist, Rule.BallisticScatter);
