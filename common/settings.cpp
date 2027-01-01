@@ -32,6 +32,7 @@ SettingsClass::SettingsClass()
     Options.UseBetaGunboat = false;
     Options.UseDOSInterfaceMod = false;
     Options.ExtendedMissionMenu = false;
+    Options.SpectatorCards = false;
 
     /*
     ** Video settings
@@ -95,6 +96,7 @@ void SettingsClass::Load(INIClass& ini)
     Options.UseBetaGunboat = ini.Get_Bool("Options", "UseBetaGunboat", Options.UseBetaGunboat);
     Options.UseDOSInterfaceMod = ini.Get_Bool("Options", "UseDOSInterfaceMod", Options.UseDOSInterfaceMod);
     Options.ExtendedMissionMenu = ini.Get_Bool("Options", "ExtendedMissionMenu", Options.ExtendedMissionMenu);
+    Options.SpectatorCards = ini.Get_Bool("Options", "SpectatorCards", Options.SpectatorCards);
 
     /*
     ** Video settings

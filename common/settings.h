@@ -65,6 +65,7 @@ public:
         bool UseBetaGunboat;
         bool UseDOSInterfaceMod;
         bool ExtendedMissionMenu; // Red Alert: one mission menu with tabs for expansions, custom and bonus missions.
+        bool SpectatorCards;     // Red Alert: draw spectator statistics as player cards? Off by default.
     } Options;
 
     /*
