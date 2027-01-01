@@ -361,20 +361,15 @@ void LogicClass::AI(void)
         if (TimeQuake && obj != NULL && obj->IsActive && !obj->IsInLimbo && obj->Strength) {
             int damage = (int)obj->Class_Of().MaxStrength * Rule.QuakeDamagePercent;
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98
-            TARGET quakecenters[MAX_TIME_QUAKES];
-            int qcount = 0;
             if (Rule.CombatPorts.MultipleTimeQuakes && TimeQuakeCount > 0) {
-                qcount = min(TimeQuakeCount, MAX_TIME_QUAKES);
+                /*
+                **	Sum the damage of every queued quake centre before touching the object, so
+                **	it is never accessed after Take_Damage may have deleted it.
+                */
+                int qcount = min(TimeQuakeCount, MAX_TIME_QUAKES);
+                int total = 0;
                 for (int qi = 0; qi < qcount; qi++) {
-                    quakecenters[qi] = TimeQuakeCenters[qi];
-                }
-            } else if (TimeQuakeCenter) {
-                quakecenters[0] = TimeQuakeCenter;
-                qcount = 1;
-            }
-            if (qcount > 0) {
-                for (int qi = 0; qi < qcount; qi++) {
-                    if (::Distance(obj->As_Target(), quakecenters[qi]) / 256 < MTankDistance) {
+                    if (::Distance(obj->As_Target(), TimeQuakeCenters[qi]) / 256 < MTankDistance) {
                         int qdamage = damage;
                         switch (obj->What_Am_I()) {
                         case RTTI_INFANTRY:
@@ -391,12 +386,32 @@ void LogicClass::AI(void)
                             obj->Clicked_As_Target(HOUSE_COUNT); // 2019/09/20 JAS - Added record of who clicked on the
                                                                  // object, HOUSE_COUNT is used to mark for all houses
                             new AnimClass(ANIM_MINE_EXP1, obj->Center_Coord());
-                        }
-                        obj->Take_Damage(qdamage, 0, WARHEAD_AP, 0, true);
-                        if (!obj->IsActive || !obj->Strength) {
-                            break;
+                            total += qdamage;
                         }
                     }
+                }
+                if (total) {
+                    obj->Take_Damage(total, 0, WARHEAD_AP, 0, true);
+                }
+            } else if (TimeQuakeCenter) {
+                if (::Distance(obj->As_Target(), TimeQuakeCenter) / 256 < MTankDistance) {
+                    switch (obj->What_Am_I()) {
+                    case RTTI_INFANTRY:
+                        damage = QuakeInfantryDamage;
+                        break;
+                    case RTTI_BUILDING:
+                        damage = QuakeBuildingDamage * (int)obj->Class_Of().MaxStrength;
+                        break;
+                    default:
+                        damage = QuakeUnitDamage * (int)obj->Class_Of().MaxStrength;
+                        break;
+                    }
+                    if (damage) {
+                        obj->Clicked_As_Target(HOUSE_COUNT); // 2019/09/20 JAS - Added record of who clicked on the
+                                                             // object, HOUSE_COUNT is used to mark for all houses
+                        new AnimClass(ANIM_MINE_EXP1, obj->Center_Coord());
+                    }
+                    obj->Take_Damage(damage, 0, WARHEAD_AP, 0, true);
                 }
             } else {
                 obj->Take_Damage(damage, 0, WARHEAD_AP, 0, true);

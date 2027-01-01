@@ -77,6 +77,7 @@
 #include "function.h"
 #include "spawner.h"
 #include "factory.h"
+#include "common/settings.h"
 
 void* SidebarClass::SidebarShape = NULL;
 void* SidebarClass::SidebarMiddleShape = NULL;
@@ -817,7 +818,7 @@ static void Draw_Live_Statistics(void)
     }
     LogicPage->Fill_Rect(left, top, right, LAYOUT_HEIGHT - 1, BLACK);
 
-    if (Options.SpectatorCards) {
+    if (Settings.Options.SpectatorCards) {
         /*
         ** One card per player: name, units alive, units killed and destroyed buildings.
         ** The counts are by category in the order Vehicle/Infantry/Building/Aircraft.

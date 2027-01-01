@@ -2267,22 +2267,34 @@ void FootClass::Eject_Cargo(void)
             break;
         }
 
+        /*
+        **	Never put a stale or already destroyed passenger back aboard.
+        */
+        if (!passenger->IsActive) {
+            continue;
+        }
+        if (!passenger->Strength) {
+            delete passenger;
+            continue;
+        }
+
         bool placed = false;
         for (int i = 0; i < FACING_COUNT; i++) {
             DirType newface = Facing_Dir(exit_order[i]);
             CELL newcell = Adjacent_Cell(Coord_Cell(Coord), newface);
 
-            if (passenger->Can_Enter_Cell(newcell) == MOVE_OK) {
-                ScenarioInit++;
-                if (passenger->Unlimbo(Coord_Move(Coord, newface, 0x0080), newface)) {
-                    placed = true;
-                }
-                ScenarioInit--;
-                if (placed) {
-                    passenger->Assign_Mission(MISSION_MOVE);
-                    passenger->Assign_Destination(::As_Target(newcell));
-                    passenger->Look(false);
-                }
+            if (!Map.In_Radar(newcell) || passenger->Can_Enter_Cell(newcell) != MOVE_OK) {
+                continue;
+            }
+
+            ScenarioInit++;
+            bool unlimboed = passenger->Unlimbo(Cell_Coord(newcell), newface);
+            ScenarioInit--;
+            if (unlimboed) {
+                placed = true;
+                passenger->Assign_Mission(MISSION_MOVE);
+                passenger->Assign_Destination(::As_Target(newcell));
+                passenger->Look(false);
                 break;
             }
         }

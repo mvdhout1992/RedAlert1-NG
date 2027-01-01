@@ -111,8 +111,7 @@ ResultType TerrainClass::Take_Damage(int& damage, int distance, WarheadType warh
     /*
     **	Small arms can never destroy a terrain element.
     */
-    bool can_damage = Rule.WorldPorts.IsFixTreeFireOnlyDamage ? (warhead == WARHEAD_FIRE)
-                                                              : (!IsOnFire || warhead == WARHEAD_FIRE);
+    bool can_damage = (!IsOnFire || warhead == WARHEAD_FIRE || Rule.WorldPorts.BurningTreeDamage);
     if (can_damage && warhead != WARHEAD_SA && !Class->IsImmune) {
 
         res = ObjectClass::Take_Damage(damage, distance, warhead, source, forced);
@@ -140,6 +139,12 @@ ResultType TerrainClass::Take_Damage(int& damage, int distance, WarheadType warh
                 **	crumbling can begin soon.
                 */
                 Shorten_Attached_Anims(this);
+                if (Rule.WorldPorts.InstantBurningTreeRemoval && !IsCrumbling && !IsInLimbo) {
+                    IsOnFire = false;
+                    delete this;
+                    Map.Zone_Reset(MZONEF_NORMAL | MZONEF_CRUSHER | MZONEF_DESTROYER);
+                    return (res);
+                }
             } else {
                 Start_To_Crumble();
             }

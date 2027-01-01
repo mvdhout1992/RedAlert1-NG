@@ -440,14 +440,15 @@ bool RulesClass::General(CCINIClass& ini)
     AiPorts.AircraftReserve = ini.Get_Int(GENERAL, "AircraftReserve", AiPorts.AircraftReserve);
 
     /*
-    **	World ports options (P040, P075, P077, P095, P096, P115, P117, P118, P119, P122).
+    **	World ports options (P040, P075, P077, P095, P096, P115, P116, P117, P118, P119, P122).
     **	Read before the early return so a map's [General] overrides the base rules.
     */
     WorldPorts.IsFixTemplateTile255 = ini.Get_Bool(GENERAL, "FixTemplateTile255", WorldPorts.IsFixTemplateTile255);
     WorldPorts.IsFixCountryBonusesInMissions = ini.Get_Bool(GENERAL, "FixCountryBonusesInMissions", WorldPorts.IsFixCountryBonusesInMissions);
     WorldPorts.IsFixShortGameAnyDeployable = ini.Get_Bool(GENERAL, "FixShortGameAnyDeployable", WorldPorts.IsFixShortGameAnyDeployable);
     WorldPorts.IsFixSellTransportCargo = ini.Get_Bool(GENERAL, "FixSellTransportCargo", WorldPorts.IsFixSellTransportCargo);
-    WorldPorts.IsFixTreeFireOnlyDamage = ini.Get_Bool(GENERAL, "FixTreeFireOnlyDamage", WorldPorts.IsFixTreeFireOnlyDamage);
+    WorldPorts.BurningTreeDamage = ini.Get_Bool(GENERAL, "BurningTreeDamage", WorldPorts.BurningTreeDamage);
+    WorldPorts.InstantBurningTreeRemoval = ini.Get_Bool(GENERAL, "InstantBurningTreeRemoval", WorldPorts.InstantBurningTreeRemoval);
     WorldPorts.IsFixScatterFirstCell = ini.Get_Bool(GENERAL, "FixScatterFirstCell", WorldPorts.IsFixScatterFirstCell);
     WorldPorts.IsFixRevealAllInCell = ini.Get_Bool(GENERAL, "FixRevealAllInCell", WorldPorts.IsFixRevealAllInCell);
     WorldPorts.IsFixRepairResume = ini.Get_Bool(GENERAL, "FixRepairResume", WorldPorts.IsFixRepairResume);
@@ -1460,6 +1461,21 @@ void RulesClass::Save_Defaults(void)
  *=============================================================================================*/
 void RulesClass::Reset(void)
 {
+    /*
+    **	A time quake queued on one map must not carry over to the next map.
+    */
+#ifdef FIXIT_CSII
+    TimeQuake = false;
+    TimeQuakeCenter = 0;
+    TimeQuakeCount = 0;
+    PendingTimeQuake = false;
+    PendingTimeQuakeCount = 0;
+    for (int index = 0; index < MAX_TIME_QUAKES; index++) {
+        TimeQuakeCenters[index] = 0;
+        PendingTimeQuakeCenters[index] = 0;
+    }
+#endif
+
     if (_defaults.IsSaved) {
         Restore_Types(Warheads, _defaults.Warheads);
         Restore_Types(Weapons, _defaults.Weapons);

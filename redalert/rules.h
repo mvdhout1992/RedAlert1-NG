@@ -121,7 +121,8 @@ public:
         bool IsFixCountryBonusesInMissions = false;
         bool IsFixShortGameAnyDeployable = false;
         bool IsFixSellTransportCargo = false;
-        bool IsFixTreeFireOnlyDamage = false;
+        bool BurningTreeDamage = false;
+        bool InstantBurningTreeRemoval = false;
         bool IsFixScatterFirstCell = false;
         bool IsFixRevealAllInCell = false;
         bool IsFixRepairResume = false;
