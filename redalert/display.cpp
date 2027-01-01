@@ -148,6 +148,57 @@ static int const TEX_W = 14;
 // - 6/26/2019 JAS
 extern bool DLL_Export_Get_Input_Key_State(KeyNumType key);
 
+/*
+**	Right-button drag scrolling (local option RightDragScroll). This state is file static so
+**	that DisplayClass keeps its original data layout and vtable, and the saved-game format
+**	does not change. It is reset when a scenario's theater is initialized.
+*/
+static bool RightDragActive = false;
+static bool RightDragMoved = false;
+static int RightDragStartX = 0;
+static int RightDragStartY = 0;
+static int RightDragLastX = 0;
+static int RightDragLastY = 0;
+
+static void Right_Drag_Reset(void)
+{
+    RightDragActive = false;
+    RightDragMoved = false;
+    RightDragStartX = 0;
+    RightDragStartY = 0;
+    RightDragLastX = 0;
+    RightDragLastY = 0;
+}
+
+/***********************************************************************************************
+ * Right_Drag_Move -- Scrolls the map from a right-button drag.                                 *
+ *                                                                                             *
+ *    The map follows the pointer: moving the pointer right scrolls the view to the left, and  *
+ *    moving it down scrolls the view up. The distance is converted to leptons, so dragging     *
+ *    works at every zoom level.                                                               *
+ *=============================================================================================*/
+static void Right_Drag_Move(DisplayClass* map, int dx, int dy)
+{
+    if (dx > 0) {
+        int distance = Pixel_To_Lepton(dx);
+        map->Scroll_Map(DIR_W, distance, true);
+        RightDragMoved = true;
+    } else if (dx < 0) {
+        int distance = Pixel_To_Lepton(-dx);
+        map->Scroll_Map(DIR_E, distance, true);
+        RightDragMoved = true;
+    }
+    if (dy > 0) {
+        int distance = Pixel_To_Lepton(dy);
+        map->Scroll_Map(DIR_N, distance, true);
+        RightDragMoved = true;
+    } else if (dy < 0) {
+        int distance = Pixel_To_Lepton(-dy);
+        map->Scroll_Map(DIR_S, distance, true);
+        RightDragMoved = true;
+    }
+}
+
 /***********************************************************************************************
  * DisplayClass::DisplayClass -- Default constructor for display class.                        *
  *                                                                                             *
@@ -336,6 +387,8 @@ void DisplayClass::Init_IO(void)
  *=============================================================================================*/
 void DisplayClass::Init_Theater(TheaterType theater)
 {
+    Right_Drag_Reset();
+
     char fullname[16];
     static TLucentType const MouseCols[4] = {
         {BLACK, BLACK, 110, 0}, {WHITE, WHITE, 110, 0}, {LTGREY, LTGREY, 110, 0}, {DKGREY, DKGREY, 110, 0}};
@@ -1068,6 +1121,39 @@ void DisplayClass::Cursor_Mark(CELL pos, bool on)
  *=============================================================================================*/
 void DisplayClass::AI(KeyNumType& input, int x, int y)
 {
+    /*
+    **	Right-button drag scrolling (local option RightDragScroll). While the right button
+    **	stays down, the map follows the pointer. A release without a drag cancels the current
+    **	action or selection like a plain right click.
+    */
+    if (Options.RightDragScroll && RightDragActive) {
+        if (Keyboard->Down(KN_RMOUSE)) {
+            int vx = Screen_To_View(x - TacPixelX);
+            int vy = Screen_To_View(y - TacPixelY);
+            int dx = vx - RightDragLastX;
+            int dy = vy - RightDragLastY;
+            int sx = vx - RightDragStartX;
+            int sy = vy - RightDragStartY;
+            if (RightDragMoved || sx >= 3 || sx <= -3 || sy >= 3 || sy <= -3) {
+                if (!RightDragMoved) {
+                    dx = sx;
+                    dy = sy;
+                    RightDragMoved = true;
+                }
+                if (dx != 0 || dy != 0) {
+                    Right_Drag_Move(this, dx, dy);
+                }
+            }
+            RightDragLastX = vx;
+            RightDragLastY = vy;
+        } else {
+            RightDragActive = false;
+            if (!RightDragMoved) {
+                Mouse_Right_Press();
+            }
+        }
+    }
+
     if (IsRubberBand
         && (Get_Mouse_X() < TacPixelX || Get_Mouse_Y() < TacPixelY || Get_Mouse_X() >= (TacPixelX + TacScreenWidth)
             || Get_Mouse_Y() >= (TacPixelY + TacScreenHeight))) {
@@ -3385,9 +3471,20 @@ int DisplayClass::TacticalClass::Action(unsigned flags, KeyNumType& key)
         }
 
         /*
-        **	A right mouse button press cancels the current action or selection.
+        **	A right mouse button press cancels the current action or selection. With the
+        **	RightDragScroll option on, the press is remembered: holding the button and
+        **	dragging scrolls the map, and a release without a drag cancels as before.
         */
-        if (flags & RIGHTPRESS) {
+        if (Options.RightDragScroll) {
+            if (flags & RIGHTPRESS) {
+                RightDragActive = true;
+                RightDragMoved = false;
+                RightDragStartX = x;
+                RightDragStartY = y;
+                RightDragLastX = x;
+                RightDragLastY = y;
+            }
+        } else if (flags & RIGHTPRESS) {
             Map.Mouse_Right_Press();
         }
 

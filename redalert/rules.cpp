@@ -504,6 +504,31 @@ bool RulesClass::General(CCINIClass& ini)
 
 #endif
 
+    /*
+    **	Optional ports. Read before the early return and with the current value as the
+    **	fallback, so a map's rules keep the values of the rules files they override.
+    */
+    ExtrasPorts.OilPumps = ini.Get_Bool(GENERAL, "OilPumps", ExtrasPorts.OilPumps);
+    ExtrasPorts.OilPumpIncome = ini.Get_Int(GENERAL, "OilPumpIncome", ExtrasPorts.OilPumpIncome);
+    ExtrasPorts.OilPumpInterval = ini.Get_Int(GENERAL, "OilPumpInterval", ExtrasPorts.OilPumpInterval);
+    ExtrasPorts.OilPumpCaptureBonus =
+        ini.Get_Int(GENERAL, "OilPumpCaptureBonus", ExtrasPorts.OilPumpCaptureBonus);
+    if (ExtrasPorts.OilPumpIncome < 0) {
+        ExtrasPorts.OilPumpIncome = 0;
+    }
+    if (ExtrasPorts.OilPumpInterval < 0) {
+        ExtrasPorts.OilPumpInterval = 0;
+    }
+    if (ExtrasPorts.OilPumpInterval > 100000) {
+        ExtrasPorts.OilPumpInterval = 100000;
+    }
+    if (ExtrasPorts.OilPumpCaptureBonus < 0) {
+        ExtrasPorts.OilPumpCaptureBonus = 0;
+    }
+    if (ExtrasPorts.OilPumpCaptureBonus > 100000) {
+        ExtrasPorts.OilPumpCaptureBonus = 100000;
+    }
+
     if (ini.Is_Present(GENERAL)) {
         TurboBoost = ini.Get_Fixed(GENERAL, "TurboBoost", TurboBoost);
         BadgerBombCount = ini.Get_Int(GENERAL, "BadgerBombCount", BadgerBombCount);
@@ -1126,7 +1151,40 @@ bool RulesClass::Objects(CCINIClass& ini)
     }
 
     for (int bindex = 0; bindex < BuildingTypes.Count(); bindex++) {
-        BuildingTypes.Ptr(bindex)->Read_INI(ini);
+        BuildingTypeClass* btype = BuildingTypes.Ptr(bindex);
+        btype->Read_INI(ini);
+
+        /*
+        **	Optional building income from the ports. The current value is the fallback, so a
+        **	map's rules keep the values of the rules files for the types they don't change.
+        */
+        StructType stype = btype->Type;
+        if (stype >= STRUCT_FIRST && stype < STRUCT_COUNT) {
+            ExtrasBuildingIncome& cash = ExtrasPorts.Buildings[stype];
+            char const* section = btype->Name();
+            cash.ProvidesCredits = ini.Get_Bool(section, "ProvidesCredits", cash.ProvidesCredits);
+            cash.ProduceCashStartup = ini.Get_Int(section, "ProduceCashStartup", cash.ProduceCashStartup);
+            cash.ProduceCashAmount = ini.Get_Int(section, "ProduceCashAmount", cash.ProduceCashAmount);
+            cash.ProduceCashDelay = ini.Get_Int(section, "ProduceCashDelay", cash.ProduceCashDelay);
+            if (cash.ProduceCashStartup < 0) {
+                cash.ProduceCashStartup = 0;
+            }
+            if (cash.ProduceCashStartup > 100000) {
+                cash.ProduceCashStartup = 100000;
+            }
+            if (cash.ProduceCashAmount < 0) {
+                cash.ProduceCashAmount = 0;
+            }
+            if (cash.ProduceCashAmount > 100000) {
+                cash.ProduceCashAmount = 100000;
+            }
+            if (cash.ProduceCashDelay < 0) {
+                cash.ProduceCashDelay = 0;
+            }
+            if (cash.ProduceCashDelay > 100000) {
+                cash.ProduceCashDelay = 100000;
+            }
+        }
     }
 
     /*

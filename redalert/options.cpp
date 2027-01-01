@@ -105,6 +105,9 @@ OptionsClass::OptionsClass(void)
     , Saturation(1, 2)
     , Contrast(1, 2)
     , AutoSaveReplays(true)
+    , RightDragScroll(false)
+    , AutoSave(false)
+    , AutoSaveInterval(30)
     , AutoScroll(true)
     , IsScoreRepeat(false)
     , IsScoreShuffle(false)
@@ -586,6 +589,15 @@ void OptionsClass::Load_Settings(void)
     Set_Saturation(ini.Get_Fixed(OPTIONS, "Color", Saturation));
     Set_Tint(ini.Get_Fixed(OPTIONS, "Tint", Tint));
     AutoSaveReplays = ini.Get_Bool(OPTIONS, "AutoSaveReplays", AutoSaveReplays);
+    RightDragScroll = ini.Get_Bool(OPTIONS, "RightDragScroll", RightDragScroll);
+    AutoSave = ini.Get_Bool(OPTIONS, "AutoSave", AutoSave);
+    AutoSaveInterval = ini.Get_Int(OPTIONS, "AutoSaveInterval", AutoSaveInterval);
+    if (AutoSaveInterval < 1) {
+        AutoSaveInterval = 1;
+    }
+    if (AutoSaveInterval > 3600) {
+        AutoSaveInterval = 3600;
+    }
     AutoScroll = ini.Get_Bool(OPTIONS, "AutoScroll", AutoScroll);
     Set_Repeat(ini.Get_Bool(OPTIONS, "IsScoreRepeat", IsScoreRepeat));
     Set_Shuffle(ini.Get_Bool(OPTIONS, "IsScoreShuffle", IsScoreShuffle));
@@ -862,6 +874,9 @@ void OptionsClass::Save_Settings(void)
     ini.Put_Fixed(OPTIONS, "Color", Saturation);
     ini.Put_Fixed(OPTIONS, "Tint", Tint);
     ini.Put_Bool(OPTIONS, "AutoSaveReplays", AutoSaveReplays);
+    ini.Put_Bool(OPTIONS, "RightDragScroll", RightDragScroll);
+    ini.Put_Bool(OPTIONS, "AutoSave", AutoSave);
+    ini.Put_Int(OPTIONS, "AutoSaveInterval", AutoSaveInterval);
     ini.Put_Bool(OPTIONS, "AutoScroll", AutoScroll);
     ini.Put_Bool(OPTIONS, "IsScoreRepeat", IsScoreRepeat);
     ini.Put_Bool(OPTIONS, "IsScoreShuffle", IsScoreShuffle);

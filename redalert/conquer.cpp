@@ -126,6 +126,7 @@ bool Main_Loop(void);
 void Keyboard_Process(KeyNumType& input);
 static void Message_Input(KeyNumType& input);
 static void Quick_Save(void);
+static void Auto_Save(void);
 static void Quick_Load(void);
 void Color_Cycle(void);
 
@@ -317,6 +318,11 @@ void Main_Game(int argc, char* argv[])
                     Quick_Load();
                     break;
 
+                case SDLG_AUTO_SAVE:
+                    SpecialDialog = SDLG_NONE;
+                    Auto_Save();
+                    break;
+
                 default:
                     break;
                 }
@@ -386,6 +392,43 @@ void Main_Game(int argc, char* argv[])
 */
 static int const QUICK_SAVE_ID = 999;
 
+/*
+**	The slots the autosave may use, from high to low. They are separate from the quick save
+**	slot and from the slots the save dialogs hand out. A slot is only used when it is free or
+**	already holds a save written by the autosave, so an autosave never overwrites a user's
+**	save, even if a file with that number already exists.
+*/
+static int const AUTOSAVE_SLOT_FIRST = 998;
+static int const AUTOSAVE_SLOT_LAST = 900;
+static char const* const AUTOSAVE_DESCR = "Autosave";
+
+static bool Autosave_Slot_Allowed(int id)
+{
+    char name[_MAX_FNAME + _MAX_EXT];
+    sprintf(name, "SAVEGAME.%03d", id);
+    FILE* file = fopen(name, "rb");
+    if (file == NULL) {
+        return (true);
+    }
+    char buf[16];
+    size_t got = fread(buf, 1, sizeof(buf), file);
+    fclose(file);
+    /*
+    **	Save_Game writes the description followed by CR/LF at the start of the file.
+    */
+    return (got >= 10 && memcmp(buf, "Autosave\r\n", 10) == 0);
+}
+
+static int Autosave_Slot(void)
+{
+    for (int id = AUTOSAVE_SLOT_FIRST; id >= AUTOSAVE_SLOT_LAST; id--) {
+        if (Autosave_Slot_Allowed(id)) {
+            return (id);
+        }
+    }
+    return (-1);
+}
+
 /***********************************************************************************************
  * Quick_Save -- Saves the mission to the quick save slot.                                     *
  *                                                                                             *
@@ -414,6 +457,23 @@ static void Quick_Save(void)
  *                                                                                             *
  * WARNINGS:   Call this outside of the main loop, because it replaces every object.           *
  *=============================================================================================*/
+/***********************************************************************************************
+ * Auto_Save -- Saves the mission to the autosave slot.                                        *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   Call this outside of the main loop.                                             *
+ *=============================================================================================*/
+static void Auto_Save(void)
+{
+    int id = Autosave_Slot();
+    if (id >= 0) {
+        Save_Game(id, AUTOSAVE_DESCR);
+    }
+}
+
 static void Quick_Load(void)
 {
     if (Load_Game(QUICK_SAVE_ID)) {
@@ -2079,6 +2139,19 @@ bool Main_Loop()
 
     if (!GameActive)
         return (!GameActive);
+
+    /*
+    **	Autosave the mission every AutoSaveInterval seconds when the option is on. The save
+    **	itself runs outside the main loop, as a special dialog, and only in a single player
+    **	mission that is really being played.
+    */
+    if (Options.AutoSave && Session.Type == GAME_NORMAL && !Session.Play && PlayerPtr != NULL
+        && SpecialDialog == SDLG_NONE) {
+        int interval = Options.AutoSaveInterval * 15; // The game runs at 15 frames per second.
+        if (interval > 0 && Frame > 0 && (Frame % interval) == 0) {
+            SpecialDialog = SDLG_AUTO_SAVE;
+        }
+    }
 
     /*
     ** Call the focus loss handler

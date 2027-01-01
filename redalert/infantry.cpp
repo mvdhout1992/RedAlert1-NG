@@ -643,10 +643,21 @@ void InfantryClass::Per_Cell_Process(PCPType why)
                     **	it damages or captures depends on how badly damaged the
                     **	enemy building is.
                     */
+                    /*
+                    **	With the optional Oil Pump income on, pumps of a passive house can be
+                    **	captured by an engineer at any strength, even though that house is an ally.
+                    */
+                    bool oil_pump_capture = false;
+                    if (Rule.ExtrasPorts.OilPumps && tech->What_Am_I() == RTTI_BUILDING) {
+                        BuildingClass const* pump = (BuildingClass const*)tech;
+                        oil_pump_capture = pump->Class->Type == STRUCT_PUMP
+                            && (pump->House->Class->House == HOUSE_NEUTRAL
+                                || pump->House->Class->House == HOUSE_JP);
+                    }
 #ifdef FIXIT_ENGINEER_CAPTURE
-                    if (House->Is_Ally(tech)) {
+                    if (House->Is_Ally(tech) && !oil_pump_capture) {
 #else
-                    if (tech->House->Is_Ally(House)) {
+                    if (tech->House->Is_Ally(House) && !oil_pump_capture) {
 #endif
                         if (tech->Trigger.Is_Valid()) {
                             tech->Trigger->Spring(TEVENT_PLAYER_ENTERED, this);
@@ -658,9 +669,9 @@ void InfantryClass::Per_Cell_Process(PCPType why)
                             iscapturable = tech->Can_Capture();
                         }
 #ifdef FIXIT_ENGINEER //	checked - ajw 9/28/98
-                        if (tech->Health_Ratio() <= EngineerCaptureLevel && iscapturable) {
+                        if (iscapturable && (oil_pump_capture || tech->Health_Ratio() <= EngineerCaptureLevel)) {
 #else
-                        if (tech->Health_Ratio() <= Rule.ConditionRed && iscapturable) {
+                        if (iscapturable && (oil_pump_capture || tech->Health_Ratio() <= Rule.ConditionRed)) {
 #endif
                             if (tech->Trigger.Is_Valid()) {
                                 tech->Trigger->Spring(TEVENT_PLAYER_ENTERED, this);
@@ -2954,8 +2965,10 @@ ActionType InfantryClass::What_Action(ObjectClass const* object) const
     */
     if (*this == INFANTRY_RENOVATOR && object->What_Am_I() == RTTI_BUILDING && House->IsPlayerControl) {
         BuildingClass const* bldg = (BuildingClass*)object;
-        if (bldg->Class->IsRepairable) {
-            if (House->Is_Ally(bldg)) {
+        bool const oil_pump_capture = Rule.ExtrasPorts.OilPumps && bldg->Class->Type == STRUCT_PUMP
+            && (bldg->House->Class->House == HOUSE_NEUTRAL || bldg->House->Class->House == HOUSE_JP);
+        if (bldg->Class->IsRepairable || oil_pump_capture) {
+            if (House->Is_Ally(bldg) && !oil_pump_capture) {
                 if (bldg->Health_Ratio() == 1) {
                     return (ACTION_NO_GREPAIR);
                 }
@@ -2964,9 +2977,9 @@ ActionType InfantryClass::What_Action(ObjectClass const* object) const
 
                 if (bldg->Can_Capture()) {
 #ifdef FIXIT_ENGINEER //	checked - ajw 9/28/98
-                    if (bldg->Health_Ratio() <= EngineerCaptureLevel) {
+                    if (oil_pump_capture || bldg->Health_Ratio() <= EngineerCaptureLevel) {
 #else
-                    if (bldg->Health_Ratio() <= Rule.ConditionRed) {
+                    if (oil_pump_capture || bldg->Health_Ratio() <= Rule.ConditionRed) {
 #endif
                         return (ACTION_CAPTURE);
                     }
