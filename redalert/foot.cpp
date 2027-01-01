@@ -1548,6 +1548,9 @@ void FootClass::Per_Cell_Process(PCPType why)
             **	Check for zone entry trigger events.
             */
             for (MapTriggerID = 0; MapTriggerID < MapTriggers.Count(); MapTriggerID++) {
+                if (MapTriggerID < 0) {
+                    break;
+                }
                 trigger = MapTriggers[MapTriggerID];
                 if (trigger->Class->Event1.Event == TEVENT_ENTERS_ZONE
                     || (trigger->Class->EventControl != MULTI_ONLY

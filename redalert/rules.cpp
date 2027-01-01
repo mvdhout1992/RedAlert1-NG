@@ -639,6 +639,11 @@ bool RulesClass::MPlayer(CCINIClass& ini)
         IsMPTiberiumGrow = ini.Get_Bool(MPLAYER, "OreGrows", IsMPTiberiumGrow);
         IsMPCrates = ini.Get_Bool(MPLAYER, "Crates", IsMPCrates);
         IsMPCaptureTheFlag = ini.Get_Bool(MPLAYER, "CaptureTheFlag", IsMPCaptureTheFlag);
+        NetworkPorts.MPDefaultAIPlayers = ini.Get_Int(MPLAYER, "AIPlayers", NetworkPorts.MPDefaultAIPlayers);
+        NetworkPorts.MPDefaultAIDifficulty = ini.Get_Int(MPLAYER, "AIDifficulty", NetworkPorts.MPDefaultAIDifficulty);
+        NetworkPorts.MPDefaultTechLevel = ini.Get_Int(MPLAYER, "TechLevel", NetworkPorts.MPDefaultTechLevel);
+        NetworkPorts.MPDefaultUnitCount = ini.Get_Int(MPLAYER, "UnitCount", NetworkPorts.MPDefaultUnitCount);
+        NetworkPorts.ExtendedCountries = ini.Get_Bool(MPLAYER, "ExtendedCountries", NetworkPorts.ExtendedCountries);
         return (true);
     }
     return (false);

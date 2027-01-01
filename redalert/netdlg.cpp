@@ -1012,11 +1012,13 @@ static int Net_Join_Dialog(void)
         nodbtn.Turn_On();
     }
 #else
-    for (HousesType house = HOUSE_USSR; house <= HOUSE_FRANCE; house++) {
-        //	for (HousesType house = HOUSE_FIRST; house <= HOUSE_TURKEY; house++) {
+    HousesType const country_first = Rule.NetworkPorts.ExtendedCountries ? HOUSE_SPAIN : HOUSE_USSR;
+    HousesType const country_last = Rule.NetworkPorts.ExtendedCountries ? HOUSE_TURKEY : HOUSE_FRANCE;
+    for (HousesType house = country_first; house <= country_last; house++) {
         housebtn.Add_Item(Text_String(HouseTypeClass::As_Reference(house).Full_Name()));
     }
-    housebtn.Set_Selected_Index(Session.House - HOUSE_USSR);
+    housebtn.Set_Selected_Index(
+        Session.House >= country_first && Session.House <= country_last ? Session.House - country_first : 0);
     housebtn.Set_Read_Only(true);
 #endif
 
@@ -1058,6 +1060,10 @@ static int Net_Join_Dialog(void)
                               NULL,
                               '_',
                               d_message2_w);
+    Session.Messages.Add_Message(NULL, 0,
+                                 Is_Aftermath_Installed() ? "Aftermath is enabled for this session."
+                                                          : "Aftermath is disabled for this session.",
+                                 PCOLOR_BROWN, TPF_TEXT, 1200);
     Session.WWChat = 0;
 
     lastclick_timer = 0;
@@ -1536,7 +1542,7 @@ static int Net_Join_Dialog(void)
                     name_edt.Flag_To_Redraw();
                     strcpy(Session.Handle, namebuf);
 #ifndef OLDWAY
-                    Session.House = (HousesType)(housebtn.Current_Index() + HOUSE_USSR);
+                    Session.House = (HousesType)(housebtn.Current_Index() + (Rule.NetworkPorts.ExtendedCountries ? HOUSE_SPAIN : HOUSE_USSR));
 #endif
                     join_index = gamelist.Current_Index();
                     parms_received = 0;
@@ -1632,7 +1638,7 @@ static int Net_Join_Dialog(void)
             name_edt.Flag_To_Redraw();
             strcpy(Session.Handle, namebuf);
 #ifndef OLDWAY
-            Session.House = (HousesType)(housebtn.Current_Index() + HOUSE_USSR);
+            Session.House = (HousesType)(housebtn.Current_Index() + (Rule.NetworkPorts.ExtendedCountries ? HOUSE_SPAIN : HOUSE_USSR));
 #endif
             join_index = gamelist.Current_Index();
             parms_received = 0;
@@ -1740,7 +1746,7 @@ static int Net_Join_Dialog(void)
             strcpy(Session.Handle, namebuf);
             strcpy(Session.GameName, namebuf);
 #ifndef OLDWAY
-            Session.House = (HousesType)(housebtn.Current_Index() + HOUSE_USSR);
+            Session.House = (HousesType)(housebtn.Current_Index() + (Rule.NetworkPorts.ExtendedCountries ? HOUSE_SPAIN : HOUSE_USSR));
 #endif
 
             name_edt.Clear_Focus();
@@ -3625,9 +3631,16 @@ static int Net_New_Dialog(void)
         Session.Options.Bases = Rule.IsMPBasesOn;      // init scenario parameters
         Session.Options.Tiberium = Rule.IsMPTiberiumGrow;
         Session.Options.Goodies = Rule.IsMPCrates;
-        Session.Options.AIPlayers = 0;
-        Session.Options.UnitCount =
-            (SessionClass::CountMax[Session.Options.Bases] + SessionClass::CountMin[Session.Options.Bases]) / 2;
+        Session.Options.AIPlayers = min(max(Rule.NetworkPorts.MPDefaultAIPlayers, 0), Rule.MaxPlayers);
+        if (Rule.NetworkPorts.MPDefaultUnitCount >= 0) {
+            Session.Options.UnitCount = min(max(Rule.NetworkPorts.MPDefaultUnitCount, (int)SessionClass::CountMin[Session.Options.Bases]), (int)SessionClass::CountMax[Session.Options.Bases]);
+        } else {
+            Session.Options.UnitCount =
+                (SessionClass::CountMax[Session.Options.Bases] + SessionClass::CountMin[Session.Options.Bases]) / 2;
+        }
+        if (Rule.NetworkPorts.MPDefaultTechLevel >= 0) {
+            BuildLevel = min(max(Rule.NetworkPorts.MPDefaultTechLevel, 1), (int)MPLAYER_BUILD_LEVEL_MAX);
+        }
         first_time = 0;
     }
 

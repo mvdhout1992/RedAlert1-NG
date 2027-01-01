@@ -1629,10 +1629,13 @@ int Com_Scenario_Dialog(bool skirmish)
     name_edt.Set_Text(namebuf, MPLAYER_NAME_MAX);
     name_edt.Set_Color(&ColorRemaps[(Session.ColorIdx == PCOLOR_DIALOG_BLUE) ? PCOLOR_REALLY_BLUE : Session.ColorIdx]);
 
-    for (HousesType house = HOUSE_USSR; house <= HOUSE_FRANCE; house++) {
+    HousesType const country_first = Rule.NetworkPorts.ExtendedCountries ? HOUSE_SPAIN : HOUSE_USSR;
+    HousesType const country_last = Rule.NetworkPorts.ExtendedCountries ? HOUSE_TURKEY : HOUSE_FRANCE;
+    for (HousesType house = country_first; house <= country_last; house++) {
         housebtn.Add_Item(Text_String(HouseTypeClass::As_Reference(house).Full_Name()));
     }
-    housebtn.Set_Selected_Index(Session.House - HOUSE_USSR);
+    housebtn.Set_Selected_Index(
+        Session.House >= country_first && Session.House <= country_last ? Session.House - country_first : 0);
     housebtn.Set_Read_Only(true);
 
     /*........................................................................
@@ -1644,10 +1647,17 @@ int Com_Scenario_Dialog(bool skirmish)
         Session.Options.Bases = Rule.IsMPBasesOn;      // init scenario parameters
         Session.Options.Tiberium = Rule.IsMPTiberiumGrow;
         Session.Options.Goodies = Rule.IsMPCrates;
-        Session.Options.AIPlayers = 0;
+        Session.Options.AIPlayers = min(max(Rule.NetworkPorts.MPDefaultAIPlayers, 0), Rule.MaxPlayers);
         Special.IsShadowGrow = Rule.IsMPShadowGrow;
-        Session.Options.UnitCount =
-            (SessionClass::CountMax[Session.Options.Bases] + SessionClass::CountMin[Session.Options.Bases]) / 2;
+        if (Rule.NetworkPorts.MPDefaultUnitCount >= 0) {
+            Session.Options.UnitCount = min(max(Rule.NetworkPorts.MPDefaultUnitCount, (int)SessionClass::CountMin[Session.Options.Bases]), (int)SessionClass::CountMax[Session.Options.Bases]);
+        } else {
+            Session.Options.UnitCount =
+                (SessionClass::CountMax[Session.Options.Bases] + SessionClass::CountMin[Session.Options.Bases]) / 2;
+        }
+        if (Rule.NetworkPorts.MPDefaultTechLevel >= 0) {
+            BuildLevel = min(max(Rule.NetworkPorts.MPDefaultTechLevel, 1), (int)MPLAYER_BUILD_LEVEL_MAX);
+        }
         first_time = false;
     }
 
@@ -1978,7 +1988,7 @@ int Com_Scenario_Dialog(bool skirmish)
             break;
 
         case (BUTTON_HOUSE | KN_BUTTON):
-            Session.House = HousesType(housebtn.Current_Index() + HOUSE_USSR);
+            Session.House = HousesType(housebtn.Current_Index() + (Rule.NetworkPorts.ExtendedCountries ? HOUSE_SPAIN : HOUSE_USSR));
             strcpy(Session.Handle, namebuf);
             display = REDRAW_BACKGROUND;
             transmit = true;

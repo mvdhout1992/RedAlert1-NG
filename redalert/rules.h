@@ -489,6 +489,20 @@ public:
     unsigned IsMPCaptureTheFlag : 1;
 
     /*
+    **	Additional multiplayer defaults, read from [MultiplayerDefaults].
+    **	Default values keep the original game behaviour.
+    */
+    struct NetworkOptions
+    {
+        int MPDefaultAIPlayers = 0;
+        int MPDefaultAIDifficulty = 2;
+        int MPDefaultTechLevel = -1;
+        int MPDefaultUnitCount = -1;
+        bool ExtendedCountries = false;
+    };
+    NetworkOptions NetworkPorts;
+
+    /*
     **	Drop zone reveal radius.
     */
     LEPTON DropZoneRadius;

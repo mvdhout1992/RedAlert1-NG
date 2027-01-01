@@ -229,6 +229,9 @@ void LogicClass::AI(void)
     **	Handle any general timer trigger events.
     */
     for (LogicTriggerID = 0; LogicTriggerID < LogicTriggers.Count(); LogicTriggerID++) {
+        if (LogicTriggerID < 0) {
+            break;
+        }
         TriggerClass* trig = LogicTriggers[LogicTriggerID];
 
         /*
