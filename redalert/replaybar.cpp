@@ -24,6 +24,7 @@
 #include "common/font.h"
 #include "common/framelimit.h"
 #include "common/paths.h"
+#include "common/settings.h"
 #include <chrono>
 #include <vector>
 
@@ -831,7 +832,7 @@ static int Kills(HouseClass const* house)
 */
 static bool Is_Departed_By_Replay(HouseClass const* house)
 {
-    if (!Options.ReplayDepartures) {
+    if (!Settings.Options.ReplayDepartures) {
         return false;
     }
     int frame = Get_Playback_Departure_Frame((int)house->Class->House);
@@ -974,26 +975,32 @@ static void Draw_Stats(void)
         Draw_Panel(card, color->Color);
 
         static char const departs_text[] = " (left)";
-        char name[HOUSE_NAME_MAX + sizeof(departs_text)];
-        strncpy(name,
-                Session.Type == GAME_NORMAL ? Text_String(house->Class->Full_Name()) : house->IniName,
-                sizeof(name) - 1);
-        name[sizeof(name) - 1] = '\0';
+        char const* const base_name =
+            Session.Type == GAME_NORMAL ? Text_String(house->Class->Full_Name()) : house->IniName;
+        std::string name = base_name != NULL ? base_name : "";
         if (is_departed) {
-            strncat(name, departs_text, sizeof(name) - strlen(name) - 1);
+            name += departs_text;
         }
         char money[16];
         sprintf(money, "$%d", house->Available_Money());
 
         /*
-        ** Shorten a name that would run into the money.
+        ** Shorten a name that would run into the money, keeping the departure mark.
         */
         Fancy_Text_Print(TXT_NONE, 0, 0, color, TBLACK, style);
-        while (name[0] != '\0' && (int)(String_Pixel_Width(name) + String_Pixel_Width(money)) > right - left - 2 * r) {
-            name[strlen(name) - 1] = '\0';
+        size_t const suffix = is_departed && name.size() > sizeof(departs_text) - 1 ? sizeof(departs_text) - 1 : 0;
+        while (!name.empty()
+               && (int)(String_Pixel_Width(name.c_str()) + String_Pixel_Width(money)) > right - left - 2 * r) {
+            if (name.size() <= suffix) {
+                name.erase(0, 1);
+            } else if (name.size() - suffix <= 1) {
+                break;
+            } else {
+                name.erase(name.size() - suffix - 1, 1);
+            }
         }
 
-        Fancy_Text_Print("%s", left, y, color, TBLACK, style, name);
+        Fancy_Text_Print("%s", left, y, color, TBLACK, style, name.c_str());
         Fancy_Text_Print("%s", right, y, color, TBLACK, (TextPrintType)(style | TPF_RIGHT), money);
         y += CARD_ROW_HEIGHT * r;
         if (rows == 2) {

@@ -19,6 +19,7 @@
 #include "spawner.h"
 #include "textbtn.h"
 #include "common/debugstring.h"
+#include "common/settings.h"
 #include "common/file.h"
 #include "common/framelimit.h"
 #include "common/paths.h"
@@ -636,6 +637,12 @@ int Find_Last_Playback_Frame(void)
             break;
         }
         last = PlaybackFrame.Frame;
+
+        if (!Settings.Options.ReplayDepartures) {
+            Session.RecordFile.Seek(PlaybackFrame.EventCount * (int)sizeof(EventClass), SEEK_CUR);
+            Finish_Playback_Frame();
+            continue;
+        }
 
         /*
         ** Note the first frame that names each house in a REMOVE_PLAYER event. The events are
