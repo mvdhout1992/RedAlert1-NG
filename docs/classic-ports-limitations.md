@@ -139,6 +139,13 @@ missing work from a testing gap; where the reason is not recorded it is marked u
   complete frame) remain unchanged; no new default behaviour.
 - **Remaining limitation:** chat is not recorded. Reason: multiplayer chat is sent as
   network packets and shown on screen rather than stored in the replay stream.
+- **Evidence:** recording and recovery code is unchanged. Focused tests
+  `test_replaydepartures` and `test_autosave` (preset configure `build/port-focused`) cover
+  the pure P022/P027 helpers; the classic default replay path is still covered by the
+  replay comparison run. Public chat is still not recorded because it is not proven to be
+  part of the replay stream or compatible with classic playback, so it stays off.
+- **Manual gap:** live play, crash recovery and replay playback with chat still need a
+  manual run.
 - **Next action/test:** play and recover a replay, then decide whether chat can be recorded
   in a replay-compatible way and test playback with it. See [ports-replay.md](ports-replay.md).
 
@@ -150,6 +157,13 @@ missing work from a testing gap; where the reason is not recorded it is marked u
 - **Remaining limitation:** labels are display-only, not stored in the simulation, and
   playback is not held on the loss frame. A replay without a recorded `REMOVE_PLAYER` event
   cannot be labelled. Reason: avoids changing replay compatibility and simulation timing.
+- **Evidence:** departure-frame scanning now uses small pure helpers
+  (`redalert/classic-replay-departures.h`) covered by `test_replaydepartures`: first
+  `REMOVE_PLAYER` event per house wins, frame 0 is valid, invalid house indices and null
+  frames are ignored, and missing entries stay `-1`. No replay bytes, events or timing
+  changed.
+- **Manual gap:** labels and `F5` export in the statistics panel, uninterrupted playback
+  and no label for old replays without the event still need a manual replay run.
 - **Next action/test:** test labels and `F5` export on a replay with a departure, and verify
   uninterrupted playback and no label for old replays without the event. See
   [ports-replay.md](ports-replay.md).
@@ -163,6 +177,14 @@ missing work from a testing gap; where the reason is not recorded it is marked u
   `Paths.User_Path()`.
 - **Remaining limitation:** the memory-first saving speed-up is not done, so an autosave
   takes the normal saving path. Reason: not recorded (unknown).
+- **Evidence:** interval clamping and frame conversion, the autosave file marker check and
+  slot selection/reuse are pure helpers (`redalert/classic-autosave.h`) covered by
+  `test_autosave` in `build/port-focused`: clamp 1..3600 seconds to 15..54000 frames,
+  exact `Autosave (auto)\r\n` marker, rotation 998 down to 900, owned-slot reuse only while
+  the slot is still allowed, skipping user files and returning -1 when full. Saving still
+  takes the normal save path; no optimisation was done without profiling.
+- **Manual gap:** an in-game autosave run checking `Paths.User_Path()` files and exclusion
+  from playback/attract mode, plus profiling save pauses, still need a manual run.
 - **Next action/test:** test slot rotation 998-900, interval clamps, user-path files and
   exclusion from playback/attract mode; profile save pauses before considering a
   memory-first path. See [ports-extras.md](ports-extras.md).

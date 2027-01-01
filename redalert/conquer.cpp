@@ -64,6 +64,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "classic-autosave.h"
 #include "diaglog.h"
 #include "hotkeys.h"
 #ifndef REMASTER_BUILD
@@ -415,7 +416,6 @@ static int const AUTOSAVE_SLOT_LAST = 900;
 **	A file whose description is this marker was written by the autosave.
 */
 static char const* const AUTOSAVE_DESCR = "Autosave (auto)";
-static char const AUTOSAVE_TAG[] = "Autosave (auto)\r\n";
 
 /*
 **	The slot this mission's autosave has claimed, or -1. Later autosaves of the same mission
@@ -450,24 +450,13 @@ static bool Autosave_Slot_Allowed(int id)
     char buf[64];
     size_t got = fread(buf, 1, sizeof(buf), file);
     fclose(file);
-    size_t const tag_len = sizeof(AUTOSAVE_TAG) - 1;
-    return (got >= tag_len && memcmp(buf, AUTOSAVE_TAG, tag_len) == 0);
+    return Classic_Autosave_Content_Matches(buf, got);
 }
 
 static int Autosave_Slot(void)
 {
-    if (Autosave_Owned_Slot >= AUTOSAVE_SLOT_LAST && Autosave_Owned_Slot <= AUTOSAVE_SLOT_FIRST
-        && Autosave_Slot_Allowed(Autosave_Owned_Slot)) {
-        return (Autosave_Owned_Slot);
-    }
-    Autosave_Owned_Slot = -1;
-    for (int id = AUTOSAVE_SLOT_FIRST; id >= AUTOSAVE_SLOT_LAST; id--) {
-        if (Autosave_Slot_Allowed(id)) {
-            Autosave_Owned_Slot = id;
-            return (id);
-        }
-    }
-    return (-1);
+    Autosave_Owned_Slot = Classic_Autosave_Choose_Slot(Autosave_Owned_Slot, AUTOSAVE_SLOT_FIRST, AUTOSAVE_SLOT_LAST, &Autosave_Slot_Allowed);
+    return (Autosave_Owned_Slot);
 }
 
 /***********************************************************************************************
@@ -2203,7 +2192,7 @@ bool Main_Loop()
     */
     if (Options.AutoSave && Session.Type == GAME_NORMAL && !Session.Play && !Session.Attract
         && !Spawner.IsActive && PlayerPtr != NULL && SpecialDialog == SDLG_NONE) {
-        int interval = Options.AutoSaveInterval * 15; // The game runs at 15 frames per second.
+        int interval = Classic_Autosave_Interval_Frames(Options.AutoSaveInterval); // 15 frames per second.
         if (interval > 0 && Frame > 0 && (Frame % interval) == 0) {
             SpecialDialog = SDLG_AUTO_SAVE;
         }

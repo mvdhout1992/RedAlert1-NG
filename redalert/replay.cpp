@@ -12,6 +12,7 @@
 
 #include "function.h"
 #include "replay.h"
+#include "classic-replay-departures.h"
 #include "msglist.h"
 #include "carry.h"
 #include "event.h"
@@ -168,9 +169,7 @@ static bool HasDepartureFrames = false;
 
 static void Reset_Departure_Frames(void)
 {
-    for (int house = 0; house < HOUSE_COUNT; house++) {
-        DepartureFrame[house] = -1;
-    }
+    Classic_Departure_Fill(DepartureFrame, HOUSE_COUNT);
     HasDepartureFrames = true;
 }
 
@@ -749,10 +748,7 @@ int Find_Last_Playback_Frame(void)
                 break;
             }
             if (event.Type == EventClass::REMOVE_PLAYER) {
-                int house = event.Data.General.Value;
-                if (house >= 0 && house < HOUSE_COUNT && DepartureFrame[house] == -1) {
-                    DepartureFrame[house] = PlaybackFrame.Frame;
-                }
+                Classic_Departure_Record(DepartureFrame, HOUSE_COUNT, event.Data.General.Value, PlaybackFrame.Frame);
             }
         }
         Finish_Playback_Frame();
@@ -769,7 +765,7 @@ int Get_Playback_Departure_Frame(int house)
     if (!HasDepartureFrames || house < 0 || house >= HOUSE_COUNT) {
         return -1;
     }
-    return DepartureFrame[house];
+    return Classic_Departure_Frame(DepartureFrame, HOUSE_COUNT, house);
 }
 
 bool Is_Playback_Continued(void)
