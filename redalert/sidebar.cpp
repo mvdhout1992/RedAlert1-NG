@@ -75,6 +75,8 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "settings.h"
+#include "hotkeys.h"
 #include "spawner.h"
 #include "factory.h"
 #include "common/settings.h"
@@ -738,6 +740,22 @@ bool SidebarClass::Add(RTTIType type, int id, bool via_capture)
  * HISTORY:                                                                                    *
  *   10/28/94   JLB : Created.                                                                 *
  *=============================================================================================*/
+/*
+** Extended controls: returns the sidebar column under the mouse, or -1.
+*/
+int SidebarClass::Column_At_Mouse(void) const
+{
+    int const x = Get_Mouse_X();
+    int const width = StripClass::STRIP_WIDTH * RESFACTOR;
+    for (int id = 0; id < 2; id++) {
+        int const left = Column[id].X;
+        if (x >= left && x < left + width) {
+            return id;
+        }
+    }
+    return -1;
+}
+
 bool SidebarClass::Scroll(bool up, int column)
 {
     if (column == -1) {
@@ -2367,6 +2385,10 @@ int SidebarClass::StripClass::SelectClass::Action(unsigned flags, KeyNumType& ke
             if ((unsigned)spc < SPC_COUNT) {
                 if (PlayerPtr->SuperWeapon[spc].Is_Ready()) {
                     if (spc != SPC_SONAR_PULSE) {
+                        if (Settings.Options.ExtendedControls) {
+                            Map.Repair_Mode_Control(0);
+                            Map.Sell_Mode_Control(0);
+                        }
                         Map.IsTargettingMode = spc;
                         Unselect_All();
                         Speak(VOX_SELECT_TARGET);
@@ -2500,6 +2522,9 @@ int SidebarClass::StripClass::SelectClass::Action(unsigned flags, KeyNumType& ke
                                 } else {
                                     Speak(VOX_BUILDING);
                                 }
+                                if (otype == RTTI_BUILDINGTYPE) {
+                                    Hotkey_Note_Building(oid);
+                                }
                                 OutList.Add(EventClass(EventClass::PRODUCE,
                                                        Strip->Buildables[index].BuildableType,
                                                        Strip->Buildables[index].BuildableID));
@@ -2521,6 +2546,9 @@ int SidebarClass::StripClass::SelectClass::Action(unsigned flags, KeyNumType& ke
                             Speak(VOX_TRAINING);
                         } else {
                             Speak(VOX_BUILDING);
+                        }
+                        if (otype == RTTI_BUILDINGTYPE) {
+                            Hotkey_Note_Building(oid);
                         }
                         OutList.Add(EventClass(EventClass::PRODUCE,
                                                Strip->Buildables[index].BuildableType,

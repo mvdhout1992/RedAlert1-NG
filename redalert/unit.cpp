@@ -3698,6 +3698,10 @@ ActionType UnitClass::What_Action(ObjectClass const* object) const
     if (action == ACTION_SELF) {
         action = Deploy_Action();
     }
+    bool const force_own = (Keyboard->Down(Options.KeyForceAttack1) || Keyboard->Down(Options.KeyForceAttack2));
+    bool const shift_select = (Keyboard->Down(Options.KeySelect1) || Keyboard->Down(Options.KeySelect2));
+    bool const keep_transport_action = (Rule.ControlsPorts.IsShiftClickTransportSelect && shift_select)
+        || (Rule.ControlsPorts.IsCtrlForceOwnTransports && force_own);
 
     /*
     **	Special return to friendly refinery action.
@@ -3706,7 +3710,7 @@ ActionType UnitClass::What_Action(ObjectClass const* object) const
                                     ? (House->IsPlayerControl && object->Owner() != HOUSE_NONE
                                        && HouseClass::As_Pointer(object->Owner())->IsPlayerControl)
                                     : (Is_Owned_By_Player() && House->Class->House == object->Owner());
-    if (is_player_controlled && object->What_Am_I() == RTTI_BUILDING
+    if (!keep_transport_action && is_player_controlled && object->What_Am_I() == RTTI_BUILDING
         && ((UnitClass*)this)->Transmit_Message(RADIO_CAN_LOAD, (TechnoClass*)object) == RADIO_ROGER) {
         action = ACTION_ENTER;
     }
@@ -3726,7 +3730,8 @@ ActionType UnitClass::What_Action(ObjectClass const* object) const
     /*
     **	Check to see if it can enter a transporter.
     */
-    if (House->Is_Ally(object) && House->IsPlayerControl && object->Is_Techno() && object->What_Am_I() == RTTI_VESSEL) {
+    if (!keep_transport_action && House->Is_Ally(object) && House->IsPlayerControl && object->Is_Techno()
+        && object->What_Am_I() == RTTI_VESSEL) {
 #ifdef FIXIT_CARRIER //	checked - ajw 9/28/98
         if (*(VesselClass*)object != VESSEL_CARRIER) {
 #endif

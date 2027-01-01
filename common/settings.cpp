@@ -33,6 +33,7 @@ SettingsClass::SettingsClass()
     Options.UseDOSInterfaceMod = false;
     Options.ExtendedMissionMenu = false;
     Options.SpectatorCards = false;
+    Options.ExtendedControls = false;
 
     /*
     ** Video settings
@@ -97,6 +98,7 @@ void SettingsClass::Load(INIClass& ini)
     Options.UseDOSInterfaceMod = ini.Get_Bool("Options", "UseDOSInterfaceMod", Options.UseDOSInterfaceMod);
     Options.ExtendedMissionMenu = ini.Get_Bool("Options", "ExtendedMissionMenu", Options.ExtendedMissionMenu);
     Options.SpectatorCards = ini.Get_Bool("Options", "SpectatorCards", Options.SpectatorCards);
+    Options.ExtendedControls = ini.Get_Bool("Options", "ExtendedControls", Options.ExtendedControls);
 
     /*
     ** Video settings

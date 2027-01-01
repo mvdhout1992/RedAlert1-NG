@@ -1148,7 +1148,7 @@ void HouseClass::AI(void)
     **	If there are no more buildings to sell, then automatically cancel the
     **	sell mode.
     */
-    if (PlayerPtr == this && !ActiveBScan && Map.IsSellMode) {
+    if (PlayerPtr == this && !ActiveBScan && Map.IsSellMode && !Rule.ControlsPorts.IsSellWallsWithoutBuildings) {
         Map.Sell_Mode_Control(0);
     }
 

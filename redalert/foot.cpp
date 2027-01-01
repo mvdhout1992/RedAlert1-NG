@@ -1240,7 +1240,10 @@ void FootClass::Active_Click_With(ActionType action, ObjectClass* object)
 
     switch (action) {
     case ACTION_GUARD_AREA:
-        if (Can_Player_Fire() && Can_Player_Move()) {
+        if (Can_Player_Move()
+            && (Can_Player_Fire()
+                || (Rule.ControlsPorts.IsHarvesterAreaGuard && What_Am_I() == RTTI_UNIT
+                    && ((UnitClass*)this)->Class->IsToHarvest))) {
             if (What_Am_I() == RTTI_INFANTRY && ((InfantryClass*)this)->Class->IsBomber
                 && object->What_Am_I() == RTTI_BUILDING && !House->Is_Ally(object)) {
 
@@ -1409,7 +1412,10 @@ void FootClass::Active_Click_With(ActionType action, CELL cell)
 
     // MBL 05.15.2020 - Adding support for CTRL+ALT clicking the ground to have units move to an area and guard it
     case ACTION_GUARD_AREA:
-        if (Can_Player_Fire() && Can_Player_Move()) {
+        if (Can_Player_Move()
+            && (Can_Player_Fire()
+                || (Rule.ControlsPorts.IsHarvesterAreaGuard && What_Am_I() == RTTI_UNIT
+                    && ((UnitClass*)this)->Class->IsToHarvest))) {
             Player_Assign_Mission(MISSION_GUARD_AREA, ::As_Target(cell));
         }
         break;

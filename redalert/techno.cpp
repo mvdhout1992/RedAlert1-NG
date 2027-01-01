@@ -3637,9 +3637,6 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
             **	object cannot do anything special with itself, then just return with
             **	the no action flag.
             */
-            if (object == this && CurrentObject.Count() == 1 && House->IsPlayerControl) {
-                return (ACTION_SELF);
-            }
 #ifdef REMASTER_BUILD
             // bool altdown = (Keyboard->Down(Options.KeyForceMove1) || Keyboard->Down(Options.KeyForceMove2));
             // bool ctrldown = (Keyboard->Down(Options.KeyForceAttack1) || Keyboard->Down(Options.KeyForceAttack2));
@@ -3654,11 +3651,52 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
         bool ctrldown = (Keyboard->Down(Options.KeyForceAttack1) || Keyboard->Down(Options.KeyForceAttack2));
         bool shiftdown = (Keyboard->Down(Options.KeySelect1) || Keyboard->Down(Options.KeySelect2));
 #endif
+            if (object == this && CurrentObject.Count() == 1 && House->IsPlayerControl
+                && !(Rule.ControlsPorts.IsDeployMultiple && altdown)) {
+                return (ACTION_SELF);
+            }
+            if (Rule.ControlsPorts.IsDeployMultiple && !altdown && !shiftdown && House->IsPlayerControl
+                && CurrentObject.Count() > 1 && object->Is_Selected_By_Player()) {
+                ActionType self_action = ACTION_NONE;
+                ActionType target_action = ACTION_NONE;
+                switch (What_Am_I()) {
+                case RTTI_UNIT:
+                    self_action = ((UnitClass*)this)->Deploy_Action();
+                    break;
+                case RTTI_VESSEL:
+                    self_action = ((VesselClass*)this)->Deploy_Action();
+                    break;
+                case RTTI_AIRCRAFT:
+                    self_action = ((AircraftClass*)this)->Deploy_Action();
+                    break;
+                default:
+                    break;
+                }
+                switch (object->What_Am_I()) {
+                case RTTI_UNIT:
+                    target_action = ((UnitClass*)object)->Deploy_Action();
+                    break;
+                case RTTI_VESSEL:
+                    target_action = ((VesselClass*)object)->Deploy_Action();
+                    break;
+                case RTTI_AIRCRAFT:
+                    target_action = ((AircraftClass*)object)->Deploy_Action();
+                    break;
+                default:
+                    break;
+                }
+                if (self_action == ACTION_SELF && target_action == ACTION_SELF) {
+                    return (ACTION_SELF);
+                }
+            }
             /*
             **	Special guard area mission is possible if both the control and the
             **	alt keys are held down.
             */
-            if (House->IsPlayerControl && ctrldown && altdown && Can_Player_Move() /*KO && Can_Player_Fire()*/) {
+            if (House->IsPlayerControl && ctrldown && altdown && Can_Player_Move()
+                && (Can_Player_Fire()
+                    || (Rule.ControlsPorts.IsHarvesterAreaGuard && What_Am_I() == RTTI_UNIT
+                        && ((UnitClass*)this)->Class->IsToHarvest)) /*KO && Can_Player_Fire()*/) {
                 //		if (House->IsPlayerControl && ctrldown && altdown && Can_Player_Move() && Can_Player_Fire()) {
                 return (ACTION_GUARD_AREA);
             }
@@ -3807,7 +3845,10 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
         **	Special guard area mission is possible if both the control and the
         **	alt keys are held down.
         */
-        if (House->IsPlayerControl && ctrldown && altdown && Can_Player_Move() && Can_Player_Fire()) {
+        if (House->IsPlayerControl && ctrldown && altdown && Can_Player_Move()
+            && (Can_Player_Fire()
+                || (Rule.ControlsPorts.IsHarvesterAreaGuard && What_Am_I() == RTTI_UNIT
+                    && ((UnitClass*)this)->Class->IsToHarvest))) {
             return (ACTION_GUARD_AREA);
         }
 

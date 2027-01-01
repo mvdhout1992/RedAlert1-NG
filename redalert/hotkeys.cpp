@@ -15,6 +15,7 @@
 #include "hotkeylookup.h"
 #include "hotkeys.h"
 #include "options.h"
+#include "settings.h"
 #include "planning.h"
 #include "planview.h"
 #include "spawner.h"
@@ -73,6 +74,55 @@ static void Hotkey_Cursor_Position()
     char text[64];
     snprintf(text, sizeof(text), "Cell %d, %d (%d)", Cell_X(cell), Cell_Y(cell), (int)cell);
     Hotkey_Message(text);
+}
+
+/*
+** Repeat last building: remembers the last building type whose production started from
+** the sidebar, and starts it again with a normal PRODUCE event.
+*/
+static int LastBuildingID = -1;
+
+void Hotkey_Note_Building(int id)
+{
+    if (id >= 0) {
+        LastBuildingID = id;
+    }
+}
+
+void Hotkey_Place_Building(void)
+{
+    if (PlayerPtr == NULL || Map.PendingObject != NULL) {
+        return;
+    }
+    FactoryClass* factory = PlayerPtr->Fetch_Factory(RTTI_BUILDINGTYPE);
+    if (factory == NULL || factory->Is_Building() || !factory->Has_Completed()) {
+        return;
+    }
+    TechnoClass* pending = factory->Get_Object();
+    if (pending == NULL || pending->What_Am_I() != RTTI_BUILDING) {
+        return;
+    }
+    BuildingClass* builder = pending->Who_Can_Build_Me(false, false);
+    if (builder != NULL) {
+        PlayerPtr->Manual_Place(builder, (BuildingClass*)pending);
+    }
+}
+
+void Hotkey_Repeat_Building(void)
+{
+    if (PlayerPtr == NULL || LastBuildingID < 0) {
+        return;
+    }
+    if (PlayerPtr->Is_Hack_Prevented(RTTI_BUILDINGTYPE, LastBuildingID)) {
+        return;
+    }
+    FactoryClass* factory = PlayerPtr->Fetch_Factory(RTTI_BUILDINGTYPE);
+    if (factory != NULL && (factory->Is_Building() || factory->Has_Completed())) {
+        Speak(VOX_NO_FACTORY);
+        return;
+    }
+    Speak(VOX_BUILDING);
+    OutList.Add(EventClass(EventClass::PRODUCE, RTTI_BUILDINGTYPE, LastBuildingID));
 }
 
 void Hotkey_Process(KeyNumType& input, KeyNumType key)
@@ -135,6 +185,18 @@ void Hotkey_Process(KeyNumType& input, KeyNumType key)
 
     case HOTKEY_DEPLOY:
         Hotkey_Deploy();
+        break;
+
+    case HOTKEY_PLACE_BUILDING:
+        if (Settings.Options.ExtendedControls) {
+            Hotkey_Place_Building();
+        }
+        break;
+
+    case HOTKEY_REPEAT_BUILDING:
+        if (Settings.Options.ExtendedControls) {
+            Hotkey_Repeat_Building();
+        }
         break;
 
     case HOTKEY_FOLLOW:

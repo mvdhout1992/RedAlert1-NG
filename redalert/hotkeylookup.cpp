@@ -29,6 +29,8 @@ HotkeyInfo const HotkeyTable[HOTKEY_COUNT] = {
     {"KeyDeleteBeacon", KN_DELETE, false, false},
     {"KeyPlanningMode", KN_Z, false, false},
     {"KeyCursorPosition", KN_NONE, false, true},
+    {"KeyPlaceBuilding", KN_NONE, false, false},
+    {"KeyRepeatBuilding", KN_NONE, false, false},
 };
 
 HotkeyType Find_Hotkey(KeyNumType input, KeyNumType const* keys, bool& is_shift)
