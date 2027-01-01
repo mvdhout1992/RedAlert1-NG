@@ -401,6 +401,7 @@ public:
     static SBGadgetClass Background;
 
     bool Scroll(bool up, int column);
+    int Column_At_Mouse(void) const;
 
 private:
     bool Activate_Repair(int control);

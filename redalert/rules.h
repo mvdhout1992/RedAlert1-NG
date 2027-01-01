@@ -933,6 +933,29 @@ public:
         RB_SELECTED = 0,
         RB_ALWAYS,
     } ResourceBarDisplayMode;
+
+    /*
+    ** RedAlert1-NG port controls: optional gameplay rules. All are off by default and
+    ** are read from [General], so they travel with the map/rules in multiplayer.
+    */
+    struct ControlsOptions
+    {
+        bool IsSellWallsWithoutBuildings;
+        bool IsDeployMultiple;
+        bool IsShiftClickTransportSelect;
+        bool IsCtrlForceOwnTransports;
+        bool IsHarvesterAreaGuard;
+
+        ControlsOptions()
+            : IsSellWallsWithoutBuildings(false)
+            , IsDeployMultiple(false)
+            , IsShiftClickTransportSelect(false)
+            , IsCtrlForceOwnTransports(false)
+            , IsHarvesterAreaGuard(false)
+        {
+        }
+    };
+    ControlsOptions ControlsPorts;
 };
 
 #endif

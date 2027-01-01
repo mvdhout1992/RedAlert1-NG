@@ -391,6 +391,16 @@ bool RulesClass::General(CCINIClass& ini)
     static char const* const GENERAL = "General";
 
     /*
+    ** RedAlert1-NG port controls. Existing values are the fallback so layered rule files
+    ** and maps override each other as usual.
+    */
+    ControlsPorts.IsSellWallsWithoutBuildings = ini.Get_Bool(GENERAL, "ControlsSellWallsWithoutBuildings", ControlsPorts.IsSellWallsWithoutBuildings);
+    ControlsPorts.IsDeployMultiple = ini.Get_Bool(GENERAL, "ControlsDeployMultiple", ControlsPorts.IsDeployMultiple);
+    ControlsPorts.IsShiftClickTransportSelect = ini.Get_Bool(GENERAL, "ControlsShiftClickTransportSelect", ControlsPorts.IsShiftClickTransportSelect);
+    ControlsPorts.IsCtrlForceOwnTransports = ini.Get_Bool(GENERAL, "ControlsCtrlForceOwnTransports", ControlsPorts.IsCtrlForceOwnTransports);
+    ControlsPorts.IsHarvesterAreaGuard = ini.Get_Bool(GENERAL, "ControlsHarvesterAreaGuard", ControlsPorts.IsHarvesterAreaGuard);
+
+    /*
     **	A map sets this next to its other options. It is kept here, because the rules are read again
     **	from the map when a saved game is loaded.
     */

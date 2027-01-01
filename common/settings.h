@@ -64,6 +64,9 @@ public:
         bool UseBetaSubmarine;
         bool UseBetaGunboat;
         bool UseDOSInterfaceMod;
+
+        /* RedAlert1-NG port controls: local input extensions, off by default. */
+        bool ExtendedControls;
     } Options;
 
     /*

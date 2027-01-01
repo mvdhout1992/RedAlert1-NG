@@ -609,7 +609,10 @@ void Keyboard_Process(KeyNumType& input)
             for (index = 0; index < CurrentObject.Count(); index++) {
                 ObjectClass const* tech = CurrentObject[index];
 
-                if (tech != NULL && tech->Can_Player_Move() && tech->Can_Player_Fire()) {
+                if (tech != NULL && tech->Can_Player_Move()
+                    && (tech->Can_Player_Fire()
+                        || (Rule.ControlsPorts.IsHarvesterAreaGuard && tech->What_Am_I() == RTTI_UNIT
+                            && ((UnitClass*)tech)->Class->IsToHarvest))) {
                     OutList.Add(EventClass(TargetClass(tech), MISSION_GUARD_AREA));
                 }
             }
@@ -662,8 +665,12 @@ void Keyboard_Process(KeyNumType& input)
             for (index = 0; index < Buildings.Count(); index++) {
                 BuildingClass* building = Buildings.Ptr(index);
 
+                bool is_yard = (building != NULL && *building == STRUCT_CONST);
+                if (Settings.Options.ExtendedControls && building != NULL && !is_yard) {
+                    is_yard = (building->Class->ToBuild == RTTI_BUILDINGTYPE);
+                }
                 if (building != NULL && !building->IsInLimbo && building->House == PlayerPtr
-                    && *building == STRUCT_CONST) {
+                    && is_yard) {
                     Unselect_All();
                     building->Select();
                     if (building->IsLeader)
@@ -675,7 +682,11 @@ void Keyboard_Process(KeyNumType& input)
             for (index = 0; index < Units.Count(); index++) {
                 UnitClass* unit = Units.Ptr(index);
 
-                if (unit != NULL && !unit->IsInLimbo && unit->House == PlayerPtr && *unit == UNIT_MCV) {
+                bool is_deployer = (unit != NULL && *unit == UNIT_MCV);
+                if (Settings.Options.ExtendedControls && unit != NULL && unit->IsActive && !is_deployer) {
+                    is_deployer = (unit->Deploy_Action() == ACTION_SELF);
+                }
+                if (unit != NULL && !unit->IsInLimbo && unit->House == PlayerPtr && is_deployer) {
                     Unselect_All();
                     unit->Select();
                     break;
@@ -812,7 +823,8 @@ void Keyboard_Process(KeyNumType& input)
     */
     if (key != 0
         && (key == Options.KeySidebarUp || (Settings.Options.MouseWheelScrolling && key == KN_MOUSEWHEEL_UP))) {
-        Map.SidebarClass::Scroll(true, -1);
+        int column = Settings.Options.ExtendedControls ? Map.Column_At_Mouse() : -1;
+        Map.SidebarClass::Scroll(true, column == -1 ? -1 : column);
         input = KN_NONE;
     }
 
@@ -821,7 +833,8 @@ void Keyboard_Process(KeyNumType& input)
     */
     if (key != 0
         && (key == Options.KeySidebarDown || (Settings.Options.MouseWheelScrolling && key == KN_MOUSEWHEEL_DOWN))) {
-        Map.SidebarClass::Scroll(false, -1);
+        int column = Settings.Options.ExtendedControls ? Map.Column_At_Mouse() : -1;
+        Map.SidebarClass::Scroll(false, column == -1 ? -1 : column);
         input = KN_NONE;
     }
 

@@ -3072,7 +3072,11 @@ ActionType InfantryClass::What_Action(ObjectClass const* object) const
     /*
     **	Check to see if it can enter a transporter.
     */
-    if (House->Is_Ally(object) && House->IsPlayerControl && object->Is_Techno()) {
+    bool const force_own = (Keyboard->Down(Options.KeyForceAttack1) || Keyboard->Down(Options.KeyForceAttack2));
+    bool const shift_select = (Keyboard->Down(Options.KeySelect1) || Keyboard->Down(Options.KeySelect2));
+    bool const keep_transport_action = (Rule.ControlsPorts.IsShiftClickTransportSelect && shift_select)
+        || (Rule.ControlsPorts.IsCtrlForceOwnTransports && force_own);
+    if (!keep_transport_action && House->Is_Ally(object) && House->IsPlayerControl && object->Is_Techno()) {
 #ifdef FIXIT_CARRIER //	checked - ajw 9/28/98
         if (object->What_Am_I() != RTTI_VESSEL || *(VesselClass*)object != VESSEL_CARRIER) {
 #endif

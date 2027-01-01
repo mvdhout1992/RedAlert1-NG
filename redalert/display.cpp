@@ -86,6 +86,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "settings.h"
 #include "beacon.h"
 #include "hotkeys.h"
 #include "planning.h"
@@ -4025,6 +4026,20 @@ void DisplayClass::Mouse_Left_Release(CELL cell, int x, int y, ObjectClass* obje
 
     if (PendingObjectPtr) {
         /*
+        ** Extended controls: a click on a selectable object selects it instead of trying to
+        ** place the pending building on top of it. Placement stays active until cancelled.
+        */
+        if (Settings.Options.ExtendedControls && object != NULL && object->Class_Of().IsSelectable
+            && object != PendingObjectPtr) {
+            if (object->Is_Selected_By_Player()) {
+                object->Unselect();
+            } else if (object->Select()) {
+                Unselect_All_Except(object);
+                Map.Flag_To_Redraw(false);
+            }
+            return;
+        }
+        /*
         **	Try to place the pending object onto the map.
         */
         if (ProximityCheck) {
@@ -4037,7 +4052,9 @@ void DisplayClass::Mouse_Left_Release(CELL cell, int x, int y, ObjectClass* obje
 
         if (IsRubberBand) {
             Refresh_Band();
-            Select_These(XYP_Coord(BandX, BandY), XYP_Coord(x, y));
+            bool additive = Settings.Options.ExtendedControls
+                && (Keyboard->Down(Options.KeySelect1) || Keyboard->Down(Options.KeySelect2));
+            Select_These(XYP_Coord(BandX, BandY), XYP_Coord(x, y), additive);
 #ifndef REMASTER_BUILD
             Hotkey_Type_Select_Band();
 #endif
@@ -4099,7 +4116,17 @@ void DisplayClass::Mouse_Left_Release(CELL cell, int x, int y, ObjectClass* obje
             **	If an action was detected as possible, then pass this action event
             **	to all selected objects.
             */
-            if (action != ACTION_NONE && action != ACTION_SELECT && action != ACTION_TOGGLE_SELECT) {
+            if (action == ACTION_SELF && Rule.ControlsPorts.IsDeployMultiple && CurrentObject.Count() > 1) {
+                AllowVoice = true;
+                for (int index = 0; index < CurrentObject.Count(); index++) {
+                    ObjectClass* tobject = CurrentObject[index];
+                    if (tobject->Is_Foot() && tobject->What_Action(object) == ACTION_SELF) {
+                        ((TechnoClass*)tobject)->Player_Assign_Mission(MISSION_UNLOAD);
+                        AllowVoice = false;
+                    }
+                }
+                AllowVoice = true;
+            } else if (action != ACTION_NONE && action != ACTION_SELECT && action != ACTION_TOGGLE_SELECT) {
 
                 /*
                 **	Pass the action to all the selected objects. But first, redetermine
@@ -4562,9 +4589,31 @@ void DisplayClass::Sell_Mode_Control(int control)
         break;
     }
 
+    if (Settings.Options.ExtendedControls && PendingObject) {
+        PendingObjectPtr = 0;
+        PendingObject = 0;
+        PendingHouse = HOUSE_NONE;
+        Set_Cursor_Shape(0);
+    }
+    if (Settings.Options.ExtendedControls) {
+        IsTargettingMode = SPC_NONE;
+    }
+    bool can_sell = (PlayerPtr->BScan != 0);
+    if (!can_sell && Rule.ControlsPorts.IsSellWallsWithoutBuildings) {
+        for (int y = MapCellY; y < MapCellY + MapCellHeight && !can_sell; y++) {
+            for (int x = MapCellX; x < MapCellX + MapCellWidth; x++) {
+                CELL cell = XY_Cell(x, y);
+                if (Map[cell].Overlay != OVERLAY_NONE && Map[cell].Owner == PlayerPtr->Class->House
+                    && OverlayTypeClass::As_Reference(Map[cell].Overlay).IsWall) {
+                    can_sell = true;
+                    break;
+                }
+            }
+        }
+    }
     if (mode != IsSellMode && !PendingObject) {
         IsRepairMode = false;
-        if (mode && PlayerPtr->BScan) {
+        if (mode && can_sell) {
             IsSellMode = true;
             Unselect_All();
         } else {
@@ -4608,6 +4657,15 @@ void DisplayClass::Repair_Mode_Control(int control)
         break;
     }
 
+    if (Settings.Options.ExtendedControls && PendingObject) {
+        PendingObjectPtr = 0;
+        PendingObject = 0;
+        PendingHouse = HOUSE_NONE;
+        Set_Cursor_Shape(0);
+    }
+    if (Settings.Options.ExtendedControls) {
+        IsTargettingMode = SPC_NONE;
+    }
     if (mode != IsRepairMode && !PendingObject) {
         IsSellMode = false;
         if (mode && PlayerPtr->BScan) {

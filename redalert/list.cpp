@@ -56,6 +56,12 @@
 
 #include "function.h"
 #include "list.h"
+#include "settings.h"
+
+bool List_Extended_Controls(void)
+{
+    return Settings.Options.ExtendedControls;
+}
 
 /***************************************************************************
  * ListClass::ListClass -- class constructor                               *
@@ -306,11 +312,34 @@ int ListClass::Action(unsigned flags, KeyNumType& key)
             **	Process the keyboard character. If indicated, consume this keyboard event
             **	so that the edit gadget ID number is not returned.
             */
+            KeyNumType plain = (KeyNumType)(key & ~(WWKEY_SHIFT_BIT | WWKEY_ALT_BIT | WWKEY_CTRL_BIT | WWKEY_VK_BIT));
             if (key == KN_UP) {
-                Step_Selected_Index(-1);
+                if (List_Extended_Controls() && SelectedIndex <= 0 && List.Count() > 0) {
+                    Set_Selected_Index(List.Count() - 1);
+                } else {
+                    Step_Selected_Index(-1);
+                }
                 key = KN_NONE;
             } else if (key == KN_DOWN) {
                 Step_Selected_Index(1);
+                key = KN_NONE;
+            } else if (List_Extended_Controls() && plain == KN_HOME) {
+                if (List.Count() > 0) Set_Selected_Index(0);
+                key = KN_NONE;
+            } else if (List_Extended_Controls() && plain == KN_END) {
+                if (List.Count() > 0) Set_Selected_Index(List.Count() - 1);
+                key = KN_NONE;
+            } else if (List_Extended_Controls() && plain == KN_PGUP) {
+                if (List.Count() > 0) {
+                    int target = SelectedIndex - max(1, LineCount);
+                    Set_Selected_Index(target < 0 ? 0 : target);
+                }
+                key = KN_NONE;
+            } else if (List_Extended_Controls() && plain == KN_PGDN) {
+                if (List.Count() > 0) {
+                    int target = SelectedIndex + max(1, LineCount);
+                    Set_Selected_Index(target >= List.Count() ? List.Count() - 1 : target);
+                }
                 key = KN_NONE;
             } else {
                 flags &= ~KEYBOARD;
