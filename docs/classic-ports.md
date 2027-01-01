@@ -133,8 +133,8 @@ Rules options live in `RulesClass` nested option structs, are read with the curr
 | Item | Status | Key / limitations |
 | --- | --- | --- |
 | P038 Computer repairs in missions | implemented | Opt-in `[General] RepairConstructedBuildingsInSingleplayer`; marks computer-placed buildings for repair in missions and links the producing construction yard so its construction animation plays. |
-| P039 Computer production in missions | partial | `FixAIProductionIQ` plus `SingleplayerAIObeyPrerequisites`; expert-strategy decisions themselves not rewritten. |
-| P052 `UseNewBuildingAI` | partial | Adds service depot, missile silo, Iron Curtain and Chronosphere choices; extends the ratio planner rather than replacing it. |
+| P039 Computer production in missions | partial | `FixAIProductionIQ` plus `SingleplayerAIObeyPrerequisites`; scripted plan is authoritative and expert strategy cannot sell mission buildings in solo; full expert production wish list not rewritten. |
+| P052 `UseNewBuildingAI` | partial | Adds service depot, missile silo, Iron Curtain and Chronosphere choices with threat urgency for repair depot; extends the ratio planner rather than replacing it. |
 | P053 `ForceSingleTileClearing` | implemented | Moves friendly foot units from the 8 neighbours of one-cell buildings; no spacing against other buildings. |
 | P054 `PowerExcess`, `PowerEmergencyMinimum` | implemented | Used when above 0; both 0 keeps the old `Power < Drain - 400` test. |
 | P055 `SingleplayerAIObeyPrerequisites` | implemented | Solo computer `Can_Build()` follows ownership, prerequisites and tech level. |

@@ -5314,6 +5314,11 @@ int HouseClass::Expert_AI(void)
             urgency[strat] = URGENCY_NONE;
             break;
         }
+        if (Rule.AiPorts.FixAIProductionIQ && Uses_Solo_Logic()
+            && (strat == STRATEGY_FIRE_SALE || strat == STRATEGY_RAISE_MONEY
+                || strat == STRATEGY_RAISE_POWER || strat == STRATEGY_LOWER_POWER)) {
+            urgency[strat] = URGENCY_NONE;
+        }
     }
 
     /*
@@ -5923,6 +5928,9 @@ int HouseClass::AI_Building(void)
             BaseNodeClass* node = plan->Next_Buildable();
             if (node) {
                 BuildStructure = node->Type;
+                if (Rule.AiPorts.FixAIProductionIQ) {
+                    return (TICKS_PER_SECOND);
+                }
             }
         }
     }
@@ -6260,9 +6268,11 @@ int HouseClass::AI_Building(void)
                 if (BQuantity[Extra[extra]] == 0) {
                     b = &BuildingTypeClass::As_Reference(Extra[extra]);
                     if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome) && Power_Fraction() >= 1) {
+                        UrgencyType urgency = (Extra[extra] == STRUCT_REPAIR
+                            && (State == STATE_THREATENED || State == STATE_ATTACKED)) ? URGENCY_HIGH : URGENCY_MEDIUM;
                         choiceptr = BuildChoice.Alloc();
                         if (choiceptr != NULL) {
-                            *choiceptr = BuildChoiceClass(URGENCY_MEDIUM, b->Type);
+                            *choiceptr = BuildChoiceClass(urgency, b->Type);
                         }
                     }
                 }
