@@ -960,8 +960,17 @@ bool TActionClass::operator()(HousesType house, ObjectClass* object, int id, CEL
 
     case TACTION_MAP_SET_PRIMARY_COLOR:
     case TACTION_MAP_SET_SECONDARY_COLOR:
-        if (hptr != NULL && Data.Value >= 0 && Data.Value < PCOLOR_COUNT)
-            hptr->RemapColor = (PlayerColorType)Data.Value;
+        if (hptr != NULL && Data.Value >= 0 && Data.Value < PCOLOR_COUNT) {
+            /*
+            **	Without the opt-in map option the secondary color action keeps using the
+            **	single vanilla remap color. With it, only the house text color changes.
+            */
+            if (Action == TACTION_MAP_SET_SECONDARY_COLOR && Rule.MapPorts.SecondaryColor) {
+                House_Set_Secondary_Color((HousesType)*hptr, (PlayerColorType)Data.Value);
+            } else {
+                hptr->RemapColor = (PlayerColorType)Data.Value;
+            }
+        }
         break;
 
     case TACTION_MAP_SET_BUILD_LEVEL:

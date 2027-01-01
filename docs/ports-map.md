@@ -64,7 +64,7 @@ actions operate on the trigger owner house unless stated otherwise.
 | 50 | Set Viewport (waypoint) | waypoint index |
 | 51 | Set Player Control | 0 or 1 |
 | 52 | Set House Primary Color | `PlayerColorType` value |
-| 53 | Set House Secondary Color | `PlayerColorType` value (vanilla has one remap color) |
+| 53 | Set House Secondary Color | `PlayerColorType` value (vanilla remap; with `SecondaryColor=yes`, see below) |
 | 54 | Set House Build Level | tech level |
 | 55 | Set House IQ | IQ value |
 | 56 | Make House Ally | target `HousesType` |
@@ -83,6 +83,31 @@ actions operate on the trigger owner house unless stated otherwise.
 | 69 | Reinforce At Waypoint (team) | ignored; uses the action's Team field |
 
 IDs 46-49 are reserved/unused.
+
+## Secondary house color (P058)
+
+By default action 53 sets the same `RemapColor` as action 52, because vanilla
+RA1 has one remap per house. A map can opt in with:
+
+```ini
+[General]   ; or [Basic]
+SecondaryColor=yes
+```
+
+With the option on, action 53 stores a separate runtime secondary color for the
+trigger owner house. It changes only the house name/text color in the sidebar
+player list; unit, building and minimap remaps keep using `RemapColor`. The
+color is kept outside the saved house, so it is not saved and is cleared when
+the scenario is reset. It is not sent over the network or stored in replays,
+so each client sees only its own color actions.
+
+## Disabled trigger state (P058)
+
+Disabling triggers through action 38 is tracked outside the saved classes and
+cleared on scenario reset. It is runtime-only: the save, replay and network
+formats are unchanged and no sidecar file is written, so disabled-trigger state
+is not restored from a save or replay. Persisting it is deferred until it can be
+bound safely to an exact save slot without risking stale state.
 
 ## Buildings in team types
 
@@ -134,9 +159,10 @@ Then action 11 with `Data.Value=0` displays entry 0 in green, and action 68 with
 
 ## Verification performed
 
-The integrated build is run centrally, so no configure/build/game run was done
-in this worktree. Focused source checks performed:
+Verified in this worktree:
 
+- `cmake --build --preset vanillara-debug` passed.
+- `python tools/compare-port-replays.py ../RedAlert1-NG-port-baseline/build/vanillara-debug/Debug/vanillara.exe build/vanillara-debug/Debug/vanillara.exe --data-dir build/port-test --seconds 12` passed with 432 identical simulation CRC frames.
 - `git diff --check` (clean; only repository CRLF warnings from Git).
 - Verified the new `TActionType` values are contiguous and the `ActionText`
   initializer has one entry per enum value (70 entries, 0-69).
@@ -169,8 +195,12 @@ in this worktree. Focused source checks performed:
 - **P058 map resize** is not implemented. Resizing the live map grid would
   require reallocating map/save structures and was left out rather than adding
   a non-functional trigger.
-- `TACTION_MAP_SET_SECONDARY_COLOR` maps to the single vanilla `RemapColor`;
-  Red Alert's classic code has no separate per-house secondary color field.
+- `TACTION_MAP_SET_SECONDARY_COLOR` uses the single vanilla `RemapColor`
+  unless the map opts in with `SecondaryColor=yes`; then it sets a separate
+  runtime sidebar text color only. That color is not saved, replayed or synced,
+  and is cleared on scenario reset.
+- Disabled-trigger state is not persisted in saves or replays and is cleared on
+  scenario reset. The save format was not extended to carry it.
 - `TACTION_MAP_NUKE_STRIKE` launches the standard `BULLET_NUKE_DOWN` strike at
   the waypoint using the retail nuke values; it does not play a custom warning
   sequence.

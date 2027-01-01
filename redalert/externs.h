@@ -193,6 +193,13 @@ extern ScenarioClass Scen;
 extern RemapControlType ColorRemaps[PCOLOR_COUNT];
 extern RemapControlType MetalScheme;
 extern RemapControlType GreyScheme;
+/*
+**	Optional runtime secondary house color (map option SecondaryColor). It is kept outside the
+**	serialized house so that saves, replays and the network format are unchanged.
+*/
+PlayerColorType House_Secondary_Color(HousesType house);
+void House_Set_Secondary_Color(HousesType house, PlayerColorType color);
+void House_Clear_Secondary_Colors(void);
 extern VersionClass VerNum;
 extern bool SlowPalette;
 extern bool ScoresPresent;

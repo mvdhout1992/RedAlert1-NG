@@ -69,6 +69,7 @@ struct MapOptions
     bool ChronoReinforceTanks;
     bool AllowAllNonInfantryToChrono;
     bool ReinforceAtWaypoint;
+    bool SecondaryColor;
 
     MapOptions(void)
         : NoBuildingCrew(false)
@@ -76,6 +77,7 @@ struct MapOptions
         , ChronoReinforceTanks(false)
         , AllowAllNonInfantryToChrono(false)
         , ReinforceAtWaypoint(false)
+        , SecondaryColor(false)
     {
     }
 };

@@ -504,6 +504,7 @@ bool RulesClass::General(CCINIClass& ini)
         "Allow_all_non_infantry_technotypes_to_chrono_not_just_chrono_tank",
         MapPorts.AllowAllNonInfantryToChrono);
     MapPorts.ReinforceAtWaypoint = ini.Get_Bool(GENERAL, "ReinforceAtWaypoint", MapPorts.ReinforceAtWaypoint);
+    MapPorts.SecondaryColor = ini.Get_Bool(GENERAL, "SecondaryColor", MapPorts.SecondaryColor);
 
     MapPorts.NoBuildingCrew = ini.Get_Bool("Basic", "NoBuildingCrew", MapPorts.NoBuildingCrew);
     MapPorts.BuildingsGetInstantlyCaptured = ini.Get_Bool("Basic", "BuildingsGetInstantlyCaptured", MapPorts.BuildingsGetInstantlyCaptured);
@@ -514,6 +515,7 @@ bool RulesClass::General(CCINIClass& ini)
         "Allow_all_non_infantry_technotypes_to_chrono_not_just_chrono_tank",
         MapPorts.AllowAllNonInfantryToChrono);
     MapPorts.ReinforceAtWaypoint = ini.Get_Bool("Basic", "ReinforceAtWaypoint", MapPorts.ReinforceAtWaypoint);
+    MapPorts.SecondaryColor = ini.Get_Bool("Basic", "SecondaryColor", MapPorts.SecondaryColor);
 
     /*
     **	A map sets this next to its other options. It is kept here, because the rules are read again

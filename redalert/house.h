@@ -1010,6 +1010,7 @@ public:
     ** table for the color the player wants to play.
     */
     PlayerColorType RemapColor;
+    PlayerColorType Text_Color(void) const;
 
     /*
     ** This is the name ("handle") the player has chosen for himself.

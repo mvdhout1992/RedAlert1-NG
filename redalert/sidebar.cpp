@@ -911,7 +911,7 @@ static void Draw_Live_Statistics(void)
         int y = top;
         for (int i = first; i < last; i++) {
             HouseClass* hptr = players[i];
-            RemapControlType* color = hptr->IsDefeated ? &GreyScheme : &ColorRemaps[hptr->RemapColor];
+            RemapControlType* color = hptr->IsDefeated ? &GreyScheme : &ColorRemaps[hptr->Text_Color()];
             TextPrintType const text_style = hptr->IsDefeated ? style : style | TPF_USE_GRAD_PAL;
 
             char name[32];
@@ -979,7 +979,7 @@ static void Draw_Live_Statistics(void)
         int y = top;
         for (int i = first; i < last; i++) {
             HouseClass* hptr = lines[i].House;
-            RemapControlType* color = hptr->IsDefeated ? &GreyScheme : &ColorRemaps[hptr->RemapColor];
+            RemapControlType* color = hptr->IsDefeated ? &GreyScheme : &ColorRemaps[hptr->Text_Color()];
             TextPrintType const text_style = hptr->IsDefeated ? style : style | TPF_USE_GRAD_PAL;
             if (lines[i].Category < 0) {
                 char name[32];
@@ -1031,7 +1031,7 @@ static void Draw_Live_Statistics(void)
                              hptr->DestroyedBuildings.Get_Grand_Total(),
                              hptr->DestroyedAircraft.Get_Grand_Total());
                 }
-                RemapControlType* color = hptr->IsDefeated ? &GreyScheme : &ColorRemaps[hptr->RemapColor];
+                RemapControlType* color = hptr->IsDefeated ? &GreyScheme : &ColorRemaps[hptr->Text_Color()];
                 TextPrintType const row_style = hptr->IsDefeated ? style : style | TPF_USE_GRAD_PAL;
                 Fancy_Text_Print(totals, right - RESFACTOR, y, color, TBLACK, row_style | TPF_RIGHT);
                 char name[32];

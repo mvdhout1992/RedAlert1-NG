@@ -946,9 +946,42 @@ bool HouseClass::Can_Build(ObjectTypeClass const* type, HousesType house) const
  *   12/07/1994 BR : Created.                                              *
  *   12/17/1994 JLB : Resets tracker bits.                                 *
  *=========================================================================*/
+static PlayerColorType SecondaryHouseColor[HOUSE_COUNT];
+static bool SecondaryHouseColorSet[HOUSE_COUNT];
+
+void House_Clear_Secondary_Colors(void)
+{
+    for (int index = 0; index < HOUSE_COUNT; index++) {
+        SecondaryHouseColor[index] = PCOLOR_GREY;
+        SecondaryHouseColorSet[index] = false;
+    }
+}
+
+void House_Set_Secondary_Color(HousesType house, PlayerColorType color)
+{
+    if (house < HOUSE_FIRST || house >= HOUSE_COUNT || color < 0 || color >= PCOLOR_COUNT)
+        return;
+    SecondaryHouseColor[house] = color;
+    SecondaryHouseColorSet[house] = true;
+}
+
+PlayerColorType House_Secondary_Color(HousesType house)
+{
+    if (house < HOUSE_FIRST || house >= HOUSE_COUNT || !SecondaryHouseColorSet[house])
+        return PCOLOR_COUNT;
+    return SecondaryHouseColor[house];
+}
+
+PlayerColorType HouseClass::Text_Color(void) const
+{
+    PlayerColorType color = House_Secondary_Color((HousesType)*this);
+    return (color < PCOLOR_COUNT) ? color : RemapColor;
+}
+
 void HouseClass::Init(void)
 {
     Houses.Free_All();
+    House_Clear_Secondary_Colors();
 
     for (HousesType index = HOUSE_FIRST; index < HOUSE_COUNT; index++) {
         HouseTriggers[index].Clear();

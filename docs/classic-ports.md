@@ -156,7 +156,7 @@ Rules options live in `RulesClass` nested option structs, are read with the curr
 | P036 New trigger actions | implemented | Actions 37-45: clear smudges, disable/enable triggers, credits, sidebar items. Actions 46-49 unused. |
 | P037 Chronoshift by script | implemented | `ChronoReinforceTanks`/`AllowAllNonInfantryToChrono` and actions 65/66; infantry not chronoshifted, aircraft repositioned. |
 | P044 Tutorial text per map | implemented | `[Tutorial]` entries 0-224 override `TUTORIAL.INI`; old 128-byte limit removed. |
-| P058 Map trigger actions | partial | Actions 40 and 50-67; map resize not implemented; secondary color maps to the single vanilla remap; disabled-trigger state is runtime-only. |
+| P058 Map trigger actions | partial | Actions 40 and 50-67; map resize not implemented; with `SecondaryColor=yes` action 53 sets a separate runtime text color (sidebar only, not saved); disabled-trigger state is runtime-only and cleared on scenario reset (not saved). |
 | P059 Reinforce at waypoint | implemented | `ReinforceAtWaypoint` map/[General] option and action 69. |
 | P060 Colored messages | implemented | Action 68 with a `PCOLOR_*` value; existing action 11 stays green. |
 | P076 Transport triggers | implemented | Boarding a transport springs its `Entered by...` event. |
@@ -235,7 +235,7 @@ Not all options or paths were exercised. Untested here: gameplay effects and tog
 - Synced rules and map options (`[General]`, map `[Basic]`, `Controls*`, `FixTeslaBolt`, `OilPumps`, `ProvidesCredits`, `ExtendedCountries`, `ShowAftermathStatus`) must be the same for all players and replays; local `redalert.ini` options (`ExtendedDisplay`, `SpectatorCards`, `ExtendedMissionMenu`, `ExtendedControls`, `AutoSave`, `RightDragScroll`, `RightDragCoast`, `FrameSkip`, `LimitCpuUsage`, `ScrollFix`, `LowCpuUsageScroll`, `DiagnosticLog`, `ReplayDepartures`, `ReplayChat`) are per computer and not synced; they only change rendering, CPU sleeps, scroll rate or local input, never simulation state.
 - P067 `MultipleTimeQuakes`: the replay bar stores one quake centre, so seeking in a replay does not restore every queued centre; normal play and network sync are unaffected.
 - P015/P016/P020/P022: public replay chat is opt-in (`ReplayChat=yes`) and allies/private chat is never recorded; rewind is limited to 40 snapshots; world state export is playback-only and unavailable in attract mode; P022 departure labels come only from recorded `REMOVE_PLAYER` events and do not change the simulation or hold playback.
-- P036/P058/P099: disabled-trigger state is runtime-only and cleared on scenario reset; extra base plans `Base1`-`Base8` are map-loaded and an old save keeps only the primary `[Base]` plan.
+- P036/P058/P099: disabled-trigger state is runtime-only and cleared on scenario reset (no save, replay or network persistence; persistence is deferred); extra base plans `Base1`-`Base8` are map-loaded and an old save keeps only the primary `[Base]` plan.
 - P027 autosaves use slots 998 down to 900 in the user folder and the normal save format; quick save 999 and user slots are not overwritten.
 - P035 building income is stored in `RulesClass` and cleared by `RulesClass::Reset()`.
 - P080: defaults keep the original menus and lobby behaviour, with LAN difficulty still fixed at 2.
