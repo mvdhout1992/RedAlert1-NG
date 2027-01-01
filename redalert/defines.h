@@ -3019,6 +3019,15 @@ inline TheaterType operator++(TheaterType& n)
 #define THEATERF_SNOW      (1 << THEATER_SNOW)
 #define THEATERF_INTERIOR  (1 << THEATER_INTERIOR)
 
+/*
+**	The original three theaters keep their legacy template and terrain masks. The theaters from
+**	the CnCNet patches can use every piece of artwork that exists for them.
+*/
+inline bool Is_Extra_Theater(TheaterType theater)
+{
+    return (theater >= THEATER_WINTER && theater < THEATER_COUNT);
+}
+
 typedef struct
 {
     char Name[16];

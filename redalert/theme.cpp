@@ -110,6 +110,13 @@ ThemeClass::ThemeControl ThemeClass::_themes[MAX_THEMES] = {
 
 int ThemeClass::Count = THEME_COUNT;
 
+/*
+**	Storage for the metadata of the songs from MUSIC.INI. Fixed buffers avoid leaking strings
+**	when MUSIC.INI is read again.
+*/
+static char _music_names[ThemeClass::MAX_THEMES][64];
+static char _music_titles[ThemeClass::MAX_THEMES][64];
+
 /***********************************************************************************************
  * ThemeClass::Base_Name -- Fetches the base filename for the theme specified.                 *
  *                                                                                             *
@@ -174,7 +181,7 @@ ThemeClass::ThemeClass(void)
 char const* ThemeClass::Full_Name(ThemeType theme) const
 {
     if (theme >= THEME_FIRST && theme < Count) {
-        if (_themes[theme].Title != NULL) {
+        if (_themes[theme].Title != NULL && _themes[theme].Title[0] != '\0') {
             return (_themes[theme].Title);
         }
         return (Text_String(_themes[theme].Fullname));
@@ -427,7 +434,7 @@ char const* ThemeClass::Theme_File_Name(ThemeType theme)
  *=============================================================================================*/
 int ThemeClass::Track_Length(ThemeType theme) const
 {
-    if (theme >= THEME_FIRST && theme < Count) {
+    if (theme >= THEME_FIRST && theme < Count && _themes[theme].Duration > 0) {
         return (_themes[theme].Duration);
     }
     return (0);
@@ -520,10 +527,15 @@ bool ThemeClass::Is_Allowed(ThemeType index) const
 
 #ifndef REMASTER_BUILD
     /*
-    **	All songs can be allowed, but not the music of the menus and the score screen.
+    **	Explicitly opting in to all music bypasses the house and scenario filters, but the
+    **	music of the menus and the score screen is still never part of the playlist.
     */
-    if (Settings.Options.ShowAllMusic && (index < THEME_MAP || index > THEME_CREDITS))
+    if (Settings.Options.ShowAllMusic) {
+        if (index >= THEME_MAP && index <= THEME_CREDITS) {
+            return (false);
+        }
         return (true);
+    }
 #endif
 
     /*
@@ -616,6 +628,13 @@ ThemeType ThemeClass::From_Name(char const* name) const
 void ThemeClass::Read_Music_INI(void)
 {
     static char const* const FILENAMES = "Filenames";
+    static char const* const FULLNAMES = "Fullnames";
+    static char const* const TRACKLENGTH = "Tracklength";
+
+    /*
+    **	Reading the file again replaces the songs of an earlier read.
+    */
+    Count = THEME_COUNT;
 
     CCFileClass file("MUSIC.INI");
     if (!file.Is_Available()) {
@@ -625,12 +644,45 @@ void ThemeClass::Read_Music_INI(void)
     INIClass ini;
     ini.Load(file);
 
-    int songs = ini.Entry_Count(FILENAMES);
-    for (int number = 1; number <= songs && Count < MAX_THEMES; number++) {
-        char entry[12];
+    /*
+    **	The indices don't have to be contiguous, so collect the numeric entries and sort them
+    **	by number. Entries with any other name are ignored.
+    */
+    struct Entry
+    {
+        int Number;
+        char Key[16];
+    };
+    Entry entries[MAX_THEMES];
+    int entry_count = 0;
+    int total = ini.Entry_Count(FILENAMES);
+    for (int i = 0; i < total && entry_count < MAX_THEMES; i++) {
+        char const* key = ini.Get_Entry(FILENAMES, i);
+        if (key == NULL || key[0] == '\0' || key[0] < '0' || key[0] > '9') {
+            continue;
+        }
+        char* end = NULL;
+        long number = strtol(key, &end, 10);
+        if (end == key || *end != '\0' || number <= 0 || number > 99999) {
+            continue;
+        }
+        snprintf(entries[entry_count].Key, sizeof(entries[entry_count].Key), "%s", key);
+        entries[entry_count].Number = (int)number;
+        entry_count++;
+    }
+    for (int i = 1; i < entry_count; i++) {
+        Entry current = entries[i];
+        int j = i;
+        while (j > 0 && entries[j - 1].Number > current.Number) {
+            entries[j] = entries[j - 1];
+            j--;
+        }
+        entries[j] = current;
+    }
+
+    for (int i = 0; i < entry_count && Count < MAX_THEMES; i++) {
         char name[64];
-        snprintf(entry, sizeof(entry), "%d", number);
-        if (!ini.Get_String(FILENAMES, entry, "", name, sizeof(name))) {
+        if (ini.Get_String(FILENAMES, entries[i].Key, "", name, sizeof(name)) <= 0 || name[0] == '\0') {
             continue;
         }
 
@@ -641,20 +693,39 @@ void ThemeClass::Read_Music_INI(void)
         if (extension != NULL && stricmp(extension, ".AUD") == 0) {
             *extension = '\0';
         }
+        if (name[0] == '\0') {
+            continue;
+        }
+
+        int index = Count;
+        snprintf(_music_names[index], sizeof(_music_names[index]), "%s", name);
 
         char title[64];
-        ini.Get_String("Fullnames", entry, name, title, sizeof(title));
+        if (ini.Get_String(FULLNAMES, entries[i].Key, _music_names[index], title, sizeof(title)) <= 0
+            || title[0] == '\0') {
+            snprintf(title, sizeof(title), "%s", _music_names[index]);
+        }
+        snprintf(_music_titles[index], sizeof(_music_titles[index]), "%s", title);
 
-        ThemeControl& theme = _themes[Count++];
-        theme.Name = strdup(name);
-        theme.Title = strdup(title);
+        int duration = ini.Get_Int(TRACKLENGTH, entries[i].Key, 0);
+        if (duration < 0) {
+            duration = 0;
+        }
+        if (duration > 24 * 60 * 60) {
+            duration = 24 * 60 * 60;
+        }
+
+        ThemeControl& theme = _themes[index];
+        theme.Name = _music_names[index];
+        theme.Title = _music_titles[index];
         theme.Fullname = TXT_NONE;
         theme.Scenario = 0;
-        theme.Duration = ini.Get_Int("Tracklength", entry, 0);
+        theme.Duration = duration;
         theme.Normal = true;
         theme.Repeat = false;
         theme.Available = false;
         theme.Owner = -1;
+        Count++;
     }
 }
 

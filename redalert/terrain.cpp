@@ -558,7 +558,20 @@ bool TerrainClass::Unlimbo(COORDINATE coord, DirType dir)
     assert(Terrains.ID(this) == ID);
     assert(IsActive);
 
-    return (ObjectClass::Unlimbo(coord, dir));
+    /*
+    **	The original theaters keep their legacy theater mask. The extra theaters allow any
+    **	terrain object that has artwork for the theater.
+    */
+    if (Is_Extra_Theater(Scen.Theater)) {
+        if (Class->Get_Image_Data() != NULL) {
+            return (ObjectClass::Unlimbo(coord, dir));
+        }
+        return (false);
+    }
+    if (Class->Theater & (1 << Scen.Theater)) {
+        return (ObjectClass::Unlimbo(coord, dir));
+    }
+    return (false);
 }
 
 /***********************************************************************************************

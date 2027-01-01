@@ -151,7 +151,7 @@ The sidebar gets more rows on a higher screen if the art for it is present, for 
 
 #### Extra theaters in VanillaRA
 
-VanillaRA has the five extra theaters of the CnCNet patches, in the same order and with the same names and files: winter, desert, jungle, barren and cave. Their data files are `WINTER.MIX`, `DESERT.MIX`, `JUNGLE.MIX`, `BARREN.MIX` and `CAVE.MIX`. A map can use any theater that has its data file, and the game refuses a map when the file of its theater is missing. A template or terrain object can be used in every theater that has artwork for it.
+VanillaRA has the five extra theaters of the CnCNet patches, in the same order and with the same names and files: winter, desert, jungle, barren and cave. Their data files are `WINTER.MIX`, `DESERT.MIX`, `JUNGLE.MIX`, `BARREN.MIX` and `CAVE.MIX`. A map can use any theater that has its data file, and the game refuses a map when the file of its theater is missing. The original temperate, snow and interior theaters keep the original template and terrain filters, so a standard map behaves as before. A map that opts in to one of the extra theaters by naming it in its `[Map]` `Theater` entry can use every template and terrain object that has artwork for that theater.
 
 #### Media files and options in VanillaRA
 
@@ -161,10 +161,10 @@ The following settings in the `[Options]` section of `redalert.ini` come from th
 - `UseBetaTeslaTank=yes`, `UseBetaDestroyer=yes`, `UseBetaCruiser=yes`, `UseBetaSubmarine=yes` and `UseBetaGunboat=yes` load `BETATESLATANK.MIX`, `BETADESTROYER.MIX`, `BETACRUISER.MIX`, `BETASUBMARINE.MIX` and `BETAGUNBOAT.MIX`, which replace the artwork of those units with their beta versions.
 - `UseDOSInterfaceMod=yes` loads `DOSINTERFACEMOD.MIX`, which replaces parts of the interface with the DOS version.
 - `PlayEnglishIntro=no` skips the startup movie, also when the game is not started with `-NOINTRO`.
-- `ShowAllMusic=no` only plays the songs of the side and the mission, instead of all available songs. The menu and score screen music is never part of the playlist.
+- `ShowAllMusic` defaults to `no`, which only plays the songs of the side and the mission. `ShowAllMusic=yes` explicitly opts in to playing every available song, whatever the side or the mission. The menu and score screen music (`MAP`, `SCORE`, `INTRO` and `CREDITS`) is never part of the playlist.
 - `GameLanguage` selects a language pack, which replaces the text of the game: 1 is no language pack (the default), 2 is `GERMANLANGUAGEPACK.MIX`, 3 is `GERMANCENSOREDLANGUAGEPACK.MIX`, 4 is `GERMANUNCENSOREDLANGUAGEPACK.MIX`, 5 is `FRENCHLANGUAGEPACK.MIX`, 6 is `SPANISHLANGUAGEPACK.MIX` and 7 is `RUSSIANLANGUAGEPACK.MIX`.
 
-`MUSIC.INI` adds songs to the playlist. It has the sections `[Filenames]`, `[Fullnames]` and `[Tracklength]`, with the same number for each song, starting at 1:
+`MUSIC.INI` adds songs to the playlist, up to 100 tracks in total including the original themes; songs beyond that limit are ignored. It has the sections `[Filenames]`, `[Fullnames]` and `[Tracklength]`, with the same number for each song. The numbers are read in ascending order and gaps are allowed:
 
 ```ini
 [Filenames]
@@ -180,7 +180,7 @@ The following settings in the `[Options]` section of `redalert.ini` come from th
 2=240
 ```
 
-The file name is the name of the `.AUD` file, with or without the extension. The full name is shown as the title, and the track length in seconds shows how long the song is. The songs come after the original ones, and every house can play them. A song that is missing from the game data is skipped.
+The file name is the name of the `.AUD` file, with or without the extension. An entry with an empty or missing file name is skipped. The full name is shown as the title; when it is missing or empty, the file name is used instead. The track length in seconds shows how long the song is; a missing, negative or too large value is treated as 0 (unknown). The songs come after the original ones, and every house can play them. A song that is missing from the game data is skipped. Reading `MUSIC.INI` again replaces the songs loaded earlier.
 
 `OOS-FIX.MIX` is loaded and cached when it exists, as are `SPEECH.MIX` and `SCORES.MIX`, so that reading them during a game doesn't make it stutter. `SPAWN1.MIX` is only loaded when the game is started by a client with `-SPAWN`.
 
@@ -307,6 +307,16 @@ Replays only work with the version of the game that recorded them. To turn off r
 [Options]
 AutoSaveReplays=no
 ```
+
+#### Comparing replay checksums of two builds in VanillaRA
+
+`tools/compare-port-replays.py` runs two builds of `vanillara.exe` with the same fixed-seed offline `-SPAWN` skirmish and compares the simulation CRC of every frame in their recordings. Run it with Python 3 and a test data directory that has a map and a `spawn.ini`, for example `E:/ra-test-input-guide`:
+
+```sh
+python tools/compare-port-replays.py BUILD_A/vanillara.exe BUILD_B/vanillara.exe --data-dir E:/ra-test-input-guide
+```
+
+Each game runs in its own fresh temporary directory containing a copy of the test data directory and the executable. The temporary `REDALERT.INI` points the game's data and user paths at that directory, so the original build, data and user directories are not changed. Both games are started with `-MINIMIZED -NOAUDIO -NOINTRO -LOCALHOST -SPAWN -XX` and are stopped after 30 seconds at most (`--seconds` can lower this limit). The tool refuses a `spawn.ini` with extra players or without a fixed `Seed`. It reads `RECORD.BIN` even when the game was stopped before it finished the zip archive, skips the header, scenario state and spawn metadata, and compares only the frame numbers and per-frame CRCs. It fails with exit code 1 on a CRC mismatch, an assertion, a launch error or a replay without frames. `--keep` keeps the temporary directories for inspection.
 
 #### Saved skirmish games in VanillaRA
 

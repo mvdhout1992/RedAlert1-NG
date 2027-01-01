@@ -1136,14 +1136,24 @@ void TemplateTypeClass::Init(TheaterType theater)
     char fullname[_MAX_FNAME + _MAX_EXT]; // Fully constructed iconset name.
     void const* ptr;                      // Working loaded iconset pointer.
 
+    bool const is_extra = Is_Extra_Theater(theater);
+
     for (TemplateType index = TEMPLATE_FIRST; index < TEMPLATE_COUNT; index++) {
         TemplateTypeClass const& tplate = As_Reference(index);
 
-        _makepath(fullname, NULL, NULL, tplate.IniName, Theaters[theater].Suffix);
-        ptr = MFCD::Retrieve(fullname);
+        ptr = NULL;
+        if (is_extra || (tplate.Theater & (1 << theater))) {
+            _makepath(fullname, NULL, NULL, tplate.IniName, Theaters[theater].Suffix);
+            ptr = MFCD::Retrieve(fullname);
+        }
         ((void const*&)tplate.ImageData) = ptr;
-        ((unsigned char&)tplate.Width) = Get_IconSet_MapWidth(ptr);
-        ((unsigned char&)tplate.Height) = Get_IconSet_MapHeight(ptr);
+        if (ptr != NULL) {
+            ((unsigned char&)tplate.Width) = Get_IconSet_MapWidth(ptr);
+            ((unsigned char&)tplate.Height) = Get_IconSet_MapHeight(ptr);
+        } else {
+            ((unsigned char&)tplate.Width) = 0;
+            ((unsigned char&)tplate.Height) = 0;
+        }
     }
 }
 
