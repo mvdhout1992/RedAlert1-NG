@@ -2181,7 +2181,7 @@ void ScenarioClass::Set_Scenario_Name(char const* name)
 **	They override the global TUTORIAL.INI strings for this map only. The std::string overload
 **	of Get_String avoids the old 128 byte limit.
 */
-static void Read_Map_Tutorial_Text(CCINIClass& ini)
+void Read_Map_Tutorial_Text(CCINIClass& ini)
 {
     static char const* defaults[ARRAY_SIZE(TutorialText)];
     static char* owned[ARRAY_SIZE(TutorialText)];

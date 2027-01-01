@@ -297,11 +297,24 @@ static bool TAction_Valid_Sidebar_Type(RTTIType type, int id)
     }
 }
 
+static bool TAction_Can_Add_Sidebar(RTTIType type, int id)
+{
+    if (!TAction_Valid_Sidebar_Type(type, id))
+        return (false);
+    int column = (type == RTTI_BUILDINGTYPE) ? 0 : 1;
+    if (column < 0 || column >= SidebarClass::COLUMNS)
+        return (false);
+    return (Map.Column[column].BuildableCount < SidebarClass::StripClass::MAX_BUILDABLES);
+}
+
 static void TAction_Create_Building_Team(TeamTypeClass const* team)
 {
-    if (team == NULL || team->Origin < 0 || team->Origin >= WAYPT_COUNT || Scen.Waypoint[team->Origin] == (CELL)-1)
+    if (team == NULL || HouseClass::As_Pointer(team->House) == NULL
+        || team->Origin < 0 || team->Origin >= WAYPT_COUNT)
         return;
     CELL cell = Scen.Waypoint[team->Origin];
+    if (cell < 0 || cell >= MAP_CELL_TOTAL)
+        return;
     for (int index = 0; index < team->ClassCount; index++) {
         TechnoTypeClass const* tclass = team->Members[index].Class;
         if (tclass != NULL && tclass->What_Am_I() == RTTI_BUILDINGTYPE) {
@@ -316,7 +329,8 @@ static void TAction_Create_Building_Team(TeamTypeClass const* team)
 
 static bool TAction_Valid_Waypoint(int index)
 {
-    return (index >= 0 && index < WAYPT_COUNT && Scen.Waypoint[index] != (CELL)-1);
+    return (index >= 0 && index < WAYPT_COUNT
+        && Scen.Waypoint[index] >= 0 && Scen.Waypoint[index] < MAP_CELL_TOTAL);
 }
 
 static void TAction_Teleport_Chrono(TechnoClass* object, CELL cell)
@@ -925,7 +939,7 @@ bool TActionClass::operator()(HousesType house, ObjectClass* object, int id, CEL
             default:
                 break;
             }
-            if (TAction_Valid_Sidebar_Type(type, Data.Value)) {
+            if (TAction_Can_Add_Sidebar(type, Data.Value)) {
                 Map.Add(type, Data.Value);
                 Map.Column[0].Flag_To_Redraw();
                 Map.Column[1].Flag_To_Redraw();
@@ -987,7 +1001,7 @@ bool TActionClass::operator()(HousesType house, ObjectClass* object, int id, CEL
         break;
 
     case TACTION_MAP_IRON_CURTAIN_ATTACHED:
-        TAction_Curtain_Attached(trig, Data.Value);
+        TAction_Curtain_Attached(trig, max(0, Data.Value));
         break;
 
     case TACTION_MAP_CREATE_BUILDING:
@@ -1002,7 +1016,7 @@ bool TActionClass::operator()(HousesType house, ObjectClass* object, int id, CEL
         break;
 
     case TACTION_MAP_SET_MISSION_ATTACHED:
-        if (trig != NULL) {
+        if (trig != NULL && Data.Value >= MISSION_FIRST && Data.Value < MISSION_COUNT) {
             for (int index = 0; index < Buildings.Count(); index++) {
                 BuildingClass* obj = Buildings.Ptr(index);
                 if (obj != NULL && obj->Trigger == trig)
@@ -1058,7 +1072,7 @@ bool TActionClass::operator()(HousesType house, ObjectClass* object, int id, CEL
     case TACTION_MAP_IRON_CURTAIN_OBJECT: {
         TechnoClass* target = (object != NULL) ? As_Techno(object->As_Target()) : NULL;
         if (target != NULL)
-            target->IronCurtainCountDown = Data.Value;
+            target->IronCurtainCountDown = max(0, Data.Value);
         break;
     }
 

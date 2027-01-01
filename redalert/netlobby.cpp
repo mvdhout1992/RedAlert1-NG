@@ -229,7 +229,11 @@ bool Start_Lobby_Game()
     Session.House = Session.Players[0]->Player.House;
 
     Special.Bitfield = Lobby.Settings().Special;
-    if (!Spawner.Start_Lobby(Lobby.Spawn_Settings(Session.Players[0]->Name, Scen.ScenarioName))) {
+    /*
+    ** The AI difficulty is not part of the lobby wire state. Taking it from the local
+    ** rules.ini could make peers disagree, so use the deterministic value 2.
+    */
+    if (!Spawner.Start_Lobby(Lobby.Spawn_Settings(Session.Players[0]->Name, Scen.ScenarioName, 2))) {
         return false;
     }
     Rule.IsTGrowth = Special.IsTGrowth;

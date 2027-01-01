@@ -676,7 +676,7 @@ static std::string Safe_Name(char const* name)
     return result.find_first_not_of(' ') == std::string::npos ? "Player" : result;
 }
 
-std::string LobbyClass::Spawn_Settings(char const* name, char const* filename) const
+std::string LobbyClass::Spawn_Settings(char const* name, char const* filename, int ai_difficulty) const
 {
     static struct
     {
@@ -738,7 +738,8 @@ std::string LobbyClass::Spawn_Settings(char const* name, char const* filename) c
     Add_Line(text, "GameSpeed", Current.GameSpeed);
     Add_Line(text, "Seed", (int)Current.Seed);
     Add_Line(text, "AIPlayers", Computer_Count());
-    Add_Line(text, "AIDifficulty", min(max(Rule.NetworkPorts.MPDefaultAIDifficulty, 0), 2));
+    int const difficulty = ai_difficulty < 0 ? 0 : (ai_difficulty > 2 ? 2 : ai_difficulty);
+    Add_Line(text, "AIDifficulty", difficulty);
 
     /*
     ** The player of this computer goes in the first section, and the others in their own.

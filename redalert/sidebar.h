@@ -136,6 +136,7 @@ public:
     bool Sidebar_Click(KeyNumType& input, int x, int y);
     void Recalc(void);
     bool Factory_Link(int factory, RTTIType type, int id);
+    bool Is_Building_Listed(int id) const;
 
     /*
     **	Each side strip is managed by this class. It handles all strip specific

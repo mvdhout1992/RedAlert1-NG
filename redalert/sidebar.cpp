@@ -522,6 +522,20 @@ bool SidebarClass::Factory_Link(int factory, RTTIType type, int id)
     return (Column[Which_Column(type)].Factory_Link(factory, type, id));
 }
 
+bool SidebarClass::Is_Building_Listed(int id) const
+{
+    for (int column = 0; column < COLUMNS; column++) {
+        StripClass const& strip = Column[column];
+        for (int index = 0; index < strip.BuildableCount; index++) {
+            if (strip.Buildables[index].BuildableType == RTTI_BUILDINGTYPE
+                && strip.Buildables[index].BuildableID == id) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 /***********************************************************************************************
  * SidebarClass::Refresh_Cells -- Intercepts the refresh, looking for sidebar controls.        *
  *                                                                                             *
@@ -1667,7 +1681,7 @@ void SidebarClass::StripClass::Deactivate(void)
  *=============================================================================================*/
 bool SidebarClass::StripClass::Add(RTTIType type, int id, bool via_capture)
 {
-    if (BuildableCount <= MAX_BUILDABLES) {
+    if (BuildableCount < MAX_BUILDABLES) {
         for (int index = 0; index < BuildableCount; index++) {
             if (Buildables[index].BuildableType == type && Buildables[index].BuildableID == id) {
                 return (false);

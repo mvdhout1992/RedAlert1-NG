@@ -1129,6 +1129,7 @@ bool Load_Game(const char* file_name)
     **	particular scenario file.
     */
     Rule.General(ini);
+    Read_Map_Tutorial_Text(ini);
     Rule.Recharge(ini);
     Rule.AI(ini);
     Rule.Powerups(ini);

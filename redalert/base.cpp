@@ -57,11 +57,10 @@ static bool ExtraBasePlansUsed[HOUSE_COUNT];
 void Base_Reset_Plans(void)
 {
     for (int index = 0; index < HOUSE_COUNT; index++) {
-        if (ExtraBasePlansUsed[index]) {
-            delete ExtraBasePlans[index];
-            ExtraBasePlans[index] = NULL;
-            ExtraBasePlansUsed[index] = false;
-        }
+        BaseClass* plan = ExtraBasePlans[index];
+        ExtraBasePlans[index] = NULL;
+        ExtraBasePlansUsed[index] = false;
+        delete plan;
     }
 }
 
@@ -78,13 +77,21 @@ BaseClass* Base_Get_Plan(HousesType house)
 
 static void Read_Base_Section(BaseClass& plan, CCINIClass& ini, char const* section, HousesType default_house)
 {
+    enum { MAX_BASE_NODES = 1024 };
     char buf[128];
     char uname[12];
     BaseNodeClass node;
 
     plan.Nodes.Clear();
     plan.House = ini.Get_HousesType(section, "Player", default_house);
+    if (plan.House < HOUSE_FIRST || plan.House >= HOUSE_COUNT) {
+        plan.House = (default_house >= HOUSE_FIRST && default_house < HOUSE_COUNT) ? default_house : HOUSE_NONE;
+    }
     int count = ini.Get_Int(section, "Count", 0);
+    if (count < 0)
+        count = 0;
+    if (count > MAX_BASE_NODES)
+        count = MAX_BASE_NODES;
     for (int i = 0; i < count; i++) {
         sprintf(uname, "%03d", i);
         buf[0] = 0;
@@ -96,10 +103,13 @@ static void Read_Base_Section(BaseClass& plan, CCINIClass& ini, char const* sect
         if (name == NULL || cell == NULL)
             continue;
         StructType type = BuildingTypeClass::From_Name(name);
-        if (type == STRUCT_NONE)
+        if (type < STRUCT_FIRST || type >= STRUCT_COUNT)
+            continue;
+        int cell_value = atoi(cell);
+        if (cell_value < 0 || cell_value >= MAP_CELL_TOTAL)
             continue;
         node.Type = type;
-        node.Cell = (CELL)atoi(cell);
+        node.Cell = (CELL)cell_value;
         plan.Nodes.Add(node);
     }
 }
@@ -513,9 +523,12 @@ void BaseClass::Read_INI(CCINIClass& ini)
         if (plan == NULL)
             continue;
         Read_Base_Section(*plan, ini, section, house);
-        if (plan->House == HOUSE_NONE) {
+        if (plan->House == HOUSE_NONE || plan->House == Base.House) {
             delete plan;
             continue;
+        }
+        if (ExtraBasePlansUsed[plan->House]) {
+            delete ExtraBasePlans[plan->House];
         }
         ExtraBasePlans[plan->House] = plan;
         ExtraBasePlansUsed[plan->House] = true;

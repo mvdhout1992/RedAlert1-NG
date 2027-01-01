@@ -411,7 +411,7 @@ static int const AUTOSAVE_SLOT_LAST = 900;
 **	A file whose description is this marker was written by the autosave.
 */
 static char const* const AUTOSAVE_DESCR = "Autosave (auto)";
-static char const* const AUTOSAVE_TAG = "Autosave (auto)\r\n";
+static char const AUTOSAVE_TAG[] = "Autosave (auto)\r\n";
 
 /*
 **	The slot this mission's autosave has claimed, or -1. Later autosaves of the same mission

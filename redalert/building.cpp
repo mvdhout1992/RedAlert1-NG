@@ -867,7 +867,7 @@ void BuildingClass::AI(void)
     **	the optional Oil Pump income from the ports does the same for captured pumps.
     **	The frame counter is the same for every player, so the payouts stay in sync.
     */
-    if (Frame > 0 && Strength > 0 && !IsInLimbo && House != NULL && !House->IsDefeated
+    if (Frame > 0 && Strength > 0 && !IsInLimbo && House.Is_Valid() && !House->IsDefeated
         && House->Class->House != HOUSE_NEUTRAL && House->Class->House != HOUSE_JP) {
         int income = 0;
         int interval = 0;
@@ -1306,9 +1306,11 @@ ResultType BuildingClass::Take_Damage(int& damage, int distance, WarheadType war
             **	Add the building to the base prebuild list if allowed. This will force
             **	the computer to rebuild this structure if it can.
             */
-            BaseClass* plan = Base_Get_Plan(House->Class->House);
-            if (IsToRebuild && Class->Level != -1 && plan != NULL && plan->Get_Node(this) == 0) {
-                plan->Nodes.Add(BaseNodeClass(Class->Type, Coord_Cell(Coord)));
+            if (IsToRebuild && Class->Level != -1) {
+                BaseClass* plan = Base_Get_Plan(House->Class->House);
+                if (plan != NULL && plan->Get_Node(this) == 0) {
+                    plan->Nodes.Add(BaseNodeClass(Class->Type, Coord_Cell(Coord)));
+                }
             }
 
             /*

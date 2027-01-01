@@ -121,18 +121,7 @@ void Hotkey_Repeat_Building(void)
     if (PlayerPtr->Is_Hack_Prevented(RTTI_BUILDINGTYPE, LastBuildingID)) {
         return;
     }
-    bool is_in_sidebar = false;
-    for (int column = 0; column < SidebarClass::COLUMNS && !is_in_sidebar; column++) {
-        SidebarClass::StripClass const& strip = Map.Column[column];
-        for (int index = 0; index < strip.BuildableCount; index++) {
-            if (strip.Buildables[index].BuildableType == RTTI_BUILDINGTYPE
-                && strip.Buildables[index].BuildableID == LastBuildingID) {
-                is_in_sidebar = true;
-                break;
-            }
-        }
-    }
-    if (!is_in_sidebar) {
+    if (!Map.Is_Building_Listed(LastBuildingID)) {
         return;
     }
     FactoryClass* factory = PlayerPtr->Fetch_Factory(RTTI_BUILDINGTYPE);

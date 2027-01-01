@@ -416,7 +416,8 @@ bool Do_Reinforcements(TeamTypeClass const* teamtype, bool at_waypoint)
     **	part of the FootClass member chain, so they are created here.
     */
     bool created_building = false;
-    if (teamtype->Origin >= 0 && teamtype->Origin < WAYPT_COUNT && Scen.Waypoint[teamtype->Origin] != -1) {
+    if (teamtype->Origin >= 0 && teamtype->Origin < WAYPT_COUNT
+        && Scen.Waypoint[teamtype->Origin] >= 0 && Scen.Waypoint[teamtype->Origin] < MAP_CELL_TOTAL) {
         CELL build_cell = Scen.Waypoint[teamtype->Origin];
         for (int index = 0; index < teamtype->ClassCount; index++) {
             TechnoTypeClass const* tclass = teamtype->Members[index].Class;
@@ -449,7 +450,9 @@ bool Do_Reinforcements(TeamTypeClass const* teamtype, bool at_waypoint)
     **	Special case code to handle infantry types that run from a building. This presumes
     **	that infantry are never a transport (which is safe to do).
     */
-    if (object != NULL && teamtype->Origin != -1 && _Consists_Only_Of_Infantry(object)) {
+    if (object != NULL && teamtype->Origin >= 0 && teamtype->Origin < WAYPT_COUNT
+        && Scen.Waypoint[teamtype->Origin] >= 0 && Scen.Waypoint[teamtype->Origin] < MAP_CELL_TOTAL
+        && _Consists_Only_Of_Infantry(object)) {
 
         /*
         **	Search for an object that these infantry can pop out of.
@@ -497,17 +500,22 @@ bool Do_Reinforcements(TeamTypeClass const* teamtype, bool at_waypoint)
 #endif
 
     CELL newcell = cell;
+    bool waypoint_entry = false;
     if (at_waypoint || Rule.MapPorts.ReinforceAtWaypoint) {
-        if (teamtype->Origin >= 0 && teamtype->Origin < WAYPT_COUNT && Scen.Waypoint[teamtype->Origin] != -1) {
+        if (teamtype->Origin >= 0 && teamtype->Origin < WAYPT_COUNT
+            && Scen.Waypoint[teamtype->Origin] >= 0 && Scen.Waypoint[teamtype->Origin] < MAP_CELL_TOTAL) {
             newcell = Scen.Waypoint[teamtype->Origin];
             eface = FACING_N;
+            waypoint_entry = true;
         }
     }
 
     FootClass* o = (FootClass*)(ObjectClass*)object->Next;
     object->Next = 0;
     bool okvoice = false;
-    while (newcell >= 0 && newcell != (CELL)-1 && object != NULL) {
+    bool stop_placement = false;
+    while (object != NULL && !stop_placement
+        && (waypoint_entry ? (newcell >= 0 && newcell < MAP_CELL_TOTAL) : newcell > 0)) {
         DirType desiredfacing = Facing_Dir(eface);
         if (object->What_Am_I() == RTTI_AIRCRAFT) {
             desiredfacing = Random_Pick(DIR_N, DIR_MAX);
@@ -544,6 +552,7 @@ bool Do_Reinforcements(TeamTypeClass const* teamtype, bool at_waypoint)
             if (adj < FACING_COUNT)
                 continue;
             newcell = 0;
+            stop_placement = true;
         }
         ScenarioInit--;
 

@@ -249,9 +249,9 @@ public:
 
     /*
     ** Describes the game like SPAWN.INI does, for SpawnerClass. "name" is the player of this computer, and "filename" the
-    ** file name of the map on it.
+    ** file name of the map on it. "ai_difficulty" is the AIDifficulty value, clamped to 0..2; it defaults to 2.
     */
-    std::string Spawn_Settings(char const* name, char const* filename) const;
+    std::string Spawn_Settings(char const* name, char const* filename, int ai_difficulty = 2) const;
 
 private:
     void Bump();

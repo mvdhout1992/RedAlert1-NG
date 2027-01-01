@@ -31,6 +31,7 @@ CENTRAL_SIGNATURE = 0x02014B50
 END_SIGNATURE = 0x06054B50
 REPLAY_ENTRY = "replay.bin"
 RECORD_NAME = "RECORD.BIN"
+MIN_FRAMES = 64
 
 
 class ToolError(Exception):
@@ -158,19 +159,18 @@ def parse_replay_frames(data):
     size = len(payload)
     best_frames = []
     best_end = -1
-    best_start = -1
-    # The scenario state between the header and the frames is not parsed; any
-    # consecutive sequence of frame records is a candidate, and the longest
-    # one that reaches furthest is the recorded game.
+    # The scenario state between the header and the frames is not parsed. A
+    # recorded game must start with frame 0 and have enough consecutive frames
+    # to rule out a false match in the header.
     for start in range(16, size - 15):
         frame, crc, tactical, event_count = struct.unpack_from("<iIii", payload, start)
-        if frame < 0 or frame > 10000000 or event_count < 0:
+        if frame != 0 or event_count < 0 or event_count > 10000000:
             continue
         pos = start + 16 + event_count * event_size
         if pos > size:
             continue
         frames = [(frame, crc)]
-        expected = frame + 1
+        expected = 1
         while pos + 16 <= size:
             ff, cc, tt, ee = struct.unpack_from("<iIii", payload, pos)
             if ff != expected or ee < 0 or ee > 10000000:
@@ -184,9 +184,11 @@ def parse_replay_frames(data):
         if len(frames) > len(best_frames) or (len(frames) == len(best_frames) and pos > best_end):
             best_frames = frames
             best_end = pos
-            best_start = start
-    if not best_frames:
-        raise ToolError("replay.bin contains no simulation frames")
+    if len(best_frames) < MIN_FRAMES:
+        if not best_frames:
+            raise ToolError("replay.bin contains no recorded frames starting at frame 0")
+        raise ToolError("replay.bin contains only %d consecutive frame(s) starting at frame 0; at least %d are required"
+                        % (len(best_frames), MIN_FRAMES))
     return best_frames, finalized, event_size
 
 
@@ -221,6 +223,15 @@ def run_build(label, exe_path, data_dir, seconds, keep):
     logs = {}
     try:
         shutil.copytree(data_dir, run_dir, dirs_exist_ok=True)
+        # A RECORD.BIN in the user's data directory is user data. Only a copy
+        # lands in run_dir; remove that copy so the game cannot leave a stale
+        # recording behind.
+        for name in os.listdir(run_dir):
+            if name.lower() == RECORD_NAME.lower():
+                stale = os.path.join(run_dir, name)
+                if os.path.isfile(stale) or os.path.islink(stale):
+                    os.chmod(stale, 0o666)
+                    os.remove(stale)
         # Run a copy of the executable from the temporary directory and point
         # its data and user paths at that directory, so the game cannot read
         # or write anything in the original build, data or user directories.
