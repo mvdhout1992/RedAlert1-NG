@@ -59,6 +59,56 @@ public:
 class RulesClass
 {
 public:
+    /*
+    **	Optional computer behaviour ports. Every option is off by default so that the
+    **	plain game keeps its original rules, timing and random calls. A map or rules
+    **	file enables an option through [General].
+    */
+    struct AiOptions
+    {
+        bool UseNewBuildingAI;
+        bool ForceSingleTileClearing;
+        bool SingleplayerAIObeyPrerequisites;
+        bool GuardAreaLoadTransportsInSingleplayer;
+        bool RepairConstructedBuildingsInSingleplayer;
+        bool UseAircraftChoice;
+        bool UseSuperweapons;
+        bool HelicarriersFindTargets;
+        bool BuildMedicsAndMechanics;
+        bool UseAIReserves;
+        bool AISellUsesIQ;
+        bool RetryBlockedBuildingPlacement;
+        bool FixAIProductionIQ;
+        int PowerExcess;
+        int PowerEmergencyMinimum;
+        int BuildingReserve;
+        int UnitReserve;
+        int AircraftReserve;
+
+        AiOptions(void)
+            : UseNewBuildingAI(false)
+            , ForceSingleTileClearing(false)
+            , SingleplayerAIObeyPrerequisites(false)
+            , GuardAreaLoadTransportsInSingleplayer(false)
+            , RepairConstructedBuildingsInSingleplayer(false)
+            , UseAircraftChoice(false)
+            , UseSuperweapons(false)
+            , HelicarriersFindTargets(false)
+            , BuildMedicsAndMechanics(false)
+            , UseAIReserves(false)
+            , AISellUsesIQ(false)
+            , RetryBlockedBuildingPlacement(false)
+            , FixAIProductionIQ(false)
+            , PowerExcess(0)
+            , PowerEmergencyMinimum(0)
+            , BuildingReserve(0)
+            , UnitReserve(0)
+            , AircraftReserve(0)
+        {
+        }
+    };
+    AiOptions AiPorts;
+
     RulesClass(void);
 
     void Save_Defaults(void);

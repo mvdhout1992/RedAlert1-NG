@@ -5399,7 +5399,7 @@ int UnitClass::Mission_Guard_Area(void)
     **	Check to see if this is an APC that is largely empty and not otherwise doing anything.
     **	Such an APC should load up with infantry.
     */
-    if (Session.Type != GAME_NORMAL &&
+    if ((Session.Type != GAME_NORMAL || Rule.AiPorts.GuardAreaLoadTransportsInSingleplayer) &&
 #ifdef FIXIT_PHASETRANSPORT //	checked - ajw 9/28/98
         (*this == UNIT_APC || *this == UNIT_PHASE) &&
 #else
