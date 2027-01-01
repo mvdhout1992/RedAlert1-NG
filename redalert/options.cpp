@@ -59,6 +59,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "classic-settings.h"
 #include "replay.h"
 #include "hsv.h"
 #include "options.h"
@@ -596,10 +597,14 @@ void OptionsClass::Load_Settings(void)
     AutoSaveReplays = ini.Get_Bool(OPTIONS, "AutoSaveReplays", AutoSaveReplays);
     RightDragScroll = ini.Get_Bool(OPTIONS, "RightDragScroll", RightDragScroll);
     RightDragCoast = ini.Get_Bool(OPTIONS, "RightDragCoast", RightDragCoast);
-    FrameSkip = ini.Get_Bool(OPTIONS, "FrameSkip", FrameSkip);
-    LimitCpuUsage = ini.Get_Bool(OPTIONS, "LimitCpuUsage", LimitCpuUsage);
-    ScrollFix = ini.Get_Bool(OPTIONS, "ScrollFix", ScrollFix);
-    LowCpuUsageScroll = ini.Get_Bool(OPTIONS, "LowCpuUsageScroll", LowCpuUsageScroll);
+    {
+        Classic_LocalOptions const current = {FrameSkip != 0, LimitCpuUsage != 0, ScrollFix != 0, LowCpuUsageScroll != 0};
+        Classic_LocalOptions const local = Classic_Read_Local_Options(ini, OPTIONS, current);
+        FrameSkip = local.FrameSkip;
+        LimitCpuUsage = local.LimitCpuUsage;
+        ScrollFix = local.ScrollFix;
+        LowCpuUsageScroll = local.LowCpuUsageScroll;
+    }
     AutoSave = ini.Get_Bool(OPTIONS, "AutoSave", AutoSave);
     AutoSaveInterval = ini.Get_Int(OPTIONS, "AutoSaveInterval", AutoSaveInterval);
     if (AutoSaveInterval < 1) {
@@ -615,8 +620,8 @@ void OptionsClass::Load_Settings(void)
     IsPaletteScroll = ini.Get_Bool(OPTIONS, "PaletteScroll", IsPaletteScroll);
     ToggleSidebar = ini.Get_Bool(OPTIONS, "AllowSidebarToggle", ToggleSidebar);
 
-    CounterstrikeEnabled = ini.Get_Bool("Expansions", "CounterstrikeEnabled", CounterstrikeEnabled);
-    AftermathEnabled = ini.Get_Bool("Expansions", "AftermathEnabled", AftermathEnabled);
+    CounterstrikeEnabled = Classic_Expansion_Enabled(ini, "CounterstrikeEnabled", "Expansions", OPTIONS, CounterstrikeEnabled);
+    AftermathEnabled = Classic_Expansion_Enabled(ini, "AftermathEnabled", "Expansions", OPTIONS, AftermathEnabled);
 
     KeyForceMove1 = (KeyNumType)ini.Get_Int(HotkeyName, "KeyForceMove1", KeyForceMove1);
     KeyForceMove2 = (KeyNumType)ini.Get_Int(HotkeyName, "KeyForceMove2", KeyForceMove2);

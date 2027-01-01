@@ -1,5 +1,5 @@
 add_custom_target(tests)
-add_dependencies(tests test_miscasm test_face test_rect test_fading test_lcw test_xordelta test_irandom test_fatpixel test_tobuff test_drawline test_putpixel test_drawbuff test_zipfile test_lobby test_hotkeylookup test_planning test_soundpan test_chatfilter)
+add_dependencies(tests test_miscasm test_face test_rect test_fading test_lcw test_xordelta test_irandom test_fatpixel test_tobuff test_drawline test_putpixel test_drawbuff test_zipfile test_lobby test_hotkeylookup test_planning test_soundpan test_chatfilter test_classicsettings)
 
 add_executable(test_miscasm miscasm.cpp)
 target_include_directories(test_miscasm PUBLIC .. ../common)
@@ -101,3 +101,9 @@ add_test(NAME soundpan COMMAND ${TARGET_SYSTEM_EMULATOR} $<TARGET_FILE:test_soun
 add_executable(test_chatfilter chatfilter.cpp)
 target_compile_definitions(test_chatfilter PUBLIC $<$<CONFIG:DEBUG>:_DEBUG> _CRT_SECURE_NO_DEPRECATE _CRT_NONSTDC_NO_DEPRECATE)
 add_test(NAME chatfilter COMMAND ${TARGET_SYSTEM_EMULATOR} $<TARGET_FILE:test_chatfilter>)
+
+add_executable(test_classicsettings classicsettings.cpp)
+target_include_directories(test_classicsettings PUBLIC .. ../common)
+target_compile_definitions(test_classicsettings PUBLIC TRUE_FALSE_DEFINED ENGLISH $<$<CONFIG:DEBUG>:_DEBUG> _WINDOWS _CRT_SECURE_NO_DEPRECATE _CRT_NONSTDC_NO_DEPRECATE WINSOCK_IPX)
+target_link_libraries(test_classicsettings PUBLIC common ${STATIC_LIBS})
+add_test(NAME classicsettings COMMAND ${TARGET_SYSTEM_EMULATOR} $<TARGET_FILE:test_classicsettings>)

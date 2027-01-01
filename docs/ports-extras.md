@@ -153,8 +153,9 @@ zoom level. Coast state lives in the same file-static variables and is cleared b
 `Right_Drag_Reset`.
 
 Limitation (partial): the `ScrollMethod` 1/2 modes of Yuri's Revenge reference `ec03d4a`
-are not ported; no reference code for them was available in this workspace, so no mode
-semantics were invented. No `Set_Video_Mouse`/pointer-warping changes were made.
+are not ported. Checked 2027-01-01: that commit is absent from all refs of the local
+`ra-patches` repository and it contains no `ScrollMethod` code, so no reference semantics
+were available and none were invented. No `Set_Video_Mouse`/pointer-warping changes were made.
 
 ### P050 Long settings lines
 

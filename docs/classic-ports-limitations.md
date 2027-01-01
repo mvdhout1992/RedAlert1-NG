@@ -1,0 +1,268 @@
+# Classic ports limitations
+
+Updated 2027-01-01. This standalone, player-oriented document covers the 18 IDs that
+[classic-ports.md](classic-ports.md) tracks as partial or as opt-in variants: P001, P002,
+P003, P004, P031, P007, P080, P015, P022, P027, P018, P084, P039, P052, P071, P068, P069
+and P058. It is not an audit of all 122 checklist rows. Co-op mode is described separately
+in [coop-mode.md](coop-mode.md).
+
+Classic defaults are preserved: every option below is off, `no`, absent or at its classic
+sentinel unless stated. After the changes below, the 2027-01-01 Windows Debug preset build
+and the 12-second default-CRC replay comparison passed (432 identical simulation frames); a
+separate x64 Windows Debug test build with `BUILD_TESTS=ON` built and ran
+`test_classicsettings` and `test_chatfilter`, both passing. Other test executables were not
+built or run in this check. Opt-in paths are covered only by the focused tests named in each
+entry, and live multiplayer remains a testing gap. Each entry separates
+missing work from a testing gap; where the reason is not recorded it is marked unknown.
+
+## Rules, expansions, network and spawner
+
+### P001 - Expansion switches (partial)
+
+- **Support and defaults:** existing `[Expansions] CounterstrikeEnabled` and
+  `AftermathEnabled` default on and require installed `EXPAND.MIX` / `EXPAND2.MIX`. Normal
+  classic play needs no new keys. The ra-patches `[Options]` spelling is accepted as a
+  fallback alias only when the `[Expansions]` entry is absent, so existing classic INI
+  files keep precedence and defaults. In a `-SPAWN` game, spawner `[Settings] Aftermath`
+  is read unconditionally as before (`Get_Bool`, default off); it is not gated by the
+  MIX check here, so legacy spawner/replay behaviour is unchanged.
+- **Remaining limitation:** the patch does not check the MIX files; this port keeps that
+  check deliberately for safety, so an installation without `EXPAND.MIX`/`EXPAND2.MIX`
+  cannot enable expansions through either spelling. Saved options still write only the
+  classic `[Expansions]` keys, so save/replay and network-compatible defaults are unchanged.
+- **Tests:** `tests/classicsettings.cpp` covers absent/default, alias-only, and
+  `[Expansions]`-wins precedence (both values) for both switches. Live `-SPAWN` play with
+  real and missing MIX files remains a testing gap. See [ports-network.md](ports-network.md).
+
+
+### P002 - Ignored players (implemented, opt-in short phrases)
+
+- **Support and defaults:** `Ignored=Yes` mutes every message from that player by default.
+  Local/spawner option `[Settings] IgnoredShortPhrases=yes` (off by default) permits only
+  the original CnCNet short-phrase allowlist: leading `(Allies):` is skipped by 9 chars,
+  matching is case-insensitive and requires the trailing space; defeated and spectating
+  senders are still blocked. Separate `Diff` behaviour is unchanged.
+- **Remaining limitation:** only that short-phrase allowlist is restored; other ignored
+  chatter stays muted by design. The checklist labels the row implemented, but it is in
+  this partial-ID review set, so opt-in and multiplayer coverage remain a testing gap
+  rather than known missing code. Reason for the review-set label: unknown.
+- **Tests:** `tests/chatfilter.cpp` (`test_chatfilter`) covers option off, allowlist
+  semantics, `(Allies):` 9-character skip and non-listed phrases. Ignored and
+  defeated/spectating senders in live multiplayer with the option off and on remain a
+  testing gap. See [ports-network.md](ports-network.md).
+
+
+### P003 - Frame limit (implemented, opt-in frame skipping)
+
+- **Support and defaults:** existing `Video.FrameLimit` defaults to 120; `MaxFPS` is read
+  as an alias only when `FrameLimit` is absent. Local `[Options] FrameSkip=yes` defaults
+  to no: when the previous frame exceeded its budget one render is skipped, never two in a
+  row, while input, `Logic.AI` and the rest of the simulation always run.
+- **Remaining limitation:** this changes rendering only, not simulation rate. The checklist
+  labels the row implemented; it is retained in the partial-ID set and lacks documented
+  opt-in play/live coverage. Reason for the review-set label: unknown.
+- **Tests:** `tests/classicsettings.cpp` verifies `FrameSkip` defaults off and parses when
+  set. Frame times and no-consecutive-skip checks in menus, skirmish, replay and network
+  play remain a testing gap. See [ports-extras.md](ports-extras.md).
+
+
+### P004 - Processor use and scrolling (partial)
+
+- **Support and defaults:** frame limiter plus local `[Options]` keys, all default no:
+  `LimitCpuUsage` sleeps 1 ms per idle pass of `Sync_Delay`; `ScrollFix` limits edge scroll
+  to once every 5 ms (50 ms with `LowCpuUsageScroll`), and with both the step is
+  `(_rate[rate]+8)*3`, capped at 500.
+- **Remaining limitation:** `Sync_Delay` is the only idle delay loop here; the other dialog
+  loops of `limit_cpu_usage.asm` have no separate switch. Reason: menus already block in
+  `Frame_Limiter`, so equivalent loops were not ported.
+- **Tests:** `tests/classicsettings.cpp` verifies the local option keys default off and
+  parse independently when set. CPU profiling in menus and gameplay, and live edge-scroll
+  cadence/500-cap checks, remain a testing gap. See [ports-extras.md](ports-extras.md).
+
+
+### P031 - Right-click scrolling (partial)
+
+- **Support and defaults:** local `[Options] RightDragScroll=yes` (default no) enables
+  pointer-following drag scrolling. Opt-in `RightDragCoast=yes` (default no) lets the map
+  coast after release, multiplying speed by 3/4 per frame and stopping on its own, at a map
+  edge, on a new right press or on a left press.
+- **Remaining limitation:** `ScrollMethod` 1/2 modes from reference `ec03d4a` are not
+  ported. Checked 2027-01-01: commit `ec03d4a` is absent from every ref of the local
+  `ra-patches` repository (`git cat-file -t ec03d4a` fails and no `ScrollMethod` source
+  exists there), so no reference behaviour was available to prove and no mode semantics
+  were invented.
+- **Tests:** `tests/classicsettings.cpp` checks the local option default stays off. Drag,
+  release and coast stop conditions remain manually tested only and are a testing gap. See
+  [ports-extras.md](ports-extras.md).
+
+
+### P007 - spawn.ini options (partial)
+
+- **Support and defaults:** `[Settings] SouthAdvantageFix=yes` in a live `spawn.ini` or the
+  replay spawner sets `RangeInEveryDirection` only when the key is present, and the value
+  is cleared or restored outside the match. Classic absence leaves ranges unchanged.
+- **Remaining limitation:** `TechCenterBugFix` remains unimplemented. ra-patches only reads
+  and saves it; its commented include names a missing `src/tech_center_bug_fix.asm` and no
+  reference code uses the flag. Reason: no reference behaviour to port, accepted as a
+  permanent gap.
+- **Tests:** `tests/classicsettings.cpp` covers `SouthAdvantageFix` absent, present `no`
+  and present `yes` through the shared helper used by the spawner. Applying and restoring
+  the value in live and replay spawner paths remains a testing gap. Keep
+  `TechCenterBugFix` documented as unsupported. See [ports-network.md](ports-network.md).
+
+
+### P080 - `[MultiplayerDefaults]` (partial)
+
+- **Support and defaults:** adds AI player count, AI difficulty, tech level, unit count and
+  `ShowAftermathStatus`; sentinel defaults preserve classic behaviour, and AI count is
+  clamped for a human slot. `AIDifficulty` changes only the initial slider of a fresh local
+  skirmish; the LAN lobby still spawns with fixed `AIDifficulty=2`.
+- **Remaining limitation:** the LAN lobby does not use the new difficulty default, so local
+  skirmish and LAN defaults can disagree. Reason: LAN spawning keeps the fixed value; no
+  broader port is recorded. The P080 worker stopped at the call limit without a patch, so
+  this snapshot contains no follow-up P080 change beyond the existing partial support.
+- **Next action/test:** verify each key with classic defaults, then test LAN spawning and
+  either wire the default safely or keep the documented difference. See
+  [ports-network.md](ports-network.md).
+
+## Replays, saving, statistics and display
+
+### P015 - Native replays (partial)
+
+- **Support and defaults:** existing recording and crash recovery (`replay.bin` zip, last
+  complete frame) remain unchanged; no new default behaviour.
+- **Remaining limitation:** chat is not recorded. Reason: multiplayer chat is sent as
+  network packets and shown on screen rather than stored in the replay stream.
+- **Next action/test:** play and recover a replay, then decide whether chat can be recorded
+  in a replay-compatible way and test playback with it. See [ports-replay.md](ports-replay.md).
+
+### P022 - Lost players in replays (partial)
+
+- **Support and defaults:** local `[Options] ReplayDepartures=yes` (default no) labels
+  players named by recorded `REMOVE_PLAYER` events in the statistics panel and `F5`
+  export.
+- **Remaining limitation:** labels are display-only, not stored in the simulation, and
+  playback is not held on the loss frame. A replay without a recorded `REMOVE_PLAYER` event
+  cannot be labelled. Reason: avoids changing replay compatibility and simulation timing.
+- **Next action/test:** test labels and `F5` export on a replay with a departure, and verify
+  uninterrupted playback and no label for old replays without the event. See
+  [ports-replay.md](ports-replay.md).
+
+### P027 - Autosave (partial)
+
+- **Support and defaults:** local `[Options] AutoSave=yes` (default no),
+  `AutoSaveInterval=30` seconds (clamped 1..3600, counted as `interval * 15` frames on the
+  shared `Frame` counter), slots 998-900, normal save format. It runs only in normal
+  single-player missions, not playback or attract mode, and checks files in
+  `Paths.User_Path()`.
+- **Remaining limitation:** the memory-first saving speed-up is not done, so an autosave
+  takes the normal saving path. Reason: not recorded (unknown).
+- **Next action/test:** test slot rotation 998-900, interval clamps, user-path files and
+  exclusion from playback/attract mode; profile save pauses before considering a
+  memory-first path. See [ports-extras.md](ports-extras.md).
+
+### P018 - New statistics panel (implemented, opt-in per-type view)
+
+- **Support and defaults:** spectator statistics show destroyed buildings per player and
+  owned/killed counts per category (Vehicle, Infantry, Building, Aircraft). Local
+  `[Options] SpectatorTypes=yes` (default no) adds a paged per-unit-type alive/killed
+  breakdown for each player in spectator mode only. It reuses existing statistics
+  counters; no save or network layout changed.
+- **Remaining limitation:** the detailed per-type view is spectator-only and opt-in; the
+  default panel stays compact and nothing extra is serialized or sent over the network.
+  Reason: preserve classic display and save/network compatibility. The checklist labels
+  the row implemented, but P018 is in this review set; live spectator coverage is a
+  testing gap.
+- **Next action/test:** compare the default panel and `SpectatorTypes=yes` for all four
+  categories and each player, and verify no save or network change. See
+  [ports-observer.md](ports-observer.md).
+
+### P084 - Extra colors (partial)
+
+- **Support and defaults:** local `[Options] ExtraMapColors=yes` (default no) replaces the
+  White and Bright Green ramps with True Gray and Dirty Green locally.
+- **Remaining limitation:** these are not two additional independent colors. Color numbers,
+  `PCOLOR_COUNT`, remap fields, lobby player messages and replay player blocks all assume
+  the existing eight-color numbering and 16-player wire format, so 18 simultaneous colors
+  were not implemented. Reason: avoid breaking compatibility.
+- **Next action/test:** test ramps, minimap, lobby and replay playback with the option off
+  and on; independent colors would need a versioned save/wire design first. See
+  [ports-visual.md](ports-visual.md) and [classic-ports.md](classic-ports.md).
+
+## AI and combat
+
+### P039 - Computer production in missions (partial)
+
+- **Support and defaults:** `FixAIProductionIQ` and `SingleplayerAIObeyPrerequisites` are
+  opt-in and default off. The scripted plan is authoritative and expert strategy cannot
+  sell mission buildings in solo; classic defaults leave AI production unchanged.
+- **Remaining limitation:** the full expert production wish list is not rewritten. Reason:
+  preserves mission scripts and avoids solo sell regressions.
+- **Next action/test:** test campaign missions with each key off and on for base building,
+  prerequisites and selling; compare against reference before extending the wish list. See
+  [ports-ai.md](ports-ai.md).
+
+### P052 - `UseNewBuildingAI` (partial)
+
+- **Support and defaults:** rules `[General] UseNewBuildingAI` (default false) adds service
+  depot, missile silo, Iron Curtain and Chronosphere choices through `Can_Build()`, with
+  threat urgency for the repair depot.
+- **Remaining limitation:** it extends the existing ratio planner rather than replacing it,
+  so this is not full new-building AI. Reason: keep the old planner and classic defaults
+  intact.
+- **Next action/test:** run separate tests for each added structure choice and repair-depot
+  urgency with the option off and on. See [ports-ai.md](ports-ai.md).
+
+### P071 - Helicarriers (partial)
+
+- **Support and defaults:** rules `[General] HelicarriersFindTargets` (default false) stops
+  loaded computer carriers from retreating from `MISSION_HUNT` and uses the existing
+  juicy-target helper. The checklist row describes field units only, not buildings.
+- **Remaining limitation/testing gap:** [ports-ai.md](ports-ai.md) and the code also expose
+  opt-in `HelicarriersFindBuildings` (default false) for nearby enemy buildings, while the
+  checklist row says units only. Building targeting must be verified and the docs aligned;
+  whether further reference targeting is missing is unknown.
+- **Next action/test:** test units-only and building targeting separately with both keys off
+  and on, and confirm classic behaviour when off. See [ports-ai.md](ports-ai.md).
+
+### P068 - Long-range scatter (partial)
+
+- **Support and defaults:** opt-in rules `[General] LongRangeScatter` (default false),
+  `LongRangeScatterDivisor` (default 16, clamped 1..256) and
+  `LongRangeScatterMinimum` (default 0, clamped 0..4096); deterministic distance tuning.
+- **Remaining limitation:** this is prototype reference tuning, still capped by existing
+  scatter values. Reason: prototype scope; exact reference parity is not done (details
+  unknown).
+- **Next action/test:** fire inaccurate ballistic and homing shots at short and long range
+  with the toggle off and on, check clamps, and compare reference scatter. See
+  [ports-combat.md](ports-combat.md).
+
+### P069 - `SeekerGuard` (implemented, opt-in)
+
+- **Support and defaults:** rules `[General] SeekerGuard` (default false) makes fixed-wing
+  aircraft and helicopters reacquire targets while ammo remains; empty, unarmed, camera or
+  team aircraft return to base. Ammo and rate of fire are unchanged.
+- **Remaining limitation:** no ammunition or rate-of-fire change is intended. The checklist
+  labels the row implemented, while [ports-combat.md](ports-combat.md) calls it partial;
+  no missing behaviour is identified beyond focused-test coverage. Reason for the label
+  difference: unknown.
+- **Next action/test:** test reacquisition with ammo, return-to-base cases and verify ammo
+  and rate of fire stay unchanged with the option off and on. See
+  [ports-combat.md](ports-combat.md).
+
+## Map triggers
+
+### P058 - Map trigger actions (partial)
+
+- **Support and defaults:** actions 40 and 50-67 are covered; all new map options default
+  off. With `[General]`/`[Basic] SecondaryColor=yes`, action 53 stores a separate runtime
+  sidebar text color; the default uses the classic single `RemapColor`.
+- **Remaining limitation:** map resize is not implemented. Secondary color is sidebar text
+  only and is not saved, replayed or synced. Disabling triggers through action 38 is
+  runtime-only and cleared on scenario reset, with no `.TGD` output and no disabled-state
+  persistence. Reason: resizing would require reallocating map/save structures; persisting
+  disabled state is deferred until it can bind safely to an exact save slot without stale
+  state, and the color/trigger changes avoid changing save, replay and network formats.
+- **Next action/test:** test actions 40 and 50-67, action 53 with the option off and on,
+  disabled-trigger reset, save/replay and multiplayer; confirm no `.TGD` is written and
+  disabled state is not restored. Scope map resize separately. See [ports-map.md](ports-map.md).

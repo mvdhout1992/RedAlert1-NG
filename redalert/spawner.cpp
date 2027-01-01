@@ -1,6 +1,7 @@
 #include "function.h"
 #include "spawner.h"
 #include "chatfilter.h"
+#include "classic-settings.h"
 #include "msgbox.h"
 #include "common/debugstring.h"
 #include "common/xstraw.h"
@@ -613,8 +614,7 @@ bool SpawnerClass::Read_Settings(CCINIClass& ini)
     */
     Seed = ini.Get_Int(SETTINGS, "Seed", 0);
     CustomSeed = Seed;
-    HasSouthAdvantageFix = ini.Is_Present(SETTINGS, "SouthAdvantageFix");
-    IsSouthAdvantageFix = HasSouthAdvantageFix && ini.Get_Bool(SETTINGS, "SouthAdvantageFix", false);
+    IsSouthAdvantageFix = Classic_South_Advantage_Fix(ini, SETTINGS, HasSouthAdvantageFix);
     IsRemovePlayerAddresses = ini.Get_Bool(SETTINGS, "RemovePlayerAddresses", false);
 
     if (IsSinglePlayer) {
