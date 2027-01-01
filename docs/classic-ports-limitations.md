@@ -319,6 +319,10 @@ missing work from a testing gap; where the reason is not recorded it is marked u
   persistence. Reason: resizing would require reallocating map/save structures; persisting
   disabled state is deferred until it can bind safely to an exact save slot without stale
   state, and the color/trigger changes avoid changing save, replay and network formats.
-- **Next action/test:** test actions 40 and 50-67, action 53 with the option off and on,
-  disabled-trigger reset, save/replay and multiplayer; confirm no `.TGD` is written and
-  disabled state is not restored. Scope map resize separately. See [ports-map.md](ports-map.md).
+- **Next action/test:** `test_classicsettings` covers only the action 53 secondary-color
+  option helper with the option off and on. The action ID enum mappings and dispatch for
+  actions 40 and 50-67, and the disabled-trigger reset code, are not covered by automated
+  tests. Still live gaps: play actions 40 and 50-67 in a mission, check action 53 sidebar
+  text color in game, save/replay and multiplayer sync, and confirm no `.TGD` is written
+  and disabled state is not restored after load. Scope map resize separately. See
+  [ports-map.md](ports-map.md).

@@ -42,6 +42,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "classic-settings.h"
 
 /*
 ** New sidebar for GlyphX multiplayer. ST - 8/7/2019 10:10AM
@@ -965,7 +966,7 @@ bool TActionClass::operator()(HousesType house, ObjectClass* object, int id, CEL
             **	Without the opt-in map option the secondary color action keeps using the
             **	single vanilla remap color. With it, only the house text color changes.
             */
-            if (Action == TACTION_MAP_SET_SECONDARY_COLOR && Rule.MapPorts.SecondaryColor) {
+            if (Classic_Secondary_Color_Enabled(Action == TACTION_MAP_SET_SECONDARY_COLOR, Rule.MapPorts.SecondaryColor)) {
                 House_Set_Secondary_Color((HousesType)*hptr, (PlayerColorType)Data.Value);
             } else {
                 hptr->RemapColor = (PlayerColorType)Data.Value;

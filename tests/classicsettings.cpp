@@ -163,6 +163,14 @@ static void TestCarriersScatterSeeker()
     Check(Classic_Seeker_Return_To_Base(false, 1, true, false, false), true, "seeker rtb guard off");
 }
 
+static void TestMapTriggerActions()
+{
+    // P058: action 53 secondary color follows the map option; off keeps classic remap color.
+    Check(Classic_Secondary_Color_Enabled(true, false), false, "action 53 option off");
+    Check(Classic_Secondary_Color_Enabled(true, true), true, "action 53 option on");
+    Check(Classic_Secondary_Color_Enabled(false, true), false, "primary color unaffected");
+}
+
 int main()
 
 {
@@ -220,6 +228,8 @@ int main()
         Check(o.ScrollFix, true, "scrollfix on");
         Check(o.LowCpuUsageScroll, false, "lowcpu still off");
     }
+
+    TestMapTriggerActions();
     TestNewBuildingAI();
     TestMissionProduction();
     TestCarriersScatterSeeker();

@@ -267,4 +267,10 @@ inline bool Classic_Seeker_Return_To_Base(bool seeker_guard, int ammo, bool weap
     return !Classic_Seeker_Reacquire(seeker_guard, ammo, weapon_equipped, is_camera, in_team);
 }
 
+
+// P058: action 53 secondary color follows the opt-in map option; off keeps classic remap.
+inline bool Classic_Secondary_Color_Enabled(bool secondary_action, bool map_option)
+{
+    return secondary_action && map_option;
+}
 #endif
