@@ -1831,7 +1831,7 @@ void UnitClass::Per_Cell_Process(PCPType why)
         */
         if (!Target_Legal(NavCom) && Path[0] == FACING_NONE) {
             if (Class->IsNoFireWhileMoving) {
-                Arm = Rearm_Delay(true) / 4;
+                Arm = Rule.CombatPorts.NormalReloadAfterMoving ? Rearm_Delay(true) : (Rearm_Delay(true) / 4);
             }
         }
 
@@ -2875,6 +2875,9 @@ int UnitClass::Mission_Unload(void)
         Strength = 1;            // assure destruction
         PendingTimeQuake = true; // trigger a time quake
         TimeQuakeCenter = ::As_Target(Center_Coord());
+        if (Rule.CombatPorts.MultipleTimeQuakes && PendingTimeQuakeCount < MAX_TIME_QUAKES) {
+            PendingTimeQuakeCenters[PendingTimeQuakeCount++] = TimeQuakeCenter;
+        }
         break;
 
     case UNIT_CHRONOTANK:

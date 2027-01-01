@@ -2182,6 +2182,13 @@ bool Main_Loop()
     ** a player with an open dialog must see the same quakes as the other players.
     */
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98
+    if (Rule.CombatPorts.MultipleTimeQuakes) {
+        TimeQuakeCount = PendingTimeQuakeCount;
+        for (int qi = 0; qi < TimeQuakeCount; qi++) {
+            TimeQuakeCenters[qi] = PendingTimeQuakeCenters[qi];
+        }
+        PendingTimeQuakeCount = 0;
+    }
     TimeQuake = PendingTimeQuake;
     PendingTimeQuake = false;
 #else
@@ -2194,6 +2201,9 @@ bool Main_Loop()
     Logic.AI();
     TimeQuake = false;
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98
+    if (Rule.CombatPorts.MultipleTimeQuakes) {
+        TimeQuakeCount = 0;
+    }
     if (!PendingTimeQuake) {
         TimeQuakeCenter = 0;
     }

@@ -791,7 +791,7 @@ int AircraftClass::Mission_Hunt(void)
 
             case FIRE_CANT:
             case FIRE_ILLEGAL:
-                if (Mission == MISSION_ATTACK) {
+                if (Mission == MISSION_ATTACK && !(Rule.CombatPorts.SeekerGuard && Ammo > 0)) {
                     Status = REGROUP;
                 } else {
                     Status = LOOK_FOR_TARGET;
@@ -877,7 +877,8 @@ int AircraftClass::Mission_Hunt(void)
                 Enter_Idle_Mode();
             }
 
-            if (Mission == MISSION_ATTACK || (Class->PrimaryWeapon != NULL && Class->PrimaryWeapon->IsCamera)
+            if ((Mission == MISSION_ATTACK && !(Rule.CombatPorts.SeekerGuard && Ammo > 0))
+                || (Class->PrimaryWeapon != NULL && Class->PrimaryWeapon->IsCamera)
                 || (!AttacksRemaining && !Is_Something_Attached())) {
 
                 if (IsALoaner) {
@@ -3863,6 +3864,14 @@ int AircraftClass::Mission_Guard(void)
             return (MissionControl[Mission].Normal_Delay());
         }
 
+        if (Rule.CombatPorts.SeekerGuard && Ammo > 0 && Is_Weapon_Equipped()) {
+            TARGET target = Greatest_Threat(THREAT_NORMAL);
+            if (Target_Legal(target)) {
+                Assign_Target(target);
+                Assign_Mission(MISSION_ATTACK);
+                return (1);
+            }
+        }
         if (Class->PrimaryWeapon == NULL) {
             Assign_Destination(::As_Target(Coord_Cell(Coord)));
             Assign_Mission(MISSION_MOVE);

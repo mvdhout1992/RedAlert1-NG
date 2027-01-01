@@ -1283,22 +1283,27 @@ void AnimClass::Do_Atom_Damage(HousesType ownerhouse, CELL cell)
 
     int radius;
     int rawdamage;
-    if (Session.Type == GAME_NORMAL) {
+    bool single_player_damage = (Session.Type == GAME_NORMAL) || Rule.CombatPorts.UseSinglePlayerAtomDamage;
+    bool white_flash = (Session.Type == GAME_NORMAL) || Rule.CombatPorts.UseAtomWhiteScreenEffectInMP;
+    if (single_player_damage) {
         radius = 4;
         rawdamage = Rule.AtomDamage;
-#ifndef REMASTER_BUILD
-        if (!Is_Replay_Seeking()) {
-            WhitePalette.Set(FADE_PALETTE_SLOW, Call_Back); //TO_FIX. ST 5/8/2019
-        }
-#endif
     } else {
         radius = 3;
         rawdamage = Rule.AtomDamage / 5;
     }
+    if (Rule.CombatPorts.AtomRadius > 0) {
+        radius = Bound(Rule.CombatPorts.AtomRadius, 1, 20);
+    }
+#ifndef REMASTER_BUILD
+    if (white_flash && !Is_Replay_Seeking()) {
+        WhitePalette.Set(FADE_PALETTE_SLOW, Call_Back); //TO_FIX. ST 5/8/2019
+    }
+#endif
 
     Wide_Area_Damage(Cell_Coord(cell), radius * CELL_LEPTON_W, rawdamage, building, WARHEAD_FIRE);
     Shake_The_Screen(3);
-    if (Session.Type == GAME_NORMAL) {
+    if (white_flash) {
 #ifndef REMASTER_BUILD
         if (!Is_Replay_Seeking()) {
             GamePalette.Set(FADE_PALETTE_SLOW, Call_Back); //TO_FIX. ST 5/8/2019

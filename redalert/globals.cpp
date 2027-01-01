@@ -169,6 +169,10 @@ bool TimeQuake;
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98
 bool PendingTimeQuake;
 TARGET TimeQuakeCenter;
+TARGET PendingTimeQuakeCenters[MAX_TIME_QUAKES];
+int PendingTimeQuakeCount = 0;
+TARGET TimeQuakeCenters[MAX_TIME_QUAKES];
+int TimeQuakeCount = 0;
 fixed QuakeUnitDamage = 0x300;
 fixed QuakeBuildingDamage = 0x300;
 int QuakeInfantryDamage = 25;

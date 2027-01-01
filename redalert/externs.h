@@ -291,8 +291,13 @@ extern bool SaveTanya;
 extern bool TimeQuake;
 
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98
+#define MAX_TIME_QUAKES 16
 extern bool PendingTimeQuake;
 extern TARGET TimeQuakeCenter;
+extern TARGET PendingTimeQuakeCenters[MAX_TIME_QUAKES];
+extern int PendingTimeQuakeCount;
+extern TARGET TimeQuakeCenters[MAX_TIME_QUAKES];
+extern int TimeQuakeCount;
 extern fixed QuakeUnitDamage;
 extern fixed QuakeBuildingDamage;
 extern int QuakeInfantryDamage;
