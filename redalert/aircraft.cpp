@@ -91,6 +91,7 @@
  *   _Counts_As_Civ_Evac -- Is the specified object a candidate for civilian evac logic?       *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
+#include "classic-settings.h"
 #include "function.h"
 #include "spawnhouse.h"
 #ifndef REMASTER_BUILD
@@ -791,7 +792,7 @@ int AircraftClass::Mission_Hunt(void)
 
             case FIRE_CANT:
             case FIRE_ILLEGAL:
-                if (Mission == MISSION_ATTACK && !(Rule.CombatPorts.SeekerGuard && Ammo > 0)) {
+                if (Mission == MISSION_ATTACK && !Classic_Seeker_Keep_Attacking(Rule.CombatPorts.SeekerGuard, Ammo)) {
                     Status = REGROUP;
                 } else {
                     Status = LOOK_FOR_TARGET;
@@ -877,7 +878,7 @@ int AircraftClass::Mission_Hunt(void)
                 Enter_Idle_Mode();
             }
 
-            if ((Mission == MISSION_ATTACK && !(Rule.CombatPorts.SeekerGuard && Ammo > 0))
+            if ((Mission == MISSION_ATTACK && !Classic_Seeker_Keep_Attacking(Rule.CombatPorts.SeekerGuard, Ammo))
                 || (Class->PrimaryWeapon != NULL && Class->PrimaryWeapon->IsCamera)
                 || (!AttacksRemaining && !Is_Something_Attached())) {
 
@@ -2572,9 +2573,9 @@ int AircraftClass::Mission_Attack(void)
     }
 
     auto seeker_reacquire = [this]() -> bool {
-        if (!Rule.CombatPorts.SeekerGuard || Ammo <= 0 || !Is_Weapon_Equipped()
-            || Class->PrimaryWeapon == NULL || Class->PrimaryWeapon->IsCamera
-            || Team.Is_Valid()) {
+        if (Class->PrimaryWeapon == NULL
+            || !Classic_Seeker_Reacquire(Rule.CombatPorts.SeekerGuard, Ammo,
+                Is_Weapon_Equipped() != 0, Class->PrimaryWeapon->IsCamera != 0, Team.Is_Valid() != 0)) {
             return false;
         }
         TARGET target = Greatest_Threat(THREAT_NORMAL);
@@ -3888,8 +3889,8 @@ int AircraftClass::Mission_Guard(void)
             return (MissionControl[Mission].Normal_Delay());
         }
 
-        if (Rule.CombatPorts.SeekerGuard && Ammo > 0 && Is_Weapon_Equipped()
-            && !(Class->PrimaryWeapon != NULL && Class->PrimaryWeapon->IsCamera)) {
+        if (Classic_Seeker_Reacquire(Rule.CombatPorts.SeekerGuard, Ammo, Is_Weapon_Equipped() != 0,
+            Class->PrimaryWeapon != NULL && Class->PrimaryWeapon->IsCamera, Team.Is_Valid() != 0)) {
             TARGET target = Greatest_Threat(THREAT_NORMAL);
             if (Target_Legal(target)) {
                 Assign_Target(target);

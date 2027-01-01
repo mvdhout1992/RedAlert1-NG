@@ -48,6 +48,7 @@
  *   RulesClass::Objects -- Fetch all the object characteristic values.                        *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
+#include "classic-settings.h"
 #include "function.h"
 #include "spawner.h"
 #include "vortex.h"
@@ -410,14 +411,8 @@ bool RulesClass::General(CCINIClass& ini)
         ini.Get_Int(GENERAL, "LongRangeScatterDivisor", CombatPorts.LongRangeScatterDivisor);
     CombatPorts.LongRangeScatterMinimum =
         ini.Get_Int(GENERAL, "LongRangeScatterMinimum", CombatPorts.LongRangeScatterMinimum);
-    if (CombatPorts.LongRangeScatterDivisor < 1)
-        CombatPorts.LongRangeScatterDivisor = 1;
-    if (CombatPorts.LongRangeScatterDivisor > 256)
-        CombatPorts.LongRangeScatterDivisor = 256;
-    if (CombatPorts.LongRangeScatterMinimum < 0)
-        CombatPorts.LongRangeScatterMinimum = 0;
-    if (CombatPorts.LongRangeScatterMinimum > 4096)
-        CombatPorts.LongRangeScatterMinimum = 4096;
+    CombatPorts.LongRangeScatterDivisor = Classic_Clamp_Scatter_Divisor(CombatPorts.LongRangeScatterDivisor);
+    CombatPorts.LongRangeScatterMinimum = Classic_Clamp_Scatter_Minimum(CombatPorts.LongRangeScatterMinimum);
     CombatPorts.BestTargetScore = ini.Get_Bool(GENERAL, "BestTargetScore", CombatPorts.BestTargetScore);
     CombatPorts.RealDiagonalDistance = ini.Get_Bool(GENERAL, "RealDiagonalDistance", CombatPorts.RealDiagonalDistance);
     CombatPorts.NormalReloadAfterMoving = ini.Get_Bool(GENERAL, "NormalReloadAfterMoving", CombatPorts.NormalReloadAfterMoving);

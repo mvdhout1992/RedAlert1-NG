@@ -104,7 +104,67 @@ static void TestMissionProduction()
     Check(Classic_AI_Scripted_Plan_Authoritative(true, false, true), false, "multiplayer plan not authoritative");
 }
 
+
+static void TestCarriersScatterSeeker()
+{
+    // P071: both carrier keys and both target classes.
+    Check(Classic_Carrier_Hunt_Retreat(true, false, false, true, true), true, "carrier retreat keys off");
+    Check(Classic_Carrier_Hunt_Retreat(true, false, true, true, true), false, "carrier hunt loaded");
+    Check(Classic_Carrier_Hunt_Retreat(true, false, true, false, true), true, "carrier key non-carrier");
+    Check(Classic_Carrier_Hunt_Retreat(true, false, true, true, false), true, "carrier key empty");
+    Check(Classic_Carrier_Hunt_Retreat(true, true, false, true, true), false, "carrier armed no retreat");
+
+    Check(Classic_Carrier_Hunt_Acquire(false, true, false, true, true, false), false, "carrier acquire off");
+    Check(Classic_Carrier_Hunt_Acquire(true, true, false, true, true, false), true, "carrier acquire on");
+    Check(Classic_Carrier_Hunt_Acquire(true, false, false, true, true, false), false, "carrier acquire non-carrier");
+    Check(Classic_Carrier_Hunt_Acquire(true, true, true, true, true, false), false, "carrier acquire human");
+    Check(Classic_Carrier_Hunt_Acquire(true, true, false, false, true, false), false, "carrier acquire empty");
+    Check(Classic_Carrier_Hunt_Acquire(true, true, false, true, false, false), false, "carrier acquire not hunt");
+    Check(Classic_Carrier_Hunt_Acquire(true, true, false, true, true, true), false, "carrier acquire has target");
+
+    Check(Classic_Carrier_Acquire_Buildings(false), false, "carrier buildings off");
+    Check(Classic_Carrier_Acquire_Buildings(true), true, "carrier buildings on");
+    Check(Classic_Carrier_Use_Field_Fallback(false, true), true, "carrier class field only");
+    Check(Classic_Carrier_Use_Field_Fallback(true, true), false, "carrier class building wins");
+    Check(Classic_Carrier_Use_Field_Fallback(true, false), true, "carrier class field fallback");
+
+    // P068: short, long and clamped scatter distances.
+    CheckInt(Classic_Scatter_Distance(false, 3200, 16, 0, 1000), 136, "scatter classic mid");
+    CheckInt(Classic_Scatter_Distance(false, 512, 16, 0, 1000), 0, "scatter classic short floor");
+    CheckInt(Classic_Scatter_Distance(false, 3200, 16, 0, 50), 50, "scatter classic cap");
+    CheckInt(Classic_Scatter_Distance(true, 1600, 16, 0, 1000), 100, "scatter long default");
+    CheckInt(Classic_Scatter_Distance(true, 1600, 32, 0, 1000), 50, "scatter long divisor");
+    CheckInt(Classic_Scatter_Distance(true, 1600, 16, 40, 1000), 60, "scatter long minimum");
+    CheckInt(Classic_Scatter_Distance(true, 1600, 16, 20, 50), 50, "scatter long cap");
+    CheckInt(Classic_Scatter_Distance(true, 1600, 16, 500, 1000), 0, "scatter long floor");
+    CheckInt(Classic_Scatter_Distance(true, 1600, 0, -5, 4096), 1600, "scatter divisor min clamp");
+    CheckInt(Classic_Scatter_Distance(true, 1600, 300, 0, 4096), 6, "scatter divisor max clamp");
+    CheckInt(Classic_Scatter_Distance(true, 1600, 16, 99999, 4096), 0, "scatter minimum max clamp");
+    CheckInt(Classic_Clamp_Scatter_Divisor(0), 1, "clamp divisor low");
+    CheckInt(Classic_Clamp_Scatter_Divisor(999), 256, "clamp divisor high");
+    CheckInt(Classic_Clamp_Scatter_Minimum(-1), 0, "clamp minimum low");
+    CheckInt(Classic_Clamp_Scatter_Minimum(5000), 4096, "clamp minimum high");
+
+    // P069: helicopter ammo, RTB and gates.
+    Check(Classic_Seeker_Reacquire(true, 1, true, false, false), true, "seeker reacquire eligible");
+    Check(Classic_Seeker_Reacquire(false, 1, true, false, false), false, "seeker gate off");
+    Check(Classic_Seeker_Reacquire(true, 0, true, false, false), false, "seeker no ammo");
+    Check(Classic_Seeker_Reacquire(true, 1, false, false, false), false, "seeker unarmed");
+    Check(Classic_Seeker_Reacquire(true, 1, true, true, false), false, "seeker camera");
+    Check(Classic_Seeker_Reacquire(true, 1, true, false, true), false, "seeker team");
+    Check(Classic_Seeker_Keep_Attacking(true, 1), true, "seeker keep attacking");
+    Check(Classic_Seeker_Keep_Attacking(true, 0), false, "seeker keep empty");
+    Check(Classic_Seeker_Keep_Attacking(false, 1), false, "seeker keep off");
+    Check(Classic_Seeker_Return_To_Base(true, 1, true, false, false), false, "seeker no rtb eligible");
+    Check(Classic_Seeker_Return_To_Base(true, 0, true, false, false), true, "seeker rtb ammo");
+    Check(Classic_Seeker_Return_To_Base(true, 1, false, false, false), true, "seeker rtb unarmed");
+    Check(Classic_Seeker_Return_To_Base(true, 1, true, true, false), true, "seeker rtb camera");
+    Check(Classic_Seeker_Return_To_Base(true, 1, true, false, true), true, "seeker rtb team");
+    Check(Classic_Seeker_Return_To_Base(false, 1, true, false, false), true, "seeker rtb guard off");
+}
+
 int main()
+
 {
     TestSpectatorAndColors();
     // P001: expansion switches, absent -> classic default true.
@@ -162,6 +222,7 @@ int main()
     }
     TestNewBuildingAI();
     TestMissionProduction();
+    TestCarriersScatterSeeker();
 
     if (failures) {
         std::printf("%d failures\n", failures);

@@ -49,6 +49,7 @@
  *   BulletClass::~BulletClass -- Destructor for bullet objects.                               *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
+#include "classic-settings.h"
 #include "function.h"
 
 /***********************************************************************************************
@@ -767,28 +768,16 @@ bool BulletClass::Unlimbo(COORDINATE coord, DirType dir)
             **	just overshoot the target by extending the straight line flight.
             */
             if (/*Class->ROT != 0 ||*/ Class->IsArcing) {
-                int scatterdist = (::Distance(coord, tcoord) / 16);
-                if (Rule.CombatPorts.LongRangeScatter) {
-                    scatterdist = (::Distance(coord, tcoord) / Rule.CombatPorts.LongRangeScatterDivisor)
-                        - Rule.CombatPorts.LongRangeScatterMinimum;
-                } else {
-                    scatterdist -= 0x0040;
-                }
-                scatterdist = min(scatterdist, Rule.HomingScatter);
-                scatterdist = max(scatterdist, 0);
+                int scatterdist = Classic_Scatter_Distance(Rule.CombatPorts.LongRangeScatter,
+                    ::Distance(coord, tcoord), Rule.CombatPorts.LongRangeScatterDivisor,
+                    Rule.CombatPorts.LongRangeScatterMinimum, Rule.HomingScatter);
 
                 dir = (DirType)((dir + (Random_Pick(0, 10) - 5)) & 0x00FF);
                 tcoord = Coord_Scatter(tcoord, Random_Pick(0, scatterdist));
             } else {
-                int scatterdist = (::Distance(coord, tcoord) / 16);
-                if (Rule.CombatPorts.LongRangeScatter) {
-                    scatterdist = (::Distance(coord, tcoord) / Rule.CombatPorts.LongRangeScatterDivisor)
-                        - Rule.CombatPorts.LongRangeScatterMinimum;
-                } else {
-                    scatterdist -= 0x0040;
-                }
-                scatterdist = min(scatterdist, Rule.BallisticScatter);
-                scatterdist = max(scatterdist, 0);
+                int scatterdist = Classic_Scatter_Distance(Rule.CombatPorts.LongRangeScatter,
+                    ::Distance(coord, tcoord), Rule.CombatPorts.LongRangeScatterDivisor,
+                    Rule.CombatPorts.LongRangeScatterMinimum, Rule.BallisticScatter);
                 tcoord = Coord_Move(tcoord, dir, Random_Pick(0, scatterdist));
             }
         }

@@ -264,38 +264,47 @@ missing work from a testing gap; where the reason is not recorded it is marked u
 
 - **Support and defaults:** rules `[General] HelicarriersFindTargets` (default false) stops
   loaded computer carriers from retreating from `MISSION_HUNT` and uses the existing
-  juicy-target helper. The checklist row describes field units only, not buildings.
-- **Remaining limitation/testing gap:** [ports-ai.md](ports-ai.md) and the code also expose
-  opt-in `HelicarriersFindBuildings` (default false) for nearby enemy buildings, while the
-  checklist row says units only. Building targeting must be verified and the docs aligned;
-  whether further reference targeting is missing is unknown.
-- **Next action/test:** test units-only and building targeting separately with both keys off
-  and on, and confirm classic behaviour when off. See [ports-ai.md](ports-ai.md).
+  juicy-target helper; opt-in `HelicarriersFindBuildings` (default false) prefers nearby
+  enemy buildings first and falls back to the field target. Both keys off preserves the
+  classic retreat and no-acquire path; helpers are used by `VesselClass::AI()`.
+- **Remaining limitation/live gap:** target selection is still the existing juicy/building
+  helpers, not a verified match for any further reference targeting. Buildings are a
+  separate opt-in class, not enabled by `HelicarriersFindTargets` alone. Live in-game
+  computer carrier behaviour with each key on/off has not been observed in a mission.
+- **Next action/test:** focused `test_classicsettings` covers both keys and both target
+  classes (`TestCarriersScatterSeeker`); next observe live missions and align the checklist
+  row if the reference proves buildings belong to the main key. See [ports-ai.md](ports-ai.md).
 
 ### P068 - Long-range scatter (partial)
 
 - **Support and defaults:** opt-in rules `[General] LongRangeScatter` (default false),
   `LongRangeScatterDivisor` (default 16, clamped 1..256) and
-  `LongRangeScatterMinimum` (default 0, clamped 0..4096); deterministic distance tuning.
-- **Remaining limitation:** this is prototype reference tuning, still capped by existing
-  scatter values. Reason: prototype scope; exact reference parity is not done (details
-  unknown).
-- **Next action/test:** fire inaccurate ballistic and homing shots at short and long range
-  with the toggle off and on, check clamps, and compare reference scatter. See
-  [ports-combat.md](ports-combat.md).
+  `LongRangeScatterMinimum` (default 0, clamped 0..4096); deterministic distance tuning
+  shared with `rules.cpp` clamping and `bullet.cpp` homing/ballistic scatter. RNG calls
+  and order are unchanged because scatter distance is computed before `Random_Pick`.
+- **Remaining limitation/live gap:** prototype reference tuning, still capped by existing
+  `HomingScatter` / `BallisticScatter` values; exact reference scatter at every range is
+  not verified, and in-game ballistic/homing spread has not been compared against the
+  reference executable.
+- **Next action/test:** focused `test_classicsettings` covers short/long distances, caps,
+  zero floor and divisor/minimum clamps; next compare live ballistic and homing scatter
+  against the reference. See [ports-combat.md](ports-combat.md).
 
 ### P069 - `SeekerGuard` (implemented, opt-in)
 
 - **Support and defaults:** rules `[General] SeekerGuard` (default false) makes fixed-wing
   aircraft and helicopters reacquire targets while ammo remains; empty, unarmed, camera or
-  team aircraft return to base. Ammo and rate of fire are unchanged.
-- **Remaining limitation:** no ammunition or rate-of-fire change is intended. The checklist
-  labels the row implemented, while [ports-combat.md](ports-combat.md) calls it partial;
-  no missing behaviour is identified beyond focused-test coverage. Reason for the label
-  difference: unknown.
-- **Next action/test:** test reacquisition with ammo, return-to-base cases and verify ammo
-  and rate of fire stay unchanged with the option off and on. See
-  [ports-combat.md](ports-combat.md).
+  team aircraft return to base. Ammo and rate of fire are unchanged. The production gates
+  are shared helpers (`Classic_Seeker_Reacquire`, `Classic_Seeker_Keep_Attacking`,
+  `Classic_Seeker_Return_To_Base`).
+- **Remaining limitation/live gap:** no ammunition or rate-of-fire change is intended. The
+  checklist labels the row implemented while [ports-combat.md](ports-combat.md) calls it
+  partial; no missing behaviour is identified beyond live verification. Live in-game
+  reacquisition, return-to-base and ammo/rate-of-fire behaviour with the option off and on
+  has not been observed.
+- **Next action/test:** focused `test_classicsettings` covers reacquisition gates, ammo,
+  RTB cases and keep-attacking; next verify live missions and align the checklist wording.
+  See [ports-combat.md](ports-combat.md).
 
 ## Map triggers
 

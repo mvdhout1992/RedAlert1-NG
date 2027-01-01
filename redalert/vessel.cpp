@@ -61,6 +61,7 @@
  *   operator new -- Allocates a vessel object memory block.                                   *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
+#include "classic-settings.h"
 #include "function.h"
 #include "spawnhouse.h"
 
@@ -596,17 +597,17 @@ void VesselClass::AI(void)
     **	If the ship finds itself in a hunt order but it has no weapons, then tell it
     **	to sail off the map instead.
     */
-    if (Mission == MISSION_HUNT && !Is_Weapon_Equipped()
-        && !(Rule.AiPorts.HelicarriersFindTargets && *this == VESSEL_CARRIER && How_Many())) {
+    if (Classic_Carrier_Hunt_Retreat(Mission == MISSION_HUNT, Is_Weapon_Equipped() != 0,
+        Rule.AiPorts.HelicarriersFindTargets, *this == VESSEL_CARRIER, How_Many() != 0)) {
         Assign_Mission(MISSION_RETREAT);
     }
-    if (Rule.AiPorts.HelicarriersFindTargets && *this == VESSEL_CARRIER && !House->IsHuman
-        && Mission == MISSION_HUNT && !Target_Legal(TarCom) && How_Many()) {
+    if (Classic_Carrier_Hunt_Acquire(Rule.AiPorts.HelicarriersFindTargets, *this == VESSEL_CARRIER,
+        House->IsHuman != 0, How_Many() != 0, Mission == MISSION_HUNT, Target_Legal(TarCom) != 0)) {
         TARGET target = TARGET_NONE;
-        if (Rule.AiPorts.HelicarriersFindBuildings) {
+        if (Classic_Carrier_Acquire_Buildings(Rule.AiPorts.HelicarriersFindBuildings)) {
             target = House->Find_Carrier_Building_Target(Coord);
         }
-        if (!Target_Legal(target)) {
+        if (Classic_Carrier_Use_Field_Fallback(Rule.AiPorts.HelicarriersFindBuildings, Target_Legal(target) != 0)) {
             target = House->Find_Juicy_Target(Coord);
         }
         if (Target_Legal(target)) {

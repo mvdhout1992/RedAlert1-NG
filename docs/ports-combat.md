@@ -56,8 +56,10 @@ through the existing `_default_rules` snapshot (`CombatOptions` defaults all off
   ballistic paths. `LongRangeScatterDivisor` (default 16, clamped 1..256) sets the distance
   divisor and `LongRangeScatterMinimum` (default 0, clamped 0..4096) subtracts a fixed scatter
   reduction before the existing `HomingScatter` / `BallisticScatter` cap and zero floor. With
-  the toggle off, distance, random calls and spread are unchanged. The reference notes describe
-  a prototype, so this tuning is deterministic but not a verified match for every range.
+  the toggle off, distance, random calls and spread are unchanged. Scatter distance and
+  clamps are covered by `test_classicsettings` (`TestCarriersScatterSeeker`); the reference
+  notes describe a prototype, so this tuning is deterministic but not a verified match for
+  every range.
 - **P069 SeekerGuard — partial.** Rules `[General]` `SeekerGuard` (default false) keeps
   fixed-wing aircraft and helicopters seeking a new `THREAT_NORMAL` target while they have ammo
   instead of returning to base on losing a target, and lets airborne weapon-equipped aircraft on

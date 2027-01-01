@@ -186,4 +186,85 @@ inline bool Classic_AI_Scripted_Plan_Authoritative(bool fix_production_iq, bool 
     return fix_production_iq && solo && plan_has_node;
 }
 
+/*
+** P071: Helicarrier targeting. A weaponless hunting ship retreats unless the opt-in
+** key keeps loaded computer carriers hunting. Buildings are only considered when
+** HelicarriersFindBuildings is also on; otherwise the juicy field target helper runs.
+** Both keys default off, preserving classic behaviour.
+*/
+inline bool Classic_Carrier_Hunt_Retreat(bool mission_hunt, bool weapon_equipped, bool find_targets, bool is_carrier, bool has_helicopters)
+{
+    return mission_hunt && !weapon_equipped && !(find_targets && is_carrier && has_helicopters);
+}
+
+inline bool Classic_Carrier_Hunt_Acquire(bool find_targets, bool is_carrier, bool is_human, bool has_helicopters, bool mission_hunt, bool target_legal)
+{
+    return find_targets && is_carrier && !is_human && has_helicopters && mission_hunt && !target_legal;
+}
+
+inline bool Classic_Carrier_Acquire_Buildings(bool find_buildings)
+{
+    return find_buildings;
+}
+
+// With buildings enabled and a legal building found, the building class wins;
+// otherwise the juicy field target helper is the fallback class.
+inline bool Classic_Carrier_Use_Field_Fallback(bool find_buildings, bool building_legal)
+{
+    return !(find_buildings && building_legal);
+}
+
+/*
+** P068: Inaccurate projectile scatter distance before the existing cap and zero floor.
+** Classic divides by 16 and subtracts the 64-lepton dead zone; the opt-in path uses the
+** clamped divisor/minimum. Random calls remain in the caller so RNG order is unchanged.
+*/
+inline int Classic_Clamp_Scatter_Divisor(int divisor)
+{
+    if (divisor < 1) return 1;
+    if (divisor > 256) return 256;
+    return divisor;
+}
+
+inline int Classic_Clamp_Scatter_Minimum(int minimum)
+{
+    if (minimum < 0) return 0;
+    if (minimum > 4096) return 4096;
+    return minimum;
+}
+
+inline int Classic_Scatter_Distance(bool long_range, int distance, int divisor, int minimum, int cap)
+{
+    int scatterdist;
+    if (long_range) {
+        scatterdist = distance / Classic_Clamp_Scatter_Divisor(divisor) - Classic_Clamp_Scatter_Minimum(minimum);
+    } else {
+        scatterdist = distance / 16 - 0x0040;
+    }
+    if (scatterdist > cap) scatterdist = cap;
+    if (scatterdist < 0) scatterdist = 0;
+    return scatterdist;
+}
+
+/*
+** P069: SeekerGuard gates. Reacquire only with guard on, ammo left, a real non-camera
+** weapon and no team; keep attacking only with guard on and ammo left. Ammo and rate
+** of fire are never changed.
+*/
+inline bool Classic_Seeker_Reacquire(bool seeker_guard, int ammo, bool weapon_equipped, bool is_camera, bool in_team)
+{
+    return seeker_guard && ammo > 0 && weapon_equipped && !is_camera && !in_team;
+}
+
+inline bool Classic_Seeker_Keep_Attacking(bool seeker_guard, int ammo)
+{
+    return seeker_guard && ammo > 0;
+}
+
+// Empty, unarmed, camera or team aircraft land to rearm instead of reacquiring.
+inline bool Classic_Seeker_Return_To_Base(bool seeker_guard, int ammo, bool weapon_equipped, bool is_camera, bool in_team)
+{
+    return !Classic_Seeker_Reacquire(seeker_guard, ammo, weapon_equipped, is_camera, in_team);
+}
+
 #endif
