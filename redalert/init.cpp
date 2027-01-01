@@ -562,6 +562,9 @@ bool Select_Game(bool fade)
     */
     bool directMission = false;
     if (!Spawner.IsActive && !Session.Play) {
+        if (DirectMissionName[0] != '\0' && !CCFileClass(DirectMissionName).Is_Available()) {
+            DirectMissionName[0] = '\0';
+        }
         if (DirectMissionName[0] != '\0') {
             char mission[64];
             strcpy(mission, DirectMissionName);
@@ -572,7 +575,10 @@ bool Select_Game(bool fade)
             IsTanyaDead = false;
             SaveTanya = false;
             Scen.Set_Scenario_Name(mission);
-            Whom = (strnicmp(Scen.ScenarioName, "SCU", 3) == 0) ? HOUSE_BAD : HOUSE_GOOD;
+            Whom = (strnicmp(Scen.ScenarioName, "SCU", 3) == 0
+                    || Is_Custom_Mission(Scen.ScenarioName))
+                       ? HOUSE_BAD
+                       : HOUSE_GOOD;
             if (DirectMissionDifficulty >= 0) {
                 switch (DirectMissionDifficulty) {
                 case 0:
@@ -1530,28 +1536,31 @@ bool Parse_Command_Line(int argc, char* argv[])
         if (stricmp(string, "-MISSION") == 0 || strnicmp(string, "-MISSION=", 9) == 0) {
             char const* value = NULL;
             char raw[64];
+            raw[0] = '\0';
             if (string[8] == '=') {
                 value = &string[9];
             } else if (index + 1 < argc) {
-                char* src = argv[++index];
+                value = argv[++index];
+            }
+            if (value != NULL) {
                 int n = 0;
-                while (*src && n < (int)sizeof(raw) - 1) {
+                for (char const* src = value; *src != '\0' && n < (int)sizeof(raw) - 1; src++) {
                     if (*src != '"') {
                         raw[n++] = *src;
                     }
-                    src++;
                 }
                 raw[n] = '\0';
                 strupr(raw);
-                value = raw;
             }
-            if (value != NULL && value[0] != '\0') {
-                strncpy(DirectMissionName, value, sizeof(DirectMissionName) - 1);
+            if (raw[0] != '\0' && strchr(raw, '.') == NULL
+                && strlen(raw) + 4 < sizeof(raw)) {
+                strcat(raw, ".INI");
+            }
+            if (raw[0] != '\0' && CCFileClass(raw).Is_Available()) {
+                strncpy(DirectMissionName, raw, sizeof(DirectMissionName) - 1);
                 DirectMissionName[sizeof(DirectMissionName) - 1] = '\0';
-                if (strchr(DirectMissionName, '.') == NULL
-                    && strlen(DirectMissionName) + 4 < sizeof(DirectMissionName)) {
-                    strcat(DirectMissionName, ".INI");
-                }
+            } else {
+                DirectMissionName[0] = '\0';
             }
             continue;
         }

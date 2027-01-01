@@ -1096,11 +1096,14 @@ void Do_Win(void)
         ** score and map selection, don't increment scenario, and set it to
         ** variation B.
         */
-        if (Is_Custom_Mission(Scen.ScenarioName) && !Scen.IsNoMapSel) {
+        if (Is_Custom_Mission(Scen.ScenarioName)) {
             /*
             **	The map selection only knows the missions of the campaigns.
             */
             GameActive = false;
+#ifdef FIXIT_ANTS
+            AntsEnabled = false;
+#endif
             Show_Mouse();
             return;
         }
@@ -2110,7 +2113,22 @@ void ScenarioClass::Set_Scenario_Name(int scenario, ScenarioPlayerType player, S
 */
 bool Is_Custom_Mission(char const* filename)
 {
-    return (filename != NULL && strnicmp(filename, "CMU", 3) == 0 && filename[3] >= '0' && filename[3] <= '9');
+    if (filename == NULL || strnicmp(filename, "CMU", 3) != 0) {
+        return (false);
+    }
+    char const* digits = &filename[3];
+    int count = 0;
+    while (digits[count] >= '0' && digits[count] <= '9') {
+        count++;
+    }
+    if (count < 2 || count > 3) {
+        return (false);
+    }
+    if (digits[0] == '0' && (count == 3 || digits[1] == '0')) {
+        return (false);
+    }
+    char const* suffix = &digits[count];
+    return (strnicmp(suffix, "EA.INI", 6) == 0 && suffix[6] == '\0');
 }
 
 void ScenarioClass::Set_Scenario_Name(char const* name)
@@ -2120,7 +2138,11 @@ void ScenarioClass::Set_Scenario_Name(char const* name)
         ScenarioName[ARRAY_SIZE(ScenarioName) - 1] = '\0';
 
         if (Is_Custom_Mission(ScenarioName)) {
-            Scenario = CUSTOM_MISSION_BASE + atoi(&ScenarioName[3]);
+            int number = 0;
+            for (char const* digit = &ScenarioName[3]; *digit >= '0' && *digit <= '9'; digit++) {
+                number = number * 10 + (*digit - '0');
+            }
+            Scenario = CUSTOM_MISSION_BASE + number;
             return;
         }
 
