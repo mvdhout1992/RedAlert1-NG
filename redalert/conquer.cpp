@@ -81,6 +81,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <errno.h>
 
 #include "interpal.h"
 #include "vortex.h"
@@ -127,6 +128,7 @@ void Keyboard_Process(KeyNumType& input);
 static void Message_Input(KeyNumType& input);
 static void Quick_Save(void);
 static void Auto_Save(void);
+static void Auto_Save_Reset(void);
 static void Quick_Load(void);
 void Color_Cycle(void);
 
@@ -333,6 +335,8 @@ void Main_Game(int argc, char* argv[])
 
         Set_Video_Cursor_Clip(false);
 
+        Auto_Save_Reset();
+
         Spawner.Write_Statistics();
 
         /*
@@ -400,29 +404,62 @@ static int const QUICK_SAVE_ID = 999;
 */
 static int const AUTOSAVE_SLOT_FIRST = 998;
 static int const AUTOSAVE_SLOT_LAST = 900;
-static char const* const AUTOSAVE_DESCR = "Autosave";
 
+/*
+**	The description of an autosave. The edit gadget of the save dialog accepts only letters,
+**	digits and spaces, so a description containing parentheses cannot be entered by a user.
+**	A file whose description is this marker was written by the autosave.
+*/
+static char const* const AUTOSAVE_DESCR = "Autosave (auto)";
+static char const* const AUTOSAVE_TAG = "Autosave (auto)\r\n";
+
+/*
+**	The slot this mission's autosave has claimed, or -1. Later autosaves of the same mission
+**	reuse it, after checking that the file there is still the autosave's own.
+*/
+static int Autosave_Owned_Slot = -1;
+
+static void Auto_Save_Reset(void)
+{
+    Autosave_Owned_Slot = -1;
+}
+
+/*
+**	Returns whether the autosave may write slot 'id': the slot must be free, or its file must
+**	be an autosave written earlier. Save_Game() writes a relative name to Paths.User_Path()
+**	through CDFileClass, so check exactly that file and not one in the working directory.
+**	Only a definite "file does not exist" counts as free; any other failure might be a user's
+**	save that cannot be read, so the slot is refused instead of overwritten.
+*/
 static bool Autosave_Slot_Allowed(int id)
 {
     char name[_MAX_FNAME + _MAX_EXT];
     sprintf(name, "SAVEGAME.%03d", id);
-    FILE* file = fopen(name, "rb");
+    std::string const path = Paths.Concatenate_Paths(Paths.User_Path(), name);
+
+    errno = 0;
+    FILE* file = fopen(path.c_str(), "rb");
     if (file == NULL) {
-        return (true);
+        return (errno == ENOENT);
     }
-    char buf[16];
+
+    char buf[64];
     size_t got = fread(buf, 1, sizeof(buf), file);
     fclose(file);
-    /*
-    **	Save_Game writes the description followed by CR/LF at the start of the file.
-    */
-    return (got >= 10 && memcmp(buf, "Autosave\r\n", 10) == 0);
+    size_t const tag_len = sizeof(AUTOSAVE_TAG) - 1;
+    return (got >= tag_len && memcmp(buf, AUTOSAVE_TAG, tag_len) == 0);
 }
 
 static int Autosave_Slot(void)
 {
+    if (Autosave_Owned_Slot >= AUTOSAVE_SLOT_LAST && Autosave_Owned_Slot <= AUTOSAVE_SLOT_FIRST
+        && Autosave_Slot_Allowed(Autosave_Owned_Slot)) {
+        return (Autosave_Owned_Slot);
+    }
+    Autosave_Owned_Slot = -1;
     for (int id = AUTOSAVE_SLOT_FIRST; id >= AUTOSAVE_SLOT_LAST; id--) {
         if (Autosave_Slot_Allowed(id)) {
+            Autosave_Owned_Slot = id;
             return (id);
         }
     }
@@ -744,7 +781,11 @@ void Keyboard_Process(KeyNumType& input)
 
                 bool is_deployer = (unit != NULL && *unit == UNIT_MCV);
                 if (Settings.Options.ExtendedControls && unit != NULL && unit->IsActive && !is_deployer) {
-                    is_deployer = (unit->Deploy_Action() == ACTION_SELF);
+                    is_deployer = (*unit == UNIT_MINELAYER
+#ifdef FIXIT_CSII
+                                   || *unit == UNIT_CHRONOTANK || *unit == UNIT_MAD
+#endif
+                    );
                 }
                 if (unit != NULL && !unit->IsInLimbo && unit->House == PlayerPtr && is_deployer) {
                     Unselect_All();
@@ -2145,8 +2186,8 @@ bool Main_Loop()
     **	itself runs outside the main loop, as a special dialog, and only in a single player
     **	mission that is really being played.
     */
-    if (Options.AutoSave && Session.Type == GAME_NORMAL && !Session.Play && PlayerPtr != NULL
-        && SpecialDialog == SDLG_NONE) {
+    if (Options.AutoSave && Session.Type == GAME_NORMAL && !Session.Play && !Session.Attract
+        && !Spawner.IsActive && PlayerPtr != NULL && SpecialDialog == SDLG_NONE) {
         int interval = Options.AutoSaveInterval * 15; // The game runs at 15 frames per second.
         if (interval > 0 && Frame > 0 && (Frame % interval) == 0) {
             SpecialDialog = SDLG_AUTO_SAVE;
@@ -4701,7 +4742,7 @@ int Owner_From_Name(char const* text)
  *=============================================================================================*/
 void Shake_The_Screen(int shakes, HousesType house)
 {
-    if (Spawner.IsNoScreenShake) {
+    if (Spawner.IsNoScreenShake || (Session.Type == GAME_NORMAL && Rule.MissionPorts.NoScreenShake)) {
         return;
     }
 

@@ -28,20 +28,34 @@ Tracks the assigned classic RedAlert1-NG ports in this worktree, by ID.
   When no, the join dialog and skirmish dialog list exactly the original
   `HOUSE_USSR..HOUSE_FRANCE` with `HOUSE_USSR` index base; when yes they list
   `HOUSE_SPAIN..HOUSE_TURKEY` with `HOUSE_SPAIN` base (`redalert/netdlg.cpp`,
-  `redalert/nulldlg.cpp`, all index conversions updated). The LAN lobby already validates and
-  transmits its 8 country values unchanged. Not verified in a running game.
-- **P013 Aftermath notice in the LAN lobby**: `Net_Join_Dialog` now posts a message for the
-  host stating whether Aftermath is enabled or disabled for the session
-  (`redalert/netdlg.cpp`, uses `Is_Aftermath_Installed()`).
+  `redalert/nulldlg.cpp`, all index conversions updated). The active join/lobby dialog
+  (`Net_Join_Dialog`) and the active skirmish dialog (`redalert/nulldlg.cpp`) were checked:
+  both enum ranges are contiguous and the button indices stay in range. The LAN lobby
+  validates and transmits its 8 country values unchanged. The host lobby and skirmish
+  default AI count is clamped to leave room for the human player. Not verified in a
+  running game.
+- **P013 Aftermath notice in the LAN lobby (opt-in)**: the active host LAN lobby
+  (`Net_New_Dialog`) posts a message stating whether Aftermath is enabled or disabled for the
+  session, only when `[MultiplayerDefaults] ShowAftermathStatus=yes` (default **no**)
+  (`redalert/netdlg.cpp`, `redalert/rules.cpp`; uses `Is_Aftermath_Installed()`). The default
+  UI is unchanged and the notice is not shown in the join dialog.
 - **P080 `[MultiplayerDefaults]` additions**: `RulesClass::NetworkPorts` (nested
   `NetworkOptions`) fields, default-initialised, read in `RulesClass::MPlayer` with current
   values as fallback and restored by `RulesClass::Reset` (whole-object restore):
   `AIPlayers`, `AIDifficulty` (used for the lobby `AIDifficulty` line, clamped 0..2),
   `TechLevel` (`-1` sentinel = do not touch the existing `BuildLevel`; otherwise clamped
   1..`MPLAYER_BUILD_LEVEL_MAX`), `UnitCount` (`-1` sentinel = original midpoint formula;
-  otherwise clamped to `CountMin..CountMax`). `AIPlayers` is clamped to 0..`Rule.MaxPlayers`.
+  otherwise clamped to `CountMin..CountMax`), `ShowAftermathStatus` (default **no**).
+  `AIPlayers` is clamped to leave a human slot: `Rule.MaxPlayers - 1` in skirmish and the
+  host lobby's `Rule.MaxPlayers - Session.Players.Count()` in the LAN lobby.
   Applied in `redalert/netdlg.cpp`, `redalert/nulldlg.cpp`, `redalert/lobby.cpp`.
   Default rules produce the original behaviour.
+- **P078 Spawner options in missions (opt-in)**: `[General]` of `rules.ini` or a map reads
+  `NoScreenShake`, `BuildOffAlly` and `SuperTeslaFix`, all default **no**
+  (`Rule.MissionPorts`). In single-player missions (`Session.Type == GAME_NORMAL`) they are
+  used as a fallback to the existing `spawn.ini` `[Settings]` values in
+  `redalert/conquer.cpp`, `redalert/spawner.cpp` and `redalert/combat.cpp`; other games keep
+  using `spawn.ini` only.
 
 ## Not implemented
 - **P007** `spawn.ini` `TechCenterBugFix` / `SouthAdvantageFix`: not read, game logic missing.
@@ -49,8 +63,6 @@ Tracks the assigned classic RedAlert1-NG ports in this worktree, by ID.
   private data was created).
 - **P026** Removing private addresses from `spawn.ini`: not implemented; `Shareable_Settings()`
   masks `Ip` as `0.0.0.0` in shared settings, the user's file is not rewritten.
-- **P078** Spawner options in missions: `NoScreenShake` and `BuildOffAlly` are read only from
-  `spawn.ini` `[Settings]`; rules/map fallback and the Tesla option are not implemented.
 - **P084** True Gray and Dirty Green colors: not implemented.
 
 ## Verification

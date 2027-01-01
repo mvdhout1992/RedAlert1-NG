@@ -90,16 +90,29 @@ AutoSave=no
 AutoSaveInterval=30
 ```
 
-When `AutoSave=yes`, a single-player mission (`Session.Type == GAME_NORMAL`, not a replay
-or attract mode) is saved every `AutoSaveInterval` seconds (clamped 1..3600), counted as
-`interval * 15` game frames. The save runs in the outer special-dialog path like Quick Save
-(`SDLG_AUTO_SAVE` / `Auto_Save()` in `redalert/conquer.cpp`), outside the main loop. Save
-files are named `SAVEGAME.%03d`. The autosave scans slots 998 down to 900 and only uses a
-slot that is free or whose file starts with the "Autosave" description that `Save_Game`
-writes for it, so an existing user save is never overwritten even if it already has one of
-those numbers; if every candidate slot holds a user save, the autosave is skipped. Quick
-Save uses slot 999 and the save dialogs hand out slots from 0. Default is off, so classic
-behaviour is unchanged.
+When `AutoSave=yes`, a single-player mission is saved every `AutoSaveInterval` seconds
+(clamped 1..3600), counted as `interval * 15` game frames on the shared `Frame` counter.
+It only runs when `Session.Type == GAME_NORMAL`, not in playback or attract mode
+(`!Session.Play && !Session.Attract`), not driven by `spawn.ini` (`!Spawner.IsActive`) and
+with a live player (`PlayerPtr != NULL`, `GameActive`). The save itself runs in the outer
+special-dialog path like Quick Save (`SDLG_AUTO_SAVE` / `Auto_Save()` in
+`redalert/conquer.cpp`), outside the main loop. Save files are named `SAVEGAME.%03d` and
+are written by the unchanged `Save_Game()` path, so the save layout is the same as any
+other save.
+
+The autosave uses slots 998 down to 900; Quick Save uses 999 and the save dialogs hand out
+slots from 0. It checks the file in `Paths.User_Path()` (the folder `Save_Game` writes to
+through `CDFileClass`), not the working directory. A slot is usable only if that file does
+not exist (a failed open counts as free only for `ENOENT`; any other open or read error
+counts as occupied) or if it starts with the autosave's own description
+`"Autosave (auto)\r\n"`. That marker contains parentheses, which the save dialog's edit
+gadget (letters, digits and spaces only) cannot produce, so a user save is never mistaken
+for an autosave and an existing user save is never overwritten, even in slots 900..998.
+The first autosave of a mission claims the highest usable slot and later autosaves of the
+same mission reuse that slot, re-checking the marker first; if the user has replaced or
+changed the file, it is no longer taken as the autosave's and the autosave claims another
+usable slot. The claimed slot is forgotten when the mission ends. If no slot is usable,
+the autosave is skipped silently. Default is off, so classic behaviour is unchanged.
 
 Limitation (partial): the "writing to memory first" speed-up of the original patch is not
 implemented; autosave writes through the normal `Save_Game` path. No save layout changes.
@@ -152,7 +165,7 @@ JUNGLE, BARREN, CAVE) were already in the tree.
 - `redalert/infantry.cpp` — engineer capture cursor and at-any-strength capture of passive Oil Pumps when `OilPumps=yes`.
 - `redalert/options.h`, `redalert/options.cpp` — `RightDragScroll`, `AutoSave`, `AutoSaveInterval` in `redalert.ini` (`OptionsClass` is local settings only, never saved in a save game).
 - `redalert/display.cpp` — right-drag scrolling with file-static state (`display.h` untouched).
-- `redalert/defines.h`, `redalert/conquer.cpp` — `SDLG_AUTO_SAVE`, autosave slot 998, `Auto_Save()`.
+- `redalert/defines.h`, `redalert/conquer.cpp` — `SDLG_AUTO_SAVE`, autosave slots 900..998, `Auto_Save()`, `Auto_Save_Reset()`.
 - `redalert/defines.h`, `redalert/const.cpp` — `Custom1`..`Custom4` theaters.
 - `common/ini.h` — `MAX_LINE_LENGTH` 1024.
 - `docs/ports-extras.md` — this file.
@@ -177,9 +190,13 @@ Manual tests for the integrated build (`vanillara -MINIMIZED -NOAUDIO -NOINTRO -
 3. P019: add `[General] OilPumps=yes` in a map's rules; capture an Oil Pump with an engineer
    at full health for +1000, then +50 every 75 frames per pump; capture again, no second bonus.
 4. P027: set `AutoSave=yes` in `redalert.ini`, play a campaign mission for 30 s; check that
-   an autosave `SAVEGAME.998` appears, and that a save in slot 1 and the quick save (999)
-   are untouched. Put a normal user save named `SAVEGAME.998` there first and check it is
-   kept and the autosave uses 997 instead.
+   an autosave `SAVEGAME.998` appears in `Paths.User_Path()` (and not in the game's working
+   directory), that a save in slot 1 and the quick save (999) are untouched, and that the
+   next autosave rewrites 998 instead of using another slot. Put a normal user save named
+   `SAVEGAME.998` there first and check it is kept and the autosave uses 997 instead; while
+   the mission runs, replace the autosave file with a user save and check the next autosave
+   leaves it alone and claims another slot. Turn `AutoSave` off (the default) and check no
+   autosave file appears, including in a spawn.ini game and in replay/attract playback.
 5. P031: set `RightDragScroll=yes`; hold right button and drag on the battlefield (map
    scrolls with the pointer at any zoom); a plain right click still cancels/clears. With the
    option off (default), right click cancels/clears on press exactly as before.

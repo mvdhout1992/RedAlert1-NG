@@ -735,7 +735,9 @@ bool SpawnerClass::Has_Observer_Radar(HouseClass const* house) const
 
 bool SpawnerClass::Can_Build_Off(HousesType house, HouseClass const* other) const
 {
-    return other->Class->House == house || (IsBuildOffAlly && other->Is_Ally(house));
+    return other->Class->House == house
+           || ((IsBuildOffAlly || (Session.Type == GAME_NORMAL && Rule.MissionPorts.BuildOffAlly))
+               && other->Is_Ally(house));
 }
 
 bool SpawnerClass::Is_Tracking_Statistics() const

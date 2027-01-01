@@ -240,7 +240,9 @@ void Explosion_Damage(COORDINATE coord, int strength, TechnoClass* source, Warhe
                 ** The target can be infantry that stands on a small building. The building should still take the
                 ** full damage of a shot at its own cell.
                 */
-                if (Spawner.IsSuperTeslaFix && object->What_Am_I() == RTTI_BUILDING) {
+                if ((Spawner.IsSuperTeslaFix
+                     || (Session.Type == GAME_NORMAL && Rule.MissionPorts.SuperTeslaFix))
+                    && object->What_Am_I() == RTTI_BUILDING) {
                     switch (((BuildingClass*)object)->Class->Type) {
                     /*
                     ** The tesla coil graphic is two cells high, but it only occupies the bottom one.

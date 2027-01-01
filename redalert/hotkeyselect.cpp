@@ -529,6 +529,7 @@ void Hotkey_Clear(void)
     Beacon_Clear();
     Plan_Clear();
     CheerUsed = false;
+    Hotkey_Clear_Building();
 }
 
 /*

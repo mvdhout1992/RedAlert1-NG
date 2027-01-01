@@ -158,6 +158,18 @@ public:
 
     WorldOptions WorldPorts;
 
+    /*
+    **	P078: spawner options for single-player missions, read from [General] of rules.ini or a map.
+    **	All off by default; spawn.ini [Settings] still enables them for other games.
+    */
+    struct MissionOptions
+    {
+        bool NoScreenShake = false;
+        bool BuildOffAlly = false;
+        bool SuperTeslaFix = false;
+    };
+    MissionOptions MissionPorts;
+
     void Save_Defaults(void);
     void Reset(void);
     void Load_Changed_Artwork(void);
@@ -525,6 +537,7 @@ public:
         int MPDefaultTechLevel = -1;
         int MPDefaultUnitCount = -1;
         bool ExtendedCountries = false;
+        bool ShowAftermathStatus = false;
     };
     NetworkOptions NetworkPorts;
 

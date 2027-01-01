@@ -1060,10 +1060,6 @@ static int Net_Join_Dialog(void)
                               NULL,
                               '_',
                               d_message2_w);
-    Session.Messages.Add_Message(NULL, 0,
-                                 Is_Aftermath_Installed() ? "Aftermath is enabled for this session."
-                                                          : "Aftermath is disabled for this session.",
-                                 PCOLOR_BROWN, TPF_TEXT, 1200);
     Session.WWChat = 0;
 
     lastclick_timer = 0;
@@ -3631,7 +3627,8 @@ static int Net_New_Dialog(void)
         Session.Options.Bases = Rule.IsMPBasesOn;      // init scenario parameters
         Session.Options.Tiberium = Rule.IsMPTiberiumGrow;
         Session.Options.Goodies = Rule.IsMPCrates;
-        Session.Options.AIPlayers = min(max(Rule.NetworkPorts.MPDefaultAIPlayers, 0), Rule.MaxPlayers);
+        Session.Options.AIPlayers =
+            min(max(Rule.NetworkPorts.MPDefaultAIPlayers, 0), max(Rule.MaxPlayers - 1, 0));
         if (Rule.NetworkPorts.MPDefaultUnitCount >= 0) {
             Session.Options.UnitCount = min(max(Rule.NetworkPorts.MPDefaultUnitCount, (int)SessionClass::CountMin[Session.Options.Bases]), (int)SessionClass::CountMax[Session.Options.Bases]);
         } else {
@@ -3761,6 +3758,12 @@ static int Net_New_Dialog(void)
                               NULL,
                               '_',
                               d_message_w);
+    if (Rule.NetworkPorts.ShowAftermathStatus) {
+        Session.Messages.Add_Message(NULL, 0,
+                                     Is_Aftermath_Installed() ? "Aftermath is enabled for this session."
+                                                              : "Aftermath is disabled for this session.",
+                                     PCOLOR_BROWN, TPF_TEXT, 1200);
+    }
 
     //------------------------------------------------------------------------
     //	Init the version-clipping system
@@ -3801,7 +3804,11 @@ static int Net_New_Dialog(void)
     //
     // Now init the max range of the AI players slider.
     //
-    aiplayersgauge.Set_Maximum(Rule.MaxPlayers - Session.Players.Count());
+    int const max_ai = max(Rule.MaxPlayers - Session.Players.Count(), 0);
+    aiplayersgauge.Set_Maximum(max_ai);
+    if (Session.Options.AIPlayers > max_ai) {
+        Session.Options.AIPlayers = max_ai;
+    }
     aiplayersgauge.Set_Value(Session.Options.AIPlayers);
 
     //------------------------------------------------------------------------

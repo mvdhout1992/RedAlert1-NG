@@ -1647,7 +1647,8 @@ int Com_Scenario_Dialog(bool skirmish)
         Session.Options.Bases = Rule.IsMPBasesOn;      // init scenario parameters
         Session.Options.Tiberium = Rule.IsMPTiberiumGrow;
         Session.Options.Goodies = Rule.IsMPCrates;
-        Session.Options.AIPlayers = min(max(Rule.NetworkPorts.MPDefaultAIPlayers, 0), Rule.MaxPlayers);
+        Session.Options.AIPlayers =
+            min(max(Rule.NetworkPorts.MPDefaultAIPlayers, 0), max(Rule.MaxPlayers - 1, 0));
         Special.IsShadowGrow = Rule.IsMPShadowGrow;
         if (Rule.NetworkPorts.MPDefaultUnitCount >= 0) {
             Session.Options.UnitCount = min(max(Rule.NetworkPorts.MPDefaultUnitCount, (int)SessionClass::CountMin[Session.Options.Bases]), (int)SessionClass::CountMax[Session.Options.Bases]);

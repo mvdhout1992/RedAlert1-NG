@@ -458,6 +458,13 @@ bool RulesClass::General(CCINIClass& ini)
     WorldPorts.IsFixLandedHeliCargoEject = ini.Get_Bool(GENERAL, "FixLandedHeliCargoEject", WorldPorts.IsFixLandedHeliCargoEject);
 
     /*
+    **	P078: opt-in spawner options for single-player missions.
+    */
+    MissionPorts.NoScreenShake = ini.Get_Bool(GENERAL, "NoScreenShake", MissionPorts.NoScreenShake);
+    MissionPorts.BuildOffAlly = ini.Get_Bool(GENERAL, "BuildOffAlly", MissionPorts.BuildOffAlly);
+    MissionPorts.SuperTeslaFix = ini.Get_Bool(GENERAL, "SuperTeslaFix", MissionPorts.SuperTeslaFix);
+
+    /*
     ** RedAlert1-NG port controls. Existing values are the fallback so layered rule files
     ** and maps override each other as usual.
     */
@@ -693,6 +700,7 @@ bool RulesClass::MPlayer(CCINIClass& ini)
         NetworkPorts.MPDefaultTechLevel = ini.Get_Int(MPLAYER, "TechLevel", NetworkPorts.MPDefaultTechLevel);
         NetworkPorts.MPDefaultUnitCount = ini.Get_Int(MPLAYER, "UnitCount", NetworkPorts.MPDefaultUnitCount);
         NetworkPorts.ExtendedCountries = ini.Get_Bool(MPLAYER, "ExtendedCountries", NetworkPorts.ExtendedCountries);
+        NetworkPorts.ShowAftermathStatus = ini.Get_Bool(MPLAYER, "ShowAftermathStatus", NetworkPorts.ShowAftermathStatus);
         return (true);
     }
     return (false);

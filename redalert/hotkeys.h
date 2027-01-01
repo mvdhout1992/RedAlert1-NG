@@ -46,6 +46,7 @@ void Hotkey_Deploy(void);
 void Hotkey_Place_Building(void);
 void Hotkey_Repeat_Building(void);
 void Hotkey_Note_Building(int id);
+void Hotkey_Clear_Building(void);
 void Hotkey_Cheer(void);
 void Hotkey_Cheer_Execute(HouseClass* house);
 void Hotkey_Detach(TARGET target, bool all);

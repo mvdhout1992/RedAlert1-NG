@@ -19,10 +19,10 @@ P100-P107. Default gameplay, input and simulation are unchanged.
 
 | ID | Status | Implementation |
 | --- | --- | --- |
-| P029 | Done | `KeyPlaceBuilding` hotkey starts placement of the completed building in the building factory (`Hotkey_Place_Building`). |
-| P049 | Done | Home/Base also finds mod construction yards (`Class->ToBuild == RTTI_BUILDINGTYPE`) and deployable units (`Deploy_Action() == ACTION_SELF`). Local, `ExtendedControls`. |
+| P029 | Done | `KeyPlaceBuilding` hotkey starts placement of the completed building in the building factory (`Hotkey_Place_Building`). Blocked for spectators/replay viewers by `HotkeyTable`. |
+| P049 | Done | Home/Base also finds mod construction yards (`Class->ToBuild == RTTI_BUILDINGTYPE`) and actual deployable unit types (MCV, Mine Layer, Chrono Tank, MAD Tank) instead of `Deploy_Action() == ACTION_SELF`. Local, `ExtendedControls`. |
 | P081 | Done | Up at the first list line wraps to the last in `ListClass` and `TListClass` when `ExtendedControls`. |
-| P087 | Done | `KeyRepeatBuilding` repeats the last building whose sidebar production was started (`Hotkey_Repeat_Building`). |
+| P087 | Done | `KeyRepeatBuilding` repeats the last building whose sidebar production was started (`Hotkey_Repeat_Building`), only while that building is still in the sidebar. `LastBuildingID` is cleared on scenario clear/load/start. Blocked for spectators/replay viewers by `HotkeyTable`. |
 | P088 | Done | Mouse wheel over a sidebar strip scrolls only that column (`SidebarClass::Column_At_Mouse`). |
 | P089 | Done | Repair/Sell controls and hotkeys cancel pending building placement before toggling their mode. |
 | P090 | Done | `ControlsSellWallsWithoutBuildings`: Sell mode is available with owned walls and no buildings, and is not auto-cancelled when buildings are gone. |
@@ -67,4 +67,7 @@ P100-P107. Default gameplay, input and simulation are unchanged.
 - P100 deploy-all targets deployable units that implement the existing `ACTION_SELF`
   path; mixed selections only deploy the members whose `Deploy_Action()` returns
   `ACTION_SELF`.
-- P029/P087 only track buildings started from the sidebar in the current session.
+- P029/P087 only track buildings started from the sidebar since the last scenario
+  clear/load/start; repeat is ignored when the building type is no longer in the sidebar.
+- Local options `[Options] ExtendedControls` and the new hotkeys default off (`no` /
+  `KN_NONE`); all `Controls*` rules default `no`.
