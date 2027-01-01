@@ -22,7 +22,7 @@ SettingsClass::SettingsClass()
     Options.LagWarningTime = 114;
     Options.LagWarningDuration = 3000;
     Options.PlayEnglishIntro = true;
-    Options.ShowAllMusic = true;
+    Options.ShowAllMusic = false;
     Options.GameLanguage = 1;
     Options.UseSmallInfantry = false;
     Options.UseBetaTeslaTank = false;

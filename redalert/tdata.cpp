@@ -601,18 +601,26 @@ void TerrainTypeClass::Init(TheaterType theater)
             **	it isn't loaded in this routine, it shouldn't exist at all.
             */
             ((void const*&)terrain.ImageData) = NULL;
+            if (terrain.RadarIcon != NULL) {
+                delete[] (char*)terrain.RadarIcon;
+                ((void const*&)terrain.RadarIcon) = NULL;
+            }
 
             /*
-            **	Load in the appropriate object shape data, if this theater has it.
+            **	Load in the appropriate object shape data, if this theater has it. The original
+            **	theaters keep their legacy masks; the extra theaters use every shape that exists.
             */
-            _makepath(fullname, NULL, NULL, terrain.IniName, Theaters[theater].Suffix);
-            ((void const*&)terrain.ImageData) = MFCD::Retrieve(fullname);
+            if (Is_Extra_Theater(theater) || (terrain.Theater & (1 << theater))) {
+                _makepath(fullname, NULL, NULL, terrain.IniName, Theaters[theater].Suffix);
+                void const* ptr = MFCD::Retrieve(fullname);
+                ((void const*&)terrain.ImageData) = ptr;
 
-            IsTheaterShape = true; // Let Build_Frame know that this is a theater specific shape
-            if (terrain.RadarIcon != NULL)
-                delete[](char*) terrain.RadarIcon;
-            ((void const*&)terrain.RadarIcon) = Get_Radar_Icon(terrain.Get_Image_Data(), 0, 1, 3);
-            IsTheaterShape = false;
+                if (ptr != NULL) {
+                    IsTheaterShape = true; // Let Build_Frame know that this is a theater specific shape
+                    ((void const*&)terrain.RadarIcon) = Get_Radar_Icon(terrain.Get_Image_Data(), 0, 1, 3);
+                    IsTheaterShape = false;
+                }
+            }
         }
     }
 }
