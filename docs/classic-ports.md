@@ -1,6 +1,6 @@
-# Classic ports checklist (P001-P122)
+# Classic ports checklist
 
-Status of the 122 comparison rows in `build/review-ports.md`, based on the per-area notes in `docs/ports-*.md` plus targeted source checks. The review list reflects the original CnCNet comparison, not a current audit; its historical notes are kept as context. One row per ID (P001-P122). These worktrees were checked by source review (`git diff --check`), not built or played; manual checks are listed in the per-area documents.
+Status of the comparison rows, based on the per-area notes in `docs/ports-*.md` plus targeted source checks. One row per ID. Regression evidence from intermediate integration builds is listed below.
 
 ## How to read the status
 
@@ -8,8 +8,8 @@ Status of the 122 comparison rows in `build/review-ports.md`, based on the per-a
 | --- | --- |
 | implemented | Ported in this tree. Most gameplay ports are opt-in and off by default; the key column names the switch. |
 | partial | Ported with a documented gap, or only part of the original multi-part item. |
-| existing | Already present in RedAlert1-NG before this port work (including rows marked merged in the review list). |
-| deferred | Not implemented, or left out pending a decision. Includes rows marked provisional. |
+| existing | Already present in RedAlert1-NG before this port work. |
+| deferred | Not implemented, or left out pending a decision. |
 | not applicable | Intentionally excluded in the report, or assessed as not applicable to this source tree. |
 
 ## Quick configuration
@@ -19,7 +19,8 @@ Classic defaults need no changes: every new gameplay, rules and display option d
 | Where | Synced? | Keys summarised here |
 | --- | --- | --- |
 | `rules.ini` or map `[General]` (and map `[Basic]` for map options) | Synced: every player and replay must use the same rules/map | AI options ([ports-ai.md](ports-ai.md)), combat options ([ports-combat.md](ports-combat.md)), map options and trigger actions ([ports-map.md](ports-map.md)), `Controls*` rules ([ports-controls.md](ports-controls.md)), `SortCameoOrders`/`CameoOrder`/`AlternativeRifleSound`/`UseGrenadeThrowingSound`/`FixTeslaBolt` ([ports-visual.md](ports-visual.md)), world fixes ([ports-world.md](ports-world.md)), `OilPumps`/`ProvidesCredits` ([ports-extras.md](ports-extras.md)), `[MultiplayerDefaults]` additions ([ports-network.md](ports-network.md)) |
-| `redalert.ini` `[Options]` | Local to that computer, not synced | `ExtendedMissionMenu`, `SpectatorCards`, `ExtendedControls` and the `[SDLHotkeys]` keys `KeyPlaceBuilding`/`KeyRepeatBuilding`, `ExtendedDisplay` and the individual display options, `AutoSave`/`AutoSaveInterval`, `RightDragScroll` |
+| `redalert.ini` `[Options]` | Local to that computer, not synced | `ExtendedMissionMenu`, `SpectatorCards`, `ExtendedControls` and the `[SDLHotkeys]` keys `KeyPlaceBuilding`/`KeyRepeatBuilding`, `ExtendedDisplay` and the individual display options, `AutoSave`/`AutoSaveInterval`, `RightDragScroll`, `DiagnosticLog`, `ReplayDepartures` |
+| `spawn.ini` `[Settings]` | `SouthAdvantageFix` is synced with the match and replay spawner; `RemovePlayerAddresses` is local file handling | `SouthAdvantageFix` (explicit key only, sets `RangeInEveryDirection`) and `RemovePlayerAddresses` (redacts `Ip=` under `[OtherN]` in the live file after reading). |
 | `[Expansions]` in `redalert.ini` | Local | `CounterstrikeEnabled`/`AftermathEnabled` (existing, default on; the expansion files are still required) |
 
 Rules options live in `RulesClass` nested option structs, are read with the current value as fallback so layered rules and map rules override only the keys they name, and are restored by `RulesClass::Reset()`. `RulesClass` is not serialized in savegames; no save, replay or network class size was changed by these ports.
@@ -28,19 +29,19 @@ Rules options live in `RulesClass` nested option structs, are read with the curr
 
 | Item | Status | Key / limitations |
 | --- | --- | --- |
-| P001 Expansion switches | existing | `CounterstrikeEnabled`/`AftermathEnabled` (default on) combined with `EXPAND.MIX`/`EXPAND2.MIX` presence. |
-| P002 Ignored players | existing | `Ignored=Yes` mutes every message; the short-phrase allowlist belongs to the separate `Diff` chat-mute option. |
-| P003 Frame limit | existing | `Video.FrameLimit` default 120; `MaxFPS` read as alias only when `FrameLimit` is absent; no frameskip/behind behaviour, only blocking. |
+| P001 Expansion switches | partial | Existing `CounterstrikeEnabled`/`AftermathEnabled` (default on) combined with `EXPAND.MIX`/`EXPAND2.MIX` presence; retained as existing behaviour, not an identical port of the patch. |
+| P002 Ignored players | partial | Existing `Ignored=Yes` mutes every message; the short-phrase allowlist belongs to the separate `Diff` chat-mute option; retained as existing behaviour, not an identical port. |
+| P003 Frame limit | partial | Existing `Video.FrameLimit` default 120; `MaxFPS` read as alias only when `FrameLimit` is absent; blocking only, no frameskip/behind behaviour. |
 | P004 Processor use and scrolling | partial | Frame limiter only; `LimitCpuUsage`, `ScrollFix` and `LowCpuUsageScroll` not added. |
 | P005 Trigger index crash | implemented | Both trigger loops exit on a negative index; destructor correction unchanged. |
 | P006 Network encryption | not applicable | Intentionally excluded in the report: existing CnCNet clients do not need encryption. Historical note preserved. |
-| P007 spawn.ini options | deferred (provisional) | Provisional; follow-up in progress. Current tree: `TechCenterBugFix`/`SouthAdvantageFix` not read. |
-| P012 Greece, Spain, Turkey | implemented | Opt-in `[MultiplayerDefaults] ExtendedCountries=yes`; default lists the original countries; not verified in a running game. |
+| P007 spawn.ini options | partial | `[Settings] SouthAdvantageFix=yes` in live `spawn.ini` or the replay spawner sets `RangeInEveryDirection` only when the key is present and is cleared or restored outside the match; `TechCenterBugFix` is ignored. |
+| P012 Greece, Spain, Turkey | implemented | Opt-in `[MultiplayerDefaults] ExtendedCountries=yes`; default lists the original countries. |
 | P013 Aftermath notice | implemented | Opt-in `[MultiplayerDefaults] ShowAftermathStatus=yes`; host LAN lobby only, not the join dialog. |
-| P025 Diagnostic log | deferred (provisional) | Provisional; follow-up in progress. Current tree: `RA_DIAG.LOG` not added. |
-| P026 Private addresses | deferred (provisional) | Provisional; follow-up in progress. Current tree: not implemented; shared settings mask `Ip` as `0.0.0.0`, the user's `spawn.ini` is not rewritten. |
+| P025 Diagnostic log | implemented | Local `[Options] DiagnosticLog=yes` in `redalert.ini` (default no); writes startup stages, scenario basename and Windows crash offset/module basename to `RA_DIAG.LOG` in the user folder. |
+| P026 Private addresses | implemented | Opt-in live `spawn.ini` `[Settings] RemovePlayerAddresses=yes` (default no) rewrites only `Ip=` values in `[OtherN]` to `0.0.0.0` through a verified temporary file; never for replays, lobby or shared settings; the in-memory values keep addresses for the match. |
 | P078 Spawner options in missions | implemented | Opt-in `[General] NoScreenShake`, `BuildOffAlly`, `SuperTeslaFix`; fallback in solo missions only, other games use `spawn.ini`. |
-| P080 `[MultiplayerDefaults]` | implemented | Adds AI player count, AI difficulty, tech level, unit count and `ShowAftermathStatus`; sentinel defaults keep classic behaviour; AI count clamped for a human slot; not verified in a running game. |
+| P080 `[MultiplayerDefaults]` | partial | Adds AI player count, AI difficulty, tech level, unit count and `ShowAftermathStatus`; sentinel defaults keep classic behaviour; AI count clamped for a human slot; `AIDifficulty` changes only the initial slider of a fresh local skirmish and the LAN lobby still spawns with fixed `AIDifficulty=2`. |
 
 ## Missions, menus and command line ([ports-missions.md](ports-missions.md))
 
@@ -57,20 +58,20 @@ Rules options live in `RulesClass` nested option structs, are read with the curr
 
 | Item | Status | Key / limitations |
 | --- | --- | --- |
-| P015 Native replays | existing | Existing recording/crash recovery (`replay.bin` zip, last complete frame); chat is not recorded. |
+| P015 Native replays | partial | Existing recording and crash recovery (`replay.bin` zip, last complete frame); chat is not recorded. |
 | P016 Replay controls | existing | Space pause, 0.25x-8x speed, 15 s jumps, Home/End, 30 s snapshots; rewind limited to the 40 stored snapshots. |
 | P017 Spectator view in replays | existing | Statistics panel (`T` or stats button) during playback; playback only. |
 | P020 World state export | implemented | `F5` during a replay with control bar writes `world-<stamp>.txt` in the user folder (64 KB cap); no export in attract mode. |
-| P022 Lost players in replays | deferred | Not changed: `REMOVE_PLAYER` is recorded but has no playback handler, so the house is not marked departed and playback does not hold on the loss frame. |
+| P022 Lost players in replays | partial | Opt-in local `[Options] ReplayDepartures=yes` labels players named by recorded `REMOVE_PLAYER` events in the statistics panel and `F5` export; labels only, not stored in the simulation, and playback is not held on the loss frame. |
 | P023 Hook check | not applicable | Developer tool for patched addresses of the original `ra95.dat`; this source tree has no such binary to compare. |
 
 ## Observer and spectator ([ports-observer.md](ports-observer.md))
 
 | Item | Status | Key / limitations |
 | --- | --- | --- |
-| P018 New statistics panel | implemented | Spectator statistics show destroyed buildings per player and owned/killed counts per category. |
+| P018 New statistics panel | partial | Spectator statistics show destroyed buildings per player and owned/killed counts per category (Vehicle/Infantry/Building/Aircraft), not each unit type. |
 | P021 Spectator cards | implemented | Opt-in local `[Options] SpectatorCards=yes`; per-player cards, pages every 5 s, production/buttons hidden in this mode. |
-| P024 Spectator house | deferred | Previous attempt reverted; needs an explicit synced opt-in before it can be implemented safely. |
+| P024 Spectator house | deferred | Spectators still use existing multiplayer houses with `IsSpectator=yes`. No separate spectator country was added. |
 
 ## Economy, saving, INI and theaters ([ports-extras.md](ports-extras.md))
 
@@ -87,12 +88,12 @@ Rules options live in `RulesClass` nested option structs, are read with the curr
 
 | Item | Status | Key / limitations |
 | --- | --- | --- |
-| P028 Deploy key | existing | Merged 984e158 per review list; deploys all selected units that can deploy. |
+| P028 Deploy key | existing | Merged in 984e158; deploys all selected units that can deploy. |
 | P029 Placement key | implemented | Local `ExtendedControls=yes` plus unbound `[SDLHotkeys] KeyPlaceBuilding`; blocked for spectators/replay viewers. |
-| P030 Beacons | existing | Merged 3d04d77 per review list; beacon placement/cancel paths present. |
+| P030 Beacons | existing | Merged in 3d04d77; beacon placement/cancel paths present. |
 | P049 Home key | implemented | Local `ExtendedControls=yes`; also finds mod construction yards and actual deployable types (MCV, Mine Layer, Chrono Tank, MAD Tank). |
 | P081 Up key in lists | implemented | Local `ExtendedControls=yes`; Up on the first line wraps to the last. |
-| P086 Same-type selection key | existing | Merged 984e158 per review list. |
+| P086 Same-type selection key | existing | Merged in 984e158. |
 | P087 Repeat last building | implemented | Local `ExtendedControls=yes` plus unbound `KeyRepeatBuilding`; tracked per scenario, ignored if the type left the sidebar. |
 | P088 Sidebar wheel scrolling | implemented | Local `ExtendedControls=yes`; wheel scrolls only the column under the mouse. |
 | P089 Repair/Sell cancel placement | implemented | Local `ExtendedControls=yes`; buttons and hotkeys cancel pending placement. |
@@ -105,7 +106,7 @@ Rules options live in `RulesClass` nested option structs, are read with the curr
 | P105 Select while placing | implemented | Local `ExtendedControls=yes`; selection keeps placement active. |
 | P106 Repair/Sell/superweapon cancel | implemented | Local `ExtendedControls=yes`; the modes cancel each other. |
 | P107 Home/End/PgUp/PgDn in lists | implemented | Local `ExtendedControls=yes`. |
-| P108 Screenshot key | existing | Merged 0af3b1c per review list; hotkey and screenshot handler present. |
+| P108 Screenshot key | existing | Merged in 0af3b1c; hotkey and screenshot handler present. |
 
 ## Visual, sidebar and sound ([ports-visual.md](ports-visual.md))
 
@@ -120,7 +121,7 @@ Rules options live in `RulesClass` nested option structs, are read with the curr
 | P048 Missing icon | implemented | Local display option; `NOICON.SHP` fallback, then blank strip art. |
 | P082 Targeting lines | implemented | Local `ShowTargetingLines`; not clipped at the view edge. |
 | P083 Health and ammo numbers | implemented | Local `ShowHealthAndAmmoNumbers`. |
-| P084 Extra colors | deferred | True Gray and Dirty Green not implemented. |
+| P084 Extra colors | partial | `[Options] ExtraMapColors=yes` replaces the White and Bright Green ramps with True Gray and Dirty Green locally. These are not two additional network slots. |
 | P085 Alternative weapon sounds | implemented | Rules `AlternativeRifleSound` and `UseGrenadeThrowingSound` (default false). |
 | P091 Sound fades from view centre | implemented | Local `SoundDistanceFromCenter` (or `ExtendedDisplay`); off keeps the top-left origin. |
 | P092 One crush sound | implemented | Local `SingleCrushSound` (or `ExtendedDisplay`); off keeps one sound per crushed infantry. |
@@ -131,7 +132,7 @@ Rules options live in `RulesClass` nested option structs, are read with the curr
 
 | Item | Status | Key / limitations |
 | --- | --- | --- |
-| P038 Computer repairs in missions | deferred (provisional) | Provisional; follow-up in progress. Current tree: `RepairConstructedBuildingsInSingleplayer` is partial; no construction yard repair animation. |
+| P038 Computer repairs in missions | implemented | Opt-in `[General] RepairConstructedBuildingsInSingleplayer`; marks computer-placed buildings for repair in missions and links the producing construction yard so its construction animation plays. |
 | P039 Computer production in missions | partial | `FixAIProductionIQ` plus `SingleplayerAIObeyPrerequisites`; expert-strategy decisions themselves not rewritten. |
 | P052 `UseNewBuildingAI` | partial | Adds service depot, missile silo, Iron Curtain and Chronosphere choices; extends the ratio planner rather than replacing it. |
 | P053 `ForceSingleTileClearing` | implemented | Moves friendly foot units from the 8 neighbours of one-cell buildings; no spacing against other buildings. |
@@ -143,7 +144,7 @@ Rules options live in `RulesClass` nested option structs, are read with the curr
 | P071 Helicarriers | partial | `HelicarriersFindTargets`; only the existing juicy-target helper (field units, not buildings). |
 | P072 Medics and Mechanics | implemented | `BuildMedicsAndMechanics`; low weight while fewer than two owned, barracks prerequisites still apply. |
 | P073 AI reserves | implemented | `BuildingReserve`, `UnitReserve`, `AircraftReserve` or `UseAIReserves`. |
-| P074 `RepairConstructedBuildingsInSingleplayer` | partial | Shares the P038 implementation; no construction yard animation. |
+| P074 `RepairConstructedBuildingsInSingleplayer` | implemented | Shares the P038 `RepairConstructedBuildingsInSingleplayer` implementation, including the construction yard animation. |
 | P120 AI sells by IQ | implemented | `AISellUsesIQ` uses house IQ instead of tech level. |
 | P121 Retry blocked placement | implemented | `RetryBlockedBuildingPlacement` tries `Find_Build_Location()` before abandoning a planned node. |
 
@@ -166,14 +167,14 @@ Rules options live in `RulesClass` nested option structs, are read with the curr
 | Item | Status | Key / limitations |
 | --- | --- | --- |
 | P040 Terrain tile 255 | implemented | Opt-in `FixTemplateTile255`; tile 255 (`ARRO0003`) treated as a real template. |
-| P041 Deleted unit check | deferred (provisional) | Provisional; follow-up in progress. Current tree: patch site not confidently identified, not implemented. |
+| P041 Deleted unit check | implemented | Always-on crash fix: exact upstream `IsActive` guards before the guard-mode scatter-off-building test in `InfantryClass::Movement_AI` and `UnitClass::AI` (commit `8f729f293f3f2d773e2f8492a8ce255ca0b9ff79`). |
 | P061 Building size check | implemented | Always on crash fix; inverted null-list test and height `min`/`max`. |
 | P075 Country bonuses in missions | implemented | Opt-in `FixCountryBonusesInMissions`; superweapon availability unchanged. |
 | P077 Short game | implemented | Opt-in `FixShortGameAnyDeployable`; MCV, Mine Layer, Chrono Tank or MAD Tank keep a house alive. |
 | P095 Transport sold ejects passengers | implemented | Opt-in `FixSellTransportCargo`; free adjacent cell or the passenger is deleted with the vehicle. |
 | P096 Burning trees damaged by other weapons | implemented | Opt-in `BurningTreeDamage`. |
 | P097 Carryover includes stored ore | implemented | Opt-in `FixCampaignOreCarryover`; uses `Available_Money()` (cash plus stored ore). |
-| P098 New aircraft free helipad | deferred (provisional) | Provisional; follow-up in progress. Current tree: not implemented (needs a larger `aircraft.cpp` change). |
+| P098 New aircraft free helipad | implemented | Opt-in `[General] UseFreeHelipad=yes`; a new non-fixed-wing aircraft from an occupied helipad first uses another free own helipad, else the classic map-edge fly-in; fixed-wing aircraft and random calls are unchanged. |
 | P114 Landed heli passengers survive | implemented | Opt-in `FixLandedHeliCargoEject`; no free cell still dies with the aircraft; flying aircraft unchanged. |
 | P115 Scatter first free cell | implemented | Opt-in `FixScatterFirstCell`. |
 | P116 Burning tree disappears on destruction | implemented | Opt-in `InstantBurningTreeRemoval` when safe. |
@@ -203,21 +204,37 @@ Rules options live in `RulesClass` nested option structs, are read with the curr
 
 ## Grouped unfinished work and notes outside the table
 
-The grouped notes in `build/review-ports.md` are report context rather than numbered rows. They are listed here so nothing is implied as done: items that overlap a row above (for example `ChronoReinforceTanks`, `NoBuildingCrew`, `BuildingsGetInstantlyCaptured`, the multiplayer nuke damage and white flash, Greece/Spain/Turkey as countries and the alternative rifle/grenade sounds) are covered only as described in that row. The rest is not implemented and not all of it is planned:
+The grouped notes from the original comparison are context rather than numbered rows. They are listed here so nothing is implied as done: items that overlap a row above (for example `ChronoReinforceTanks`, `NoBuildingCrew`, `BuildingsGetInstantlyCaptured`, the multiplayer nuke damage and white flash, Greece/Spain/Turkey as countries and the alternative rifle/grenade sounds) are covered only as described in that row. The rest is not implemented and not all of it is planned:
 
 - **Unfinished in ra-patches:** custom campaigns with `NextMissionInCampaign` and `MapSelectA`-`MapSelectC`; new object types from the rules; extra map options and `SecondaryColorScheme`; more multiplayer defaults and filtering the map list by expansion; interface items such as sidebar icons in the player's color, no modem menu and a CnCNet Internet button; unconfirmed bugs such as green shadows on cloaked units and music changing after switching windows. Settings read but unused in ra-patches: `RandomStartingSong`, `ForceAMUnitsInMissions`, `DebugLogging`; the frame rate counter exists only in debug builds.
 - **Older 3.03p patch:** three patches switched off there (skirmish ship building, `AI.INI` computer settings, paradrop with other units); unconfirmed items (music after several saves, sidebar showing several units in progress, selling a service depot vehicle only after repair, the Tech Center bug).
 - **lovalmidas' ra303s patches:** the modding ideas (new types, custom units, weapons and buildings, computer build weights) and the unconfirmed crash/unit/screen fixes are outside the table and not implemented, apart from the rows listed above.
-- **Nyerguds' Tiberian Dawn commits:** the unconfirmed controls, sound, aircraft, building and mission changes listed in the review are outside the table and not verified or implemented here.
+- **Nyerguds' Tiberian Dawn commits:** the unconfirmed controls, sound, aircraft, building and mission changes from the original comparison are outside the table and not verified or implemented here.
+
+## Regression evidence and untested areas
+
+The achieved evidence comes from intermediate integration builds, not from a final verification of every option:
+
+- Build: MSVC x64 Debug `vanillara` only. No other configuration or platform was built, including the `common/` changes for Tiberian Dawn.
+- Classic skirmish against origin/vanilla `6991aa6`: matched for 1200 common frames. The skirmish quick-save round trip also passed between this baseline and the integration build.
+- Local UI options: 688 frames compared with vanilla.
+- 35 enabled settings: 1932 frames in two same-build runs.
+- Quicksave compatibility: a vanilla quicksave was loaded and resaved on the integrated version, then reloaded and resaved in vanilla.
+- Autosave: protected slot 998 and reused slot 997.
+- Direct startup with `CMU01EA.INI` and `CMU999EA.INI`.
+- Offline synthetic spawn redaction: on, off and temporary-file collision cases passed.
+
+- Command-line replay playback with `ReplayDepartures=yes` and F5 export produced a world-state file. This did not exercise a live disconnect.
+
+Not all options or paths were exercised. Untested here: gameplay effects and toggles of rules/map options not covered by the enabled-settings runs, `SouthAdvantageFix` sync and replay use, the `RA_DIAG.LOG` write path, mission AI repair and construction animation, free-helipad placement, the P041 crash path, spectator statistics and cards, replay controls/seeking and departure labels, mission menus and command-line switches apart from the direct custom-mission startup, network/LAN menus and lobby behaviour including P080 difficulty, and P012/P013 country and Aftermath UI. Multiplayer play is not guaranteed.
 
 ## Known save, replay and sync limitations
 
 - New options live in `RulesClass` nested option structs that are not serialized; `RulesClass::Reset()` restores defaults after loading a save or changing maps. No save, replay or network class size was changed by these ports.
-- Synced rules and map options (`[General]`, map `[Basic]`, `Controls*`, `FixTeslaBolt`, `OilPumps`, `ProvidesCredits`, `ExtendedCountries`, `ShowAftermathStatus`) must be the same for all players and replays; local `redalert.ini` options (`ExtendedDisplay`, `SpectatorCards`, `ExtendedMissionMenu`, `ExtendedControls`, `AutoSave`, `RightDragScroll`) are per computer and not synced.
+- Synced rules and map options (`[General]`, map `[Basic]`, `Controls*`, `FixTeslaBolt`, `OilPumps`, `ProvidesCredits`, `ExtendedCountries`, `ShowAftermathStatus`) must be the same for all players and replays; local `redalert.ini` options (`ExtendedDisplay`, `SpectatorCards`, `ExtendedMissionMenu`, `ExtendedControls`, `AutoSave`, `RightDragScroll`, `DiagnosticLog`, `ReplayDepartures`) are per computer and not synced.
 - P067 `MultipleTimeQuakes`: the replay bar stores one quake centre, so seeking in a replay does not restore every queued centre; normal play and network sync are unaffected.
-- P015/P016/P020/P022: chat is not recorded; rewind is limited to 40 snapshots; world state export is playback-only and unavailable in attract mode; lost-player events are not handled on playback.
+- P015/P016/P020/P022: chat is not recorded; rewind is limited to 40 snapshots; world state export is playback-only and unavailable in attract mode; P022 departure labels come only from recorded `REMOVE_PLAYER` events and do not change the simulation or hold playback.
 - P036/P058/P099: disabled-trigger state is runtime-only and cleared on scenario reset; extra base plans `Base1`-`Base8` are map-loaded and an old save keeps only the primary `[Base]` plan.
 - P027 autosaves use slots 998 down to 900 in the user folder and the normal save format; quick save 999 and user slots are not overwritten.
 - P035 building income is stored in `RulesClass` and cleared by `RulesClass::Reset()`.
-- P012/P013/P080: not verified in a running game; defaults keep the original menus and lobby behaviour.
-- Overall: these worktrees were not compiled or run locally; statuses come from source review and the manual verification steps in each per-area document.
+- P080: defaults keep the original menus and lobby behaviour, with LAN difficulty still fixed at 2.
