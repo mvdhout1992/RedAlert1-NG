@@ -308,7 +308,7 @@ void PowerClass::Draw_It(bool complete)
                         if (!allied) {
                             for (int bindex = 0; bindex < Buildings.Count(); bindex++) {
                                 BuildingClass* building = Buildings.Ptr(bindex);
-                                if (building != NULL && building->House == house && building->Class != NULL
+                                if (building != NULL && building->House == house && building->Class.Is_Valid()
                                     && building->Class->Power > 0
                                     && (building->Spied_By() & (1u << PlayerPtr->Class->House)) != 0) {
                                     spied = true;

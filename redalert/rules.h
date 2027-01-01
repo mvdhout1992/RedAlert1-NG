@@ -601,7 +601,7 @@ public:
     struct NetworkOptions
     {
         int MPDefaultAIPlayers = 0;
-        int MPDefaultAIDifficulty = 2;
+        int MPDefaultAIDifficulty = -1; // -1 = keep the original skirmish difficulty; 0..2 = Easy..Hard
         int MPDefaultTechLevel = -1;
         int MPDefaultUnitCount = -1;
         bool ExtendedCountries = false;

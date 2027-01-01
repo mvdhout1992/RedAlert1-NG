@@ -1659,6 +1659,14 @@ int Com_Scenario_Dialog(bool skirmish)
         if (Rule.NetworkPorts.MPDefaultTechLevel >= 0) {
             BuildLevel = min(max(Rule.NetworkPorts.MPDefaultTechLevel, 1), (int)MPLAYER_BUILD_LEVEL_MAX);
         }
+        /*
+        **	Local skirmish only: a configured AI difficulty replaces the initial choice
+        **	of the difficulty slider. The LAN lobby always uses the fixed value 2.
+        */
+        if (Session.Type == GAME_SKIRMISH && Rule.NetworkPorts.MPDefaultAIDifficulty >= 0) {
+            int const configured = min(max(Rule.NetworkPorts.MPDefaultAIDifficulty, 0), 2);
+            difficulty.Set_Value(Rule.IsFineDifficulty ? configured * 2 : configured);
+        }
         first_time = false;
     }
 

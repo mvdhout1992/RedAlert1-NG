@@ -42,12 +42,18 @@ Tracks the assigned classic RedAlert1-NG ports in this worktree, by ID.
 - **P080 `[MultiplayerDefaults]` additions**: `RulesClass::NetworkPorts` (nested
   `NetworkOptions`) fields, default-initialised, read in `RulesClass::MPlayer` with current
   values as fallback and restored by `RulesClass::Reset` (whole-object restore):
-  `AIPlayers`, `AIDifficulty` (used for the lobby `AIDifficulty` line, clamped 0..2),
+  `AIPlayers`, `AIDifficulty` (default **-1**, a sentinel meaning no change; 0..2 =
+  Easy..Hard, clamped in the skirmish dialog),
   `TechLevel` (`-1` sentinel = do not touch the existing `BuildLevel`; otherwise clamped
   1..`MPLAYER_BUILD_LEVEL_MAX`), `UnitCount` (`-1` sentinel = original midpoint formula;
   otherwise clamped to `CountMin..CountMax`), `ShowAftermathStatus` (default **no**).
   `AIPlayers` is clamped to leave a human slot: `Rule.MaxPlayers - 1` in skirmish and the
   host lobby's `Rule.MaxPlayers - Session.Players.Count()` in the LAN lobby.
+  `MPDefaultAIDifficulty` is applied only to the initial difficulty slider of a fresh
+  local skirmish in `redalert/nulldlg.cpp` (0 and 2 map to the ends of the five-step fine
+  difficulty slider, 1 to its middle); it never changes the lobby wire state. The LAN
+  lobby always spawns with the original synchronized `AIDifficulty=2`
+  (`redalert/netlobby.cpp`, `redalert/lobby.cpp`).
   Applied in `redalert/netdlg.cpp`, `redalert/nulldlg.cpp`, `redalert/lobby.cpp`.
   Default rules produce the original behaviour.
 - **P078 Spawner options in missions (opt-in)**: `[General]` of `rules.ini` or a map reads
