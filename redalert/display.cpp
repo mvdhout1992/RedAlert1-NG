@@ -954,7 +954,7 @@ void DisplayClass::Get_Occupy_Dimensions(int& w, int& h, short const* list) cons
     w = 0;
     h = 0;
 
-    if (!list) {
+    if (list) {
         /*
         ** Loop through all cell offsets, accumulating max & min x- & y-coords
         */
@@ -976,7 +976,7 @@ void DisplayClass::Get_Occupy_Dimensions(int& w, int& h, short const* list) cons
         }
 
         w = max(1, max_x - min_x + 1);
-        h = min(1, max_y - min_y + 1);
+        h = max(1, max_y - min_y + 1);
     }
 }
 
@@ -1750,9 +1750,17 @@ bool DisplayClass::Map_Cell(CELL cell, HouseClass* house, bool check_radar_spied
 #endif
     }
 
-    TechnoClass* tech = (*this)[cell].Cell_Techno();
-    if (tech) {
-        tech->Revealed(house);
+    if (Rule.WorldPorts.IsFixRevealAllInCell) {
+        for (ObjectClass* optr = (*this)[cell].Cell_Occupier(); optr != NULL; optr = optr->Next) {
+            if (optr->Is_Techno()) {
+                ((TechnoClass*)optr)->Revealed(house);
+            }
+        }
+    } else {
+        TechnoClass* tech = (*this)[cell].Cell_Techno();
+        if (tech) {
+            tech->Revealed(house);
+        }
     }
     return (true);
 }

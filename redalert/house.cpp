@@ -282,7 +282,7 @@ DiffType HouseClass::Assign_Handicap(DiffType handicap)
     DiffType old = Difficulty;
     Difficulty = handicap;
 
-    if (Session.Type != GAME_NORMAL) {
+    if (Session.Type != GAME_NORMAL || Rule.WorldPorts.IsFixCountryBonusesInMissions) {
         HouseTypeClass const* hptr = &HouseTypeClass::As_Reference(ActLike);
         FirepowerBias = hptr->FirepowerBias * Rule.Diff[handicap].FirepowerBias;
         GroundspeedBias = hptr->GroundspeedBias * Rule.Diff[handicap].GroundspeedBias * Rule.GameSpeedBias;
@@ -8511,8 +8511,15 @@ void HouseClass::Check_Pertinent_Structures(void)
         for (int index = 0; index < Units.Count(); index++) {
             UnitClass* unit = Units.Ptr(index);
 
-            if (unit && unit->IsActive && *unit == UNIT_MCV && unit->House == this) {
-                if (!unit->IsInLimbo && unit->Strength > 0) {
+            if (unit && unit->IsActive && unit->House == this) {
+                bool deployable = (*unit == UNIT_MCV);
+                if (Rule.WorldPorts.IsFixShortGameAnyDeployable) {
+                    deployable = (*unit == UNIT_MCV || *unit == UNIT_MINELAYER);
+#ifdef FIXIT_CSII
+                    deployable = deployable || *unit == UNIT_CHRONOTANK || *unit == UNIT_MAD;
+#endif
+                }
+                if (deployable && !unit->IsInLimbo && unit->Strength > 0) {
                     any_good_buildings = true;
                     break;
                 }

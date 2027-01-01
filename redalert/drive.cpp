@@ -210,6 +210,9 @@ void DriveClass::Scatter(COORDINATE threat, bool forced, bool nokidding)
 
                 if (Map.In_Radar(newcell) && Can_Enter_Cell(newcell) == MOVE_OK) {
                     Assign_Destination(::As_Target(newcell));
+                    if (Rule.WorldPorts.IsFixScatterFirstCell) {
+                        break;
+                    }
                 }
             }
         }

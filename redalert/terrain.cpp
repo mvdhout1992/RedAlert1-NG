@@ -111,7 +111,9 @@ ResultType TerrainClass::Take_Damage(int& damage, int distance, WarheadType warh
     /*
     **	Small arms can never destroy a terrain element.
     */
-    if ((!IsOnFire || warhead == WARHEAD_FIRE) && warhead != WARHEAD_SA && !Class->IsImmune) {
+    bool can_damage = Rule.WorldPorts.IsFixTreeFireOnlyDamage ? (warhead == WARHEAD_FIRE)
+                                                              : (!IsOnFire || warhead == WARHEAD_FIRE);
+    if (can_damage && warhead != WARHEAD_SA && !Class->IsImmune) {
 
         res = ObjectClass::Take_Damage(damage, distance, warhead, source, forced);
 

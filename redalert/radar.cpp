@@ -1041,7 +1041,8 @@ void RadarClass::Plot_Radar_Pixel(CELL cell)
                 **	Fetch the template pointer and template icon number for the
                 **	specified cell.
                 */
-                if (cellptr->TType != TEMPLATE_NONE && cellptr->TType != 255) {
+                if (cellptr->TType != TEMPLATE_NONE
+                    && (cellptr->TType != 255 || Rule.WorldPorts.IsFixTemplateTile255)) {
                     ptr = TemplateTypeClass::As_Reference(cellptr->TType).Get_Image_Data();
                     icon = cellptr->TIcon;
                 }

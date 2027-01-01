@@ -1139,7 +1139,7 @@ void Do_Win(void)
         Keyboard->Clear();
     }
 
-    Scen.CarryOverMoney = PlayerPtr->Credits;
+    Scen.CarryOverMoney = Rule.WorldPorts.IsFixCampaignOreCarryover ? PlayerPtr->Available_Money() : PlayerPtr->Credits;
 
     /*
     **	If requested, record the scenario's objects in the carry over list

@@ -111,6 +111,28 @@ public:
 
     RulesClass(void);
 
+    /*
+    **	World ports options. All default off; set in [General] of rules.ini or a map.
+    **	Kept in this nested struct so other port groups can add their own without clashes.
+    */
+    struct WorldOptions
+    {
+        bool IsFixTemplateTile255 = false;
+        bool IsFixCountryBonusesInMissions = false;
+        bool IsFixShortGameAnyDeployable = false;
+        bool IsFixSellTransportCargo = false;
+        bool IsFixTreeFireOnlyDamage = false;
+        bool IsFixScatterFirstCell = false;
+        bool IsFixRevealAllInCell = false;
+        bool IsFixRepairResume = false;
+        bool IsFixRepairNoMoneyMessage = false;
+        bool IsFixSoldCountsAsDestroyed = false;
+        bool IsFixCampaignOreCarryover = false;
+        bool IsFixLandedHeliCargoEject = false;
+    };
+
+    WorldOptions WorldPorts;
+
     void Save_Defaults(void);
     void Reset(void);
     void Load_Changed_Artwork(void);
