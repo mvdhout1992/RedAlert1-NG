@@ -1882,7 +1882,7 @@ void IPX_Call_Back(void)
                         }
 
 #ifdef NETWORKING
-                        if (Spawner_Is_Muted(Session.GAddress)) {
+                        if (Spawner_Is_Muted(Session.GAddress, Session.GPacket.Message.Buf, Session.GPacket.Message.Color)) {
                             msg_ok = false;
                         }
 #endif

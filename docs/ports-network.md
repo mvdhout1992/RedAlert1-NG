@@ -3,14 +3,33 @@
 Tracks the assigned classic RedAlert1-NG ports in this worktree, by ID.
 
 ## Already present, compared against current code
-- **P001 Expansion switches**: `Options.CounterstrikeEnabled` / `Options.AftermathEnabled`
-  (`[Expansions]`, default on) are combined with `EXPAND.MIX` / `EXPAND2.MIX` availability in
-  `Is_Counterstrike_Installed()` / `Is_Aftermath_Installed()` (`redalert/conquer.cpp`).
-  Matches the target: both settings and the expansion files are required.
-- **P002 Ignored players**: `Ignored=Yes` on `[OtherN]` becomes `SpawnerPeer::IsMuted`;
-  `Spawner_Is_Muted()` rejects every message (`redalert/conquer.cpp`, `redalert/spawner.cpp`).
-  The short-phrase allowlist in `Can_Send_Chat` is only for the separate `Diff` chat-mute
-  option, not for ignored players. Matches the target.
+- **P001 Expansion switches (partial, documented difference)**: existing
+  `Options.CounterstrikeEnabled` / `Options.AftermathEnabled` are read from `[Expansions]` in
+  `redalert.ini` (default on) and combined with `EXPAND.MIX` / `EXPAND2.MIX` availability in
+  `Is_Counterstrike_Installed()` / `Is_Aftermath_Installed()` (`redalert/conquer.cpp`). The
+  installed MIX files are still required; this tree does not bypass the file checks.
+  The CnCNet `expansions.asm` patch differs in three ways: it reads the switches from
+  `[Options]` (not `[Expansions]`); its hooks return the switch alone without checking
+  `EXPAND.MIX` / `EXPAND2.MIX`; and in a `-SPAWN` game its `Is_Aftermath_Installed` hook
+  returns the spawner `[Settings] Aftermath` value (default **no**), ignoring the
+  `redalert.ini` Aftermath switch, while `Is_Counterstrike_Installed` still uses
+  `CounterstrikeEnabled`. The spawner here reads `[Settings] Aftermath` for
+  `bAftermathMultiplayer` / `NewUnitsEnabled` but does not override the expansion-install
+  checks. No unsafe bypass was added.
+- **P002 Ignored players (implemented, opt-in short phrases)**: `Ignored=Yes` on `[OtherN]`
+  becomes `SpawnerPeer::IsMuted`; by default `Spawner_Is_Muted()` still rejects every message
+  from that peer (`redalert/conquer.cpp`, `redalert/spawner.cpp`). The separate `Diff` chat-mute
+  option and its `Can_Send_Chat` allowlist are unchanged.
+  Opt-in `[Settings] IgnoredShortPhrases=yes` in `spawn.ini` (default **no**) lets ignored
+  peers through only when the message matches the original CnCNet `chat-func.c` allowlist and
+  matching rules: a leading `(Allies):` is skipped (exactly 9 characters, as in the original,
+  so the following space remains and ally-prefixed messages do not match), then the whole
+  remaining text is compared case-insensitively, including the trailing space the game
+  appends to sent messages. A
+  defeated or spectating sender stays muted even for a listed phrase. The setting is read with
+  the other spawner settings, so all clients and replays use the same value; it does not
+  affect outgoing chat or unmuted peers. Implementation: `redalert/chatfilter.h`,
+  `SpawnerClass::IsIgnoredShortPhrases`, `Spawner_Is_Muted()`.
 - **P003 Frame limit**: `Video.FrameLimit` (default 120, `common/settings.cpp`) enforced by
   `Frame_Limiter` (`common/framelimit.cpp`). Added a `MaxFPS` alias in `[Video]` that is used
   only when `FrameLimit` is absent; `FrameLimit` and its default are unchanged. Gap: there is
@@ -133,3 +152,10 @@ Tracks the assigned classic RedAlert1-NG ports in this worktree, by ID.
   replay/lobby/default paths never call it. No fixture file was written into user data; a
   central build should test a temporary fixture `spawn.ini` with mixed line endings and
   unrelated sections.
+
+## P002 focused tests
+- `tests/chatfilter.cpp` (`test_chatfilter` target) covers disabled full mute, enabled original
+  allowlist and case/`(Allies):` matching, nonlisted phrases, near matches (missing or extra
+  spaces, prefixes/suffixes, lowercase prefix), unmuted peers, and defeated/spectating senders.
+- Verified in this worktree with the standalone x64 Debug test executable; see the worker
+  report for the exact command result.

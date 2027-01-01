@@ -170,6 +170,7 @@ public:
     bool IsActive;    // Are the settings of the spawner in use?
     bool IsHost;      // Is this player the host of the game?
     bool IsChatMuted; // Allow only a fixed list of messages?
+    bool IsIgnoredShortPhrases; // Let ignored peers through only for the original short phrases?
 
     /*
     ** Was the game set up by a client? It then has its own rules files, timeouts and statistics, and the base of a player
@@ -241,7 +242,7 @@ class IPXAddressClass;
 /*
 ** Has the client asked to ignore the chat messages from this address?
 */
-bool Spawner_Is_Muted(IPXAddressClass& address);
+bool Spawner_Is_Muted(IPXAddressClass& address, const char* text, PlayerColorType senderColor);
 #endif
 
 #endif

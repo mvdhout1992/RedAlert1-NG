@@ -20,7 +20,7 @@ Classic defaults need no changes: every new gameplay, rules and display option d
 | --- | --- | --- |
 | `rules.ini` or map `[General]` (and map `[Basic]` for map options) | Synced: every player and replay must use the same rules/map | AI options ([ports-ai.md](ports-ai.md)), combat options ([ports-combat.md](ports-combat.md)), map options and trigger actions ([ports-map.md](ports-map.md)), `Controls*` rules ([ports-controls.md](ports-controls.md)), `SortCameoOrders`/`CameoOrder`/`AlternativeRifleSound`/`UseGrenadeThrowingSound`/`FixTeslaBolt` ([ports-visual.md](ports-visual.md)), world fixes ([ports-world.md](ports-world.md)), `OilPumps`/`ProvidesCredits` ([ports-extras.md](ports-extras.md)), `[MultiplayerDefaults]` additions ([ports-network.md](ports-network.md)) |
 | `redalert.ini` `[Options]` | Local to that computer, not synced | `ExtendedMissionMenu`, `SpectatorCards`, `ExtendedControls` and the `[SDLHotkeys]` keys `KeyPlaceBuilding`/`KeyRepeatBuilding`, `ExtendedDisplay` and the individual display options, `AutoSave`/`AutoSaveInterval`, `RightDragScroll`, `DiagnosticLog`, `ReplayDepartures` |
-| `spawn.ini` `[Settings]` | `SouthAdvantageFix` is synced with the match and replay spawner; `RemovePlayerAddresses` is local file handling | `SouthAdvantageFix` (explicit key only, sets `RangeInEveryDirection`) and `RemovePlayerAddresses` (redacts `Ip=` under `[OtherN]` in the live file after reading). |
+| `spawn.ini` `[Settings]` | `SouthAdvantageFix` and `IgnoredShortPhrases` are synced with the match and replay spawner; `RemovePlayerAddresses` is local file handling | `SouthAdvantageFix` (explicit key only, sets `RangeInEveryDirection`), `IgnoredShortPhrases` (default no; allows ignored peers only original short phrases) and `RemovePlayerAddresses` (redacts `Ip=` under `[OtherN]` in the live file after reading). |
 | `[Expansions]` in `redalert.ini` | Local | `CounterstrikeEnabled`/`AftermathEnabled` (existing, default on; the expansion files are still required) |
 
 Rules options live in `RulesClass` nested option structs, are read with the current value as fallback so layered rules and map rules override only the keys they name, and are restored by `RulesClass::Reset()`. `RulesClass` is not serialized in savegames; no save, replay or network class size was changed by these ports.
@@ -29,8 +29,8 @@ Rules options live in `RulesClass` nested option structs, are read with the curr
 
 | Item | Status | Key / limitations |
 | --- | --- | --- |
-| P001 Expansion switches | partial | Existing `CounterstrikeEnabled`/`AftermathEnabled` (default on) combined with `EXPAND.MIX`/`EXPAND2.MIX` presence; retained as existing behaviour, not an identical port of the patch. |
-| P002 Ignored players | partial | Existing `Ignored=Yes` mutes every message; the short-phrase allowlist belongs to the separate `Diff` chat-mute option; retained as existing behaviour, not an identical port. |
+| P001 Expansion switches | partial | Existing `[Expansions] CounterstrikeEnabled`/`AftermathEnabled` (default on) combined with `EXPAND.MIX`/`EXPAND2.MIX` presence; installed MIX files still required, no unsafe bypass. Patch differs: `[Options]` section, no MIX check, and `-SPAWN` Aftermath comes from spawner `[Settings] Aftermath` (see [ports-network.md](ports-network.md)). |
+| P002 Ignored players | implemented | `Ignored=Yes` mutes every message by default; opt-in `spawn.ini` `[Settings] IgnoredShortPhrases=yes` allows only the original CnCNet short-phrase allowlist with its exact matching semantics (leading `(Allies):` skipped by 9 chars, case-insensitive, trailing space required), except defeated/spectating senders. Separate `Diff` behaviour unchanged. |
 | P003 Frame limit | partial | Existing `Video.FrameLimit` default 120; `MaxFPS` read as alias only when `FrameLimit` is absent; blocking only, no frameskip/behind behaviour. |
 | P004 Processor use and scrolling | partial | Frame limiter only; `LimitCpuUsage`, `ScrollFix` and `LowCpuUsageScroll` not added. |
 | P005 Trigger index crash | implemented | Both trigger loops exit on a negative index; destructor correction unchanged. |
@@ -223,6 +223,7 @@ The achieved evidence comes from intermediate integration builds, not from a fin
 - Autosave: protected slot 998 and reused slot 997.
 - Direct startup with `CMU01EA.INI` and `CMU999EA.INI`.
 - Offline synthetic spawn redaction: on, off and temporary-file collision cases passed.
+- P002 focused `test_chatfilter` cases passed (disabled, enabled, nonlisted, near matches, unmuted, blocked sender); x64 Debug build and the 432-frame port replay comparison passed.
 
 - Command-line replay playback with `ReplayDepartures=yes` and F5 export produced a world-state file. This did not exercise a live disconnect.
 

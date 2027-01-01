@@ -1,5 +1,6 @@
 #include "function.h"
 #include "spawner.h"
+#include "chatfilter.h"
 #include "msgbox.h"
 #include "common/debugstring.h"
 #include "common/xstraw.h"
@@ -55,6 +56,7 @@ SpawnerClass::SpawnerClass()
     , IsActive(false)
     , IsHost(true)
     , IsChatMuted(false)
+    , IsIgnoredShortPhrases(false)
     , IsClientGame(false)
     , IsAftermath(false)
     , IsAftermathFastBuild(false)
@@ -603,6 +605,7 @@ bool SpawnerClass::Read_Settings(CCINIClass& ini)
 
     IsHost = ini.Get_Bool(SETTINGS, "Host", true);
     IsChatMuted = ini.Get_Bool(SETTINGS, "Diff", false);
+    IsIgnoredShortPhrases = ini.Get_Bool(SETTINGS, "IgnoredShortPhrases", false);
     Options.GameSpeed = Get_Int_In_Range(ini, SETTINGS, "GameSpeed", 1, 0, OptionsClass::MAX_SPEED_SETTING - 1);
 
     /*
@@ -1226,7 +1229,18 @@ static bool Read_Peer(CCINIClass& ini, const char* section, SpawnerPeer& peer)
     return true;
 }
 
-bool Spawner_Is_Muted(IPXAddressClass& address)
+static bool Is_Ignored_Sender_Blocked(PlayerColorType senderColor)
+{
+    for (HousesType house = HOUSE_MULTI1; house < HOUSE_COUNT; house++) {
+        HouseClass* hptr = HouseClass::As_Pointer(house);
+        if (hptr != NULL && hptr->RemapColor == senderColor) {
+            return hptr->IsDefeated;
+        }
+    }
+    return false;
+}
+
+bool Spawner_Is_Muted(IPXAddressClass& address, const char* text, PlayerColorType senderColor)
 {
     if (!Spawner.IsClientGame || Session.Type != GAME_INTERNET || PacketTransport == NULL) {
         return false;
@@ -1236,7 +1250,9 @@ bool Spawner_Is_Muted(IPXAddressClass& address)
     NetNodeType node;
     address.Get_Address(net, node);
     SpawnerPeer const* peer = static_cast<SpawnerInterfaceClass*>(PacketTransport)->Find_Peer(node[0]);
-    return peer != NULL && peer->IsMuted;
+    bool const isIgnored = peer != NULL && peer->IsMuted;
+    bool const senderBlocked = isIgnored && Is_Ignored_Sender_Blocked(senderColor);
+    return !Chat_Ignored_Message_Allowed(isIgnored, Spawner.IsIgnoredShortPhrases, senderBlocked, text);
 }
 #endif
 
