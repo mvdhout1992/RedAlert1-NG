@@ -59,6 +59,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "diaglog.h"
 #include <string>
 #include "hotkeys.h"
 #include <time.h>
@@ -2239,6 +2240,7 @@ bool Read_Scenario_INI(char* fname, bool)
     //	char fname[_MAX_FNAME+_MAX_EXT];			// full INI filename
 
     ScenarioInit++;
+    Diag_Log_Scenario(fname);
 
     Clear_Scenario();
 #ifdef OBSOLETE

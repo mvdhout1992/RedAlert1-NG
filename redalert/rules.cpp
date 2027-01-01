@@ -49,6 +49,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "spawner.h"
 #include "vortex.h"
 #include <string>
 #include <vector>
@@ -396,6 +397,7 @@ bool RulesClass::General(CCINIClass& ini)
     */
     CombatPorts.FixWideAreaDamage = ini.Get_Bool(GENERAL, "FixWideAreaDamage", CombatPorts.FixWideAreaDamage);
     CombatPorts.RangeInEveryDirection = ini.Get_Bool(GENERAL, "RangeInEveryDirection", CombatPorts.RangeInEveryDirection);
+    Spawner.Apply_South_Advantage_Fix();
     CombatPorts.ZeroDamageWarheads = ini.Get_Bool(GENERAL, "ZeroDamageWarheads", CombatPorts.ZeroDamageWarheads);
     CombatPorts.ShipsTargetShips = ini.Get_Bool(GENERAL, "ShipsTargetShips", CombatPorts.ShipsTargetShips);
     CombatPorts.AtomRadius = ini.Get_Int(GENERAL, "AtomRadius", CombatPorts.AtomRadius);

@@ -36,6 +36,7 @@
 
 #include "function.h"
 #include "crashreport.h"
+#include "diaglog.h"
 #include "language.h"
 #include "settings.h"
 #include "common/paths.h"
@@ -307,10 +308,14 @@ int main(int argc, char* argv[])
     **	Remember the current working directory and drive.
     */
     Paths.Init("vanillara", CONFIG_FILE_NAME, "REDALERT.MIX", args.ArgV[0]);
+    Diag_Init_From_Config();
+    Diag_Log("startup: paths ready");
     CDFileClass::Refresh_Search_Drives();
     Install_Crash_Handler();
+    Diag_Log("startup: crash handler installed");
 
     if (Parse_Command_Line(args.ArgC, args.ArgV)) {
+        Diag_Log("startup: command line parsed");
 
         WinTimerClass::Init(60);
 
@@ -339,11 +344,13 @@ int main(int argc, char* argv[])
         }
 
         Read_Private_Config_Struct(cfile, &NewConfig);
+        Diag_Log("startup: configuration loaded");
 
         /*
         ** Set the options as requested by the ccsetup program
         */
         Read_Setup_Options(&cfile);
+        Diag_Log("startup: settings loaded");
 
         /*
         ** A minimized start is always windowed. The player's fullscreen setting is put back before the settings are saved.
@@ -391,6 +398,7 @@ int main(int argc, char* argv[])
             // if (Palette) delete Palette;
             return (EXIT_FAILURE);
         }
+        Diag_Log("startup: video ready");
 
 #ifdef REMASTER_BUILD // ST - 1/3/2019 2:11PM
 
@@ -499,7 +507,9 @@ int main(int argc, char* argv[])
 
         Memory_Error_Exit = Print_Error_End_Exit;
 
+        Diag_Log("startup: entering game");
         Main_Game(argc, argv);
+        Diag_Log("shutdown: game finished");
 
         if (RunningAsDLL) { // PG
             return (EXIT_SUCCESS);
@@ -514,6 +524,7 @@ int main(int argc, char* argv[])
         ini.Load(cfile);
         Settings.Save(ini);
         ini.Save(cfile);
+        Diag_Log("shutdown: settings saved");
 
         VisiblePage.Clear();
         HiddenPage.Clear();

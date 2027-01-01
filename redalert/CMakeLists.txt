@@ -32,6 +32,7 @@ set(REDALERT_SRC
     crashreport.cpp
     credits.cpp
     debug.cpp
+    diaglog.cpp
     dial8.cpp
     dialog.cpp
     dibfile.cpp

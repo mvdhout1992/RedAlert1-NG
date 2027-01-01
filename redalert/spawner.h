@@ -160,6 +160,12 @@ public:
     */
     bool Is_Paranoia_Disabled() const;
 
+    /*
+    ** Apply the explicit SouthAdvantageFix setting to the combat rule, remembering the
+    ** rule value so Stop_Playback and On_Mission_Loaded can restore it.
+    */
+    void Apply_South_Advantage_Fix(void);
+
     bool IsRequested; // Was -SPAWN given?
     bool IsActive;    // Are the settings of the spawner in use?
     bool IsHost;      // Is this player the host of the game?
@@ -186,6 +192,8 @@ public:
     bool IsParabombsInMultiplayer; // Allow the parabomb super weapon?
     bool IsQuickMatch;             // Hide names, lock the speed, and don't count ships and aircraft for survival?
     bool IsSuperTeslaFix;          // Do full damage to small buildings when infantry stands on them?
+    bool HasSouthAdvantageFix;     // Did SPAWN.INI set SouthAdvantageFix explicitly?
+    bool IsSouthAdvantageFix;      // Measure weapon ranges in every direction in spawned games?
 
 private:
     bool Read_Settings(CCINIClass& ini);
@@ -194,6 +202,7 @@ private:
     void Read_Houses(CCINIClass& ini);
     bool Start_Network(CCINIClass& ini);
     bool Fail(const char* message) const;
+    bool Remove_Player_Addresses(std::string const& path) const;
 
     int Completion() const;
 
@@ -206,6 +215,9 @@ private:
     bool IsStarted;       // Has the match been started already?
     bool IsSinglePlayer;  // Is this a mission instead of a multiplayer game?
     bool HasPresetAllies; // Are there alliances from the start?
+    bool IsRemovePlayerAddresses; // Remove Ip= from [OtherN] of SPAWN.INI after reading it?
+    bool DidOverrideRangeInEveryDirection; // Did this spawner change the rule value?
+    bool SavedRangeInEveryDirection;       // Rule value to restore when the spawner stops.
 
     /*
     ** Only used for the statistics.

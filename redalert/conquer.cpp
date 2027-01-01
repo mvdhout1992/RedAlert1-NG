@@ -64,6 +64,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "diaglog.h"
 #include "hotkeys.h"
 #ifndef REMASTER_BUILD
 #include "planning.h"
@@ -188,6 +189,7 @@ void Main_Game(int argc, char* argv[])
     if (!Init_Game(argc, argv)) {
         return;
     }
+    Diag_Log("startup: game initialized");
 
     /*
     **	Game processing loop:
