@@ -10,8 +10,8 @@ Classic defaults are preserved: every option below is off, `no`, absent or at it
 sentinel unless stated. After the changes below, the 2027-01-01 Windows Debug preset build
 and the 12-second default-CRC replay comparison passed (432 identical simulation frames); a
 separate x64 Windows Debug test build with `BUILD_TESTS=ON` built and ran
-`test_classicsettings` and `test_chatfilter`, both passing. Other test executables were not
-built or run in this check. Opt-in paths are covered only by the focused tests named in each
+`test_classicsettings`, `test_chatfilter`, `test_replaydepartures`, `test_autosave` and
+`test_replaychat`, all passing. Other test executables were not built or run in this check. Opt-in paths are covered only by the focused tests named in each
 entry, and live multiplayer remains a testing gap. Each entry separates
 missing work from a testing gap; where the reason is not recorded it is marked unknown.
 
@@ -135,19 +135,30 @@ missing work from a testing gap; where the reason is not recorded it is marked u
 
 ### P015 - Native replays (partial)
 
-- **Support and defaults:** existing recording and crash recovery (`replay.bin` zip, last
-  complete frame) remain unchanged; no new default behaviour.
-- **Remaining limitation:** chat is not recorded. Reason: multiplayer chat is sent as
-  network packets and shown on screen rather than stored in the replay stream.
-- **Evidence:** recording and recovery code is unchanged. Focused tests
-  `test_replaydepartures` and `test_autosave` (preset configure `build/port-focused`) cover
-  the pure P022/P027 helpers; the classic default replay path is still covered by the
-  replay comparison run. Public chat is still not recorded because it is not proven to be
-  part of the replay stream or compatible with classic playback, so it stays off.
-- **Manual gap:** live play, crash recovery and replay playback with chat still need a
-  manual run.
-- **Next action/test:** play and recover a replay, then decide whether chat can be recorded
-  in a replay-compatible way and test playback with it. See [ports-replay.md](ports-replay.md).
+- **Support and defaults:** recording and crash recovery (`replay.bin` zip, last complete
+  frame) are unchanged and `ReplayChat` defaults off. With local `[Options] ReplayChat=yes`,
+  the local player's public (`MESSAGE_TO_ALL`) chat is written to a separate versioned
+  `replay-chat.bin` zip sidecar (`RAPC` version 1) bound to the replay by map CRC, rules IDs
+  and spawned flag. Base replay stream and header stay version 4, and no sidecar is written
+  when the option is off or there is no chat; legacy replays load unchanged. Playback is also
+  gated by local `ReplayChat=yes`, displays lines at their frames and skips them when seeking.
+  The sidecar codec (`redalert/replaychat.h`) uses strict bounded parsing: 4 MiB, 2000 lines,
+  1024-byte names/texts, combined `Name:Text` at most 149 bytes to fit the game message
+  buffer, valid player colours, no embedded NUL and non-decreasing frames. The ZIP entry
+  size is checked before reading; malformed or mismatched sidecars are ignored. Playback
+  state is reset on every new playback and display is gated by the option.
+- **Remaining limitation:** only the local player's outgoing public chat is recorded. Chat
+  received from network peers is not recorded because packets do not carry a certain
+  audience (all/team/private), so uncertain, private, team and system messages stay excluded.
+  Chat added after the last archive rewrite can be lost on a crash. This is opt-in metadata
+  outside simulation, saves, network state and the replay CRC stream.
+- **Evidence:** `tests/replaychat.cpp` (`test_replaychat` in `build/port-focused`) covers
+  round-trip, binding mismatch, truncation, oversized names/texts, record/frame limits and
+  malformed data. `test_replaydepartures` and `test_autosave` cover the pure P022/P027
+  helpers; the classic default replay path is still covered by the replay comparison run.
+- **Manual gap:** recording a live public chat in a replay and playing it back, including
+  crash recovery, still needs a manual run.
+- **Next action/test:** manual live record/playback check; see [ports-replay.md](ports-replay.md).
 
 ### P022 - Lost players in replays (partial)
 

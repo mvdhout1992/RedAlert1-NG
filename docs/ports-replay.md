@@ -119,12 +119,20 @@ Manual checks in a Vanilla RA x64 Debug build (`vanillara -MINIMIZED -NOAUDIO -N
 
 ## Replay chat, departed players and autosave
 
-- **P015 replay chat (opt-in):** local `redalert.ini` `[Options] ReplayChat=yes` records public chat
-  (`MessageRecipient == MESSAGE_TO_ALL`, never allies or private messages) sent by the local player,
-  with frame, colour, name and text, into a versioned `replay-chat.bin` zip entry (`RAPC` magic,
-  version 1). Replays without the option stay version 4 with no chat entry; old replays load
-  unchanged. Playback shows lines up to the current frame; seeking skips lines at or before the
-  target frame. Chat recorded after the last completed archive rewrite may be lost if the game crashes.
+- **P015 replay chat (opt-in):** local `redalert.ini` `[Options] ReplayChat=yes` (default no)
+  records the local player's public chat (`MESSAGE_TO_ALL`, never allies, private messages or
+  system messages) with frame, colour, name and text into a separate versioned
+  `replay-chat.bin` zip entry (`RAPC` magic, version 1). The entry carries the replay binding
+  (map CRC, rules IDs, spawned flag) and uses bounded strict parsing: at most 4 MiB, 2000
+  records, 1024-byte names and texts, combined `Name:Text` of at most 149 bytes for the
+  game message buffer, valid player colours, no embedded NUL and non-decreasing frames; the
+  ZIP entry size is checked before reading and a malformed or mismatched entry is ignored.
+  Playback state is reset on every new playback and display is gated by the local option. Base replay streams stay version 4 and replays without the option or
+  without chat have no entry; old replays load unchanged. Playback also requires local
+  `ReplayChat=yes`, shows lines up to the current frame, and seeking skips lines at or before
+  the target frame. Chat recorded after the last completed archive rewrite may be lost if
+  the game crashes. Chat from network peers is not recorded because the packet does not carry
+  a certain audience. Focused test `test_replaychat` covers the codec.
 - **P022 departed players:** opt-in `ReplayDepartures=yes` still labels players named by recorded
   `REMOVE_PLAYER` events only in the statistics panel and `F5` export. Playback is not held on the
   loss frame and the lost player's units and money keep running; this is display-only, not a full
