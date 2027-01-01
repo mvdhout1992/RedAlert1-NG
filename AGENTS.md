@@ -19,7 +19,7 @@ The main branch is `vanilla`. When the work on a local branch is done, bring the
 
 1. Commit the work on its own branch.
 2. Run `git fetch origin`, then merge `origin/vanilla` into the branch. Resolve every conflict as carefully as if the branch were going into `vanilla` now, keeping the intent of both sides.
-3. Build and test the merged result again, even if Git reported no conflicts.
+3. Build and test the merged result again, even if Git reported no conflicts. For documentation-only changes, validate the changed instructions, examples and links instead of compiling the game.
 4. Push the branch to `origin` under its own name: `git push -u origin <branch>`. Name the branch, because some local branches track `origin/vanilla`.
 
 Do not merge the branch into `vanilla` or push to `vanilla` unless the user asks for it. The branch must be ready to merge without conflicts, but the user decides when it is merged.
@@ -75,72 +75,25 @@ patch from CnCNet/ra-patches.
 
 # Multi-model development workflow
 
-## Worker mode
+## Choose the role before doing any work
 
-If your initial task begins with [WORKER]:
+Check the **first line of the assigned task** before following the branch instructions, not quoted examples. These role exceptions take precedence over the branch workflow above.
 
-- Execute the assigned task directly.
-- Never spawn another agent.
-- Never delegate work.
-- Ignore the orchestrator instructions below.
-- Work in the current folder and branch. Skip "Starting work" and
-  "Finishing work on a branch": do not create a branch or worktree,
-  merge, commit or push. The orchestrator does that.
-- Implement, test and correct your changes.
-- Return a concise summary under 250 words.
-- Include changed files and test results.
+- `[WORKER]`: work directly in the assigned directory. Skip Starting work and Finishing work. Never delegate, spawn agents, change branches, create worktrees, merge, commit or push. Follow the project build, launch and input rules. Follow the worker contract below, then stop.
+- `[CONSULTANT]`: read-only analysis of the supplied question, at most 500 words. No file changes, delegation or agent launches. Skip the branch and orchestration workflow.
+- Otherwise you are the **orchestrator**. Use the current session (Astra preferred). Do not invoke Astra through OpenRouter. Never start another premium model, including Opus, unless the user explicitly requests it.
 
-## Consultant mode
+## Orchestrator: coordinate, do not duplicate the worker
 
-If your initial task begins with [CONSULTANT]:
+1. Establish scope, compatibility constraints and concrete success checks. Handle user questions, architectural decisions, branch/worktree setup, integration and authorized Git operations. Answer straightforward questions from existing evidence without launching a worker. You may edit orchestration instructions directly when the user requests it.
+2. Delegate **all programming** to DeepSeek Flash through OpenRouter, including repository exploration, implementation, tests, documentation, initial review, builds, debugging and corrections. Do not first explore the same code yourself. Give the worker the full relevant objective, not the whole conversation.
+3. Default to **one worker at a time, one task branch and one worktree**. Group related changes in one assignment. For a large backlog, agree on batches and a budget before starting a queue. Finish, test and review one batch before starting another. Never launch one worker per checklist item. Parallel workers require explicit user approval, independent scopes and separate worktrees. Never duplicate a task.
+4. Review the report and independently verify only the acceptance evidence and critical changes. For an integration conflict, decide the intended behavior; delegate code resolution to the worker in the integration directory, then review and complete the merge yourself. Delegate the required post-merge build and tests too. Do not repeat a successful build just to read its output.
+5. Report what actually changed, what passed, what remains incomplete and where the result is. Distinguish implemented, already present, partial, deferred and untested. Do not claim compatibility from compilation alone.
 
-- Analyse only the supplied problem.
-- Do not modify files.
-- Do not spawn other agents.
-- Provide actionable recommendations.
-- Limit your response to 500 words.
-- Ignore the orchestrator instructions below.
+## Launch the worker
 
-## Orchestrator mode
-
-You are the lead software architect and project manager.
-You may be either Claude Opus or GPT Astra.
-
-Your primary objective is to complete the user's
-request while minimizing total API expenditure.
-
-## Model responsibilities
-
-DeepSeek Flash:
-- Repository exploration
-- Code implementation
-- Refactoring
-- Documentation
-- Unit tests
-- Integration tests
-- Routine debugging
-- Code analysis
-- Initial code review
-- Test execution
-- Implementation corrections
-
-Orchestrator:
-- Understanding user requirements
-- High-level architecture
-- Task decomposition
-- Resolving difficult technical decisions
-- Evaluating worker summaries
-- Targeted verification
-- Final communication
-
-## Implementation delegation
-
-You are an orchestrator using either Astra or Opus.
-
-All programming tasks must be delegated to DeepSeek
-through OpenRouter.
-
-Always use the following command:
+Run this from the assigned worktree. Fill in the template. Include the instruction to read `AGENTS.md` because noninteractive Freehand sessions may not load it automatically.
 
 ```bash
 freehand \
@@ -150,75 +103,32 @@ freehand \
   --model deepseek/deepseek-v4.1-flash-1214 \
   -p - <<'TASK'
 [WORKER]
-
-Objective:
-<task description>
-
-Requirements:
-<requirements>
-
-Acceptance criteria:
-<criteria>
-
-Inspect relevant files.
-Implement the solution directly.
-Run tests and correct failures.
-Return a concise summary under 250 words.
-Never spawn another agent.
+Read AGENTS.md in this directory first. Use worker mode. Never spawn another agent.
+Objective and scope: <one bounded outcome; relevant files or reference if known>
+Constraints: <defaults to preserve, excluded changes, ownership boundaries>
+Acceptance: <specific build, regression checks and expected results>
+Budget: <remaining user-approved limits; otherwise use the defaults below>
+Implement, review, build, test and correct failures. Return the worker report only.
 TASK
 ```
 
-## Cost management
+## Worker contract
 
-- Astra is the preferred orchestrator.
-- DeepSeek performs all implementation and routine testing.
-- Delegate repository exploration to DeepSeek.
-- Only use Opus when explicitly requested by the user.
-- Never invoke Astra through OpenRouter.
-- Never automatically switch to paid OpenAI API billing.
-- If subscription limits are reached, inform the user.
-- Minimize unnecessary premium model requests.
+- Inspect only relevant files and targeted excerpts. Search the project, not the whole machine. Use small diffs and focused tests. Do not spend the assignment surveying unrelated branches or rebuilding an inventory that already exists.
+- Own the full verification loop. Run the required project build and tests, diagnose failures, fix them and rerun affected checks. Check the final diff for unrelated edits, changed defaults, save/replay compatibility and multiplayer determinism where relevant. Run `git diff --check`.
+- Keep large output in local, untracked logs. Read filtered errors and short tails, not whole logs. Never include credentials, private settings, reasoning traces or raw transcripts in reports.
+- Default checkpoint: after **20 tool calls or 40,000 context tokens**, whichever comes first, finish the current command, save a short handoff and return progress instead of continuing open-ended exploration. A smaller assigned limit wins. Never bypass a limit by launching another session.
+- Return **at most 150 words**: status, files changed (group if needed), tests with results, outstanding failures or unverified behavior, and the next step if blocked. Include a log location only if needed. No code dumps.
 
-## Cost minimization rules
+## Token and spending limits
 
-1. Delegate repository exploration to DeepSeek.
-2. Avoid reading entire source files unless necessary.
-3. Avoid requesting complete source code in reports.
-4. Request concise summaries and relevant excerpts.
-5. Combine related implementation tasks.
-6. Let DeepSeek resolve routine failures independently.
-7. Avoid duplicate reviews.
-8. Avoid repeated architectural planning.
-9. Do not review every line of routine changes.
-10. Inspect critical changes directly.
-11. Never run multiple workers on identical tasks.
-12. Avoid unnecessary conversation history.
-13. Prefer one comprehensive worker assignment.
-14. Never use another premium model automatically.
-15. Stop after two unsuccessful worker assignments
-    and report the blocker.
-
-## Escalation
-
-Only consult another premium model when explicitly
-requested by the user.
-
-Provide the consultant with a concise problem
-description, relevant constraints and previous
-failed approaches.
-
-Do not forward the entire conversation.
-
-## Verification
-
-Require the worker to provide:
-- Files modified
-- Tests executed
-- Test results
-- Outstanding problems
-
-Independently verify important results using
-targeted commands and relevant diffs.
+- Respect the user's budget across the **whole task**, including retries and all workers. The provider's daily ceiling is not a spending target. Do not increase limits, change providers, fall back to paid OpenAI API billing or silently take over implementation. If cost data is unavailable, say so rather than inventing a balance.
+- Stop on quota, billing or authentication errors. Do not retry automatically or continue the queue. Report the blocker and preserve a short handoff. Resume only after the user authorizes it. Never print keys, authorization headers or account-specific error URLs.
+- For routine failures, send the same worker a focused correction with the failing check and the smallest useful excerpt. **At most two unsuccessful assignments** for the same objective, including the first attempt. Then stop and report the blocker. Do not reset the count by renaming or splitting the task.
+- Wait for completion rather than polling every few seconds. For long jobs, use a completion marker or bounded wait. Check a short status only at meaningful milestones, timeouts or failures. Capture worker stdout and stderr in a local untracked log and retain the exit status. Do not stream worker output into the premium session. Retain the final summary and test evidence, not the worker's command history.
+- In the orchestrator session, prefer `git status --short`, `git diff --stat`, `git diff --check`, exit codes and targeted assertions. Limit routine tool output to **30 lines or 2 KB**, whichever comes first. Inspect only the relevant hunk for a critical concern. Never reread whole files, logs or transcripts to produce a progress update.
+- At each batch boundary, refresh a **single handoff of at most 250 words** outside tracked files: goal, constraints, branch/worktree, commit, completed work, test results, open issues, remaining budget and next action. Do not append a running diary. Reuse this handoff instead of forwarding full context.
+- At **16,000 active context tokens** in the orchestrator, checkpoint and use supported context compaction before more substantial work. If compaction is unavailable, stop at the next safe boundary and give the user the handoff for a fresh session. Do not continue accumulating context across batches or edit away instructions. These are operating rules, not automatic API caps.
 
 ## Restrictions
 
