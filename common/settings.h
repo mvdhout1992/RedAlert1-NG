@@ -64,6 +64,7 @@ public:
         bool UseBetaSubmarine;
         bool UseBetaGunboat;
         bool UseDOSInterfaceMod;
+        bool SpectatorCards;     // Red Alert: draw spectator statistics as player cards? Off by default.
     } Options;
 
     /*

@@ -793,13 +793,11 @@ static bool Has_Live_Statistics(void)
  *=============================================================================================*/
 static void Draw_Live_Statistics(void)
 {
-    static char const* const _titles[2] = {"Vehic/Inf/Build/Air Owned", "Vehic/Inf/Build/Air Killed"};
     TextPrintType const style = TPF_6PT_GRAD | TPF_NOSHADOW;
     int const left = LAYOUT_WIDTH - SidebarClass::SIDE_WIDTH * RESFACTOR;
     int const right = LAYOUT_WIDTH - 1;
     int const top = (SidebarClass::COLUMN_ONE_Y - 1) * RESFACTOR;
     int const row_height = 6 * RESFACTOR;
-    int const rows = (LAYOUT_HEIGHT - top) / row_height;
 
     HouseClass* players[MAX_PLAYERS];
     int count = 0;
@@ -810,11 +808,8 @@ static void Draw_Live_Statistics(void)
             players[count++] = hptr;
         }
     }
-
-    int first = 0;
-    int last = 1;
-    if (2 * (count + 1) > rows) {
-        first = last = (Frame / (5 * TICKS_PER_SECOND)) % 2;
+    if (count == 0) {
+        return;
     }
 
     if (!LogicPage->Lock()) {
@@ -822,50 +817,104 @@ static void Draw_Live_Statistics(void)
     }
     LogicPage->Fill_Rect(left, top, right, LAYOUT_HEIGHT - 1, BLACK);
 
-    int y = top;
-    for (int list = first; list <= last; list++) {
-        Fancy_Text_Print(_titles[list], left + RESFACTOR, y, &ColorRemaps[PCOLOR_GREY], TBLACK, style);
-        y += row_height;
-
-        for (int i = 0; i < count; i++) {
+    if (Options.SpectatorCards) {
+        /*
+        ** One card per player: name, units alive, units killed and destroyed buildings.
+        ** The counts are by category in the order Vehicle/Infantry/Building/Aircraft.
+        ** If there are more cards than fit below the radar, the pages take turns.
+        */
+        int const card_height = 4 * row_height;
+        int const per_page = (LAYOUT_HEIGHT - top) / card_height;
+        int const pages = (per_page > 0) ? (count + per_page - 1) / per_page : 1;
+        int const page = (pages > 1) ? (Frame / (5 * TICKS_PER_SECOND)) % pages : 0;
+        int const first = page * per_page;
+        int const last = (per_page > 0) ? (count < first + per_page ? count : first + per_page) : count;
+        int y = top;
+        for (int i = first; i < last; i++) {
             HouseClass* hptr = players[i];
-            char totals[64];
-            if (list == 0) {
-                snprintf(totals,
-                         sizeof(totals),
-                         "%d/%d/%d/%d",
-                         hptr->UnitTotals.Get_Grand_Total(),
-                         hptr->InfantryTotals.Get_Grand_Total(),
-                         hptr->BuildingTotals.Get_Grand_Total(),
-                         hptr->AircraftTotals.Get_Grand_Total());
-            } else {
-                snprintf(totals,
-                         sizeof(totals),
-                         "%d/%d/%d/%d",
-                         hptr->DestroyedUnits.Get_Grand_Total(),
-                         hptr->DestroyedInfantry.Get_Grand_Total(),
-                         hptr->DestroyedBuildings.Get_Grand_Total(),
-                         hptr->DestroyedAircraft.Get_Grand_Total());
-            }
-
             RemapControlType* color = hptr->IsDefeated ? &GreyScheme : &ColorRemaps[hptr->RemapColor];
-            TextPrintType const row_style = hptr->IsDefeated ? style : style | TPF_USE_GRAD_PAL;
-            Fancy_Text_Print(totals, right - RESFACTOR, y, color, TBLACK, row_style | TPF_RIGHT);
+            TextPrintType const text_style = hptr->IsDefeated ? style : style | TPF_USE_GRAD_PAL;
 
-            /*
-            **	Shorten the name if it would run into the numbers.
-            */
             char name[32];
             snprintf(name,
                      sizeof(name),
                      "%s",
                      hptr->IsHuman ? Spawner.Shown_Name(hptr->IniName) : Text_String(TXT_COMPUTER));
-            int const room = right - left - 4 * RESFACTOR - (int)String_Pixel_Width(totals);
-            for (int length = (int)strlen(name); length > 0 && (int)String_Pixel_Width(name) > room; length--) {
-                name[length - 1] = '\0';
-            }
-            Fancy_Text_Print(name, left + RESFACTOR, y, color, TBLACK, row_style);
+            Fancy_Text_Print(name, left + RESFACTOR, y, color, TBLACK, text_style);
             y += row_height;
+
+            char line[64];
+            snprintf(line,
+                     sizeof(line),
+                     "Alive V/I/B/A: %d/%d/%d/%d",
+                     hptr->UnitTotals.Get_Grand_Total(),
+                     hptr->InfantryTotals.Get_Grand_Total(),
+                     hptr->BuildingTotals.Get_Grand_Total(),
+                     hptr->AircraftTotals.Get_Grand_Total());
+            Fancy_Text_Print(line, left + RESFACTOR, y, color, TBLACK, text_style);
+            y += row_height;
+
+            snprintf(line,
+                     sizeof(line),
+                     "Killed V/I/B/A: %d/%d/%d/%d",
+                     hptr->DestroyedUnits.Get_Grand_Total(),
+                     hptr->DestroyedInfantry.Get_Grand_Total(),
+                     hptr->DestroyedBuildings.Get_Grand_Total(),
+                     hptr->DestroyedAircraft.Get_Grand_Total());
+            Fancy_Text_Print(line, left + RESFACTOR, y, color, TBLACK, text_style);
+            y += row_height;
+
+            snprintf(line,
+                     sizeof(line),
+                     "Buildings destroyed: %d",
+                     hptr->DestroyedBuildings.Get_Grand_Total());
+            Fancy_Text_Print(line, left + RESFACTOR, y, color, TBLACK, text_style);
+            y += row_height;
+        }
+    } else {
+        /*
+        ** The original compact list: the owners and the kills take turns.
+        */
+        static char const* const _titles[2] = {"Vehic/Inf/Build/Air Owned", "Vehic/Inf/Build/Air Killed"};
+        int const rows = (LAYOUT_HEIGHT - top) / row_height;
+        int first = 0;
+        int last = 1;
+        if (2 * (count + 1) > rows) {
+            first = last = (Frame / (5 * TICKS_PER_SECOND)) % 2;
+        }
+        int y = top;
+        for (int list = first; list <= last; list++) {
+            Fancy_Text_Print(_titles[list], left + RESFACTOR, y, &ColorRemaps[PCOLOR_GREY], TBLACK, style);
+            y += row_height;
+            for (int i = 0; i < count; i++) {
+                HouseClass* hptr = players[i];
+                char totals[64];
+                if (list == 0) {
+                    snprintf(totals, sizeof(totals), "%d/%d/%d/%d",
+                             hptr->UnitTotals.Get_Grand_Total(),
+                             hptr->InfantryTotals.Get_Grand_Total(),
+                             hptr->BuildingTotals.Get_Grand_Total(),
+                             hptr->AircraftTotals.Get_Grand_Total());
+                } else {
+                    snprintf(totals, sizeof(totals), "%d/%d/%d/%d",
+                             hptr->DestroyedUnits.Get_Grand_Total(),
+                             hptr->DestroyedInfantry.Get_Grand_Total(),
+                             hptr->DestroyedBuildings.Get_Grand_Total(),
+                             hptr->DestroyedAircraft.Get_Grand_Total());
+                }
+                RemapControlType* color = hptr->IsDefeated ? &GreyScheme : &ColorRemaps[hptr->RemapColor];
+                TextPrintType const row_style = hptr->IsDefeated ? style : style | TPF_USE_GRAD_PAL;
+                Fancy_Text_Print(totals, right - RESFACTOR, y, color, TBLACK, row_style | TPF_RIGHT);
+                char name[32];
+                snprintf(name, sizeof(name), "%s",
+                         hptr->IsHuman ? Spawner.Shown_Name(hptr->IniName) : Text_String(TXT_COMPUTER));
+                int const room = right - left - 4 * RESFACTOR - (int)String_Pixel_Width(totals);
+                for (int length = (int)strlen(name); length > 0 && (int)String_Pixel_Width(name) > room; length--) {
+                    name[length - 1] = '\0';
+                }
+                Fancy_Text_Print(name, left + RESFACTOR, y, color, TBLACK, row_style);
+                y += row_height;
+            }
         }
     }
     LogicPage->Unlock();
@@ -927,9 +976,11 @@ void SidebarClass::Draw_It(bool complete)
                 CC_Draw_Shape(SidebarExtraShape, 0, x, (8 + 80 + 50 + y) * RESFACTOR, WINDOW_MAIN, SHAPE_WIN_REL);
             }
 
-            Repair.Draw_Me(true);
-            Upgrade.Draw_Me(true);
-            Zoom.Draw_Me(true);
+            if (!Has_Live_Statistics()) {
+                Repair.Draw_Me(true);
+                Upgrade.Draw_Me(true);
+                Zoom.Draw_Me(true);
+            }
             LogicPage->Unlock();
         }
     }
@@ -938,10 +989,16 @@ void SidebarClass::Draw_It(bool complete)
     **	Draw the side strip elements by calling their respective draw functions.
     */
     if (IsSidebarActive) {
-        Column[0].Draw_It(complete);
-        Column[1].Draw_It(complete);
+        /*
+        ** Spectators have no production, so the build strips and production buttons stay hidden.
+        */
+        bool const observer = Has_Live_Statistics();
+        if (!observer) {
+            Column[0].Draw_It(complete);
+            Column[1].Draw_It(complete);
+        }
 
-        if (complete || IsToRedraw) {
+        if (!observer && (complete || IsToRedraw)) {
             Repair.Draw_Me(true);
             Upgrade.Draw_Me(true);
             Zoom.Draw_Me(true);
@@ -1043,8 +1100,10 @@ void SidebarClass::AI(KeyNumType& input, int x, int y)
         Activate(1); // Force the sidebar always on in Win95 mode
     }
 
-    Column[0].AI(input, x, y);
-    Column[1].AI(input, x, y);
+    if (!Has_Live_Statistics()) {
+        Column[0].AI(input, x, y);
+        Column[1].AI(input, x, y);
+    }
 
     if (IsSidebarActive) {
 
