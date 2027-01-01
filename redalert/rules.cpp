@@ -456,6 +456,7 @@ bool RulesClass::General(CCINIClass& ini)
     WorldPorts.IsFixSoldCountsAsDestroyed = ini.Get_Bool(GENERAL, "FixSoldCountsAsDestroyed", WorldPorts.IsFixSoldCountsAsDestroyed);
     WorldPorts.IsFixCampaignOreCarryover = ini.Get_Bool(GENERAL, "FixCampaignOreCarryover", WorldPorts.IsFixCampaignOreCarryover);
     WorldPorts.IsFixLandedHeliCargoEject = ini.Get_Bool(GENERAL, "FixLandedHeliCargoEject", WorldPorts.IsFixLandedHeliCargoEject);
+    WorldPorts.UseFreeHelipad = ini.Get_Bool(GENERAL, "UseFreeHelipad", WorldPorts.UseFreeHelipad);
 
     /*
     **	P078: opt-in spawner options for single-player missions.

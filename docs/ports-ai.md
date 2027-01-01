@@ -14,7 +14,7 @@ All settings live in the `[General]` section of a rules file or map rules INI an
 | `PowerEmergencyMinimum` | int | 0 | When > 0, also requires a power shortage greater than this before selling for power. |
 | `SingleplayerAIObeyPrerequisites` | bool | false | Computer in singleplayer missions obeys ownership, prerequisites and tech level in `Can_Build()`. |
 | `GuardAreaLoadTransportsInSingleplayer` | bool | false | Computer APCs/phase transports load nearby infantry in singleplayer missions too. |
-| `RepairConstructedBuildingsInSingleplayer` | bool | false | Marks computer-produced buildings as repair targets in missions so `Repair_AI()` repairs them. |
+| `RepairConstructedBuildingsInSingleplayer` | bool | false | Marks computer-produced buildings as repair targets in missions so `Repair_AI()` repairs them, and links them to the construction yard so its construction animation plays. |
 | `UseAircraftChoice` | bool | false | Lets the computer choose any allowed combat aircraft with a primary weapon, respecting airfield/helipad capacity. |
 | `UseSuperweapons` | bool | false | Lets the computer fire the Iron Curtain and Chronosphere when ready and at `IQSuperWeapons`. |
 | `HelicarriersFindTargets` | bool | false | Loaded computer carriers stay on hunt orders and acquire field targets. |
@@ -29,7 +29,7 @@ All settings live in the `[General]` section of a rules file or map rules INI an
 
 ## Status by ID
 
-- **P038 (L247) Computer repairs in missions** — **partial**. `RepairConstructedBuildingsInSingleplayer` sets `IsToRepair` on buildings the computer places through `BuildingClass::Exit_Object()`, so the existing `Repair_AI()` no longer skips them in solo play. Limitation: the construction yard repair animation mentioned in the checklist is not played; only the projection/repair logic is enabled.
+- **P038 (L247) Computer repairs in missions** — **implemented**. `RepairConstructedBuildingsInSingleplayer` sets `IsToRepair` on buildings the computer places through `BuildingClass::Exit_Object()`, so the existing `Repair_AI()` no longer skips them in solo play. It also sends `RADIO_HELLO` from the producing construction yard to the newly placed building, so the building's usual `MISSION_CONSTRUCTION` (`RADIO_BUILDING` / `RADIO_COMPLETE`) drives the construction yard animation as it does for a player-placed building. The link is only made when a free construction yard is available.
 - **P039 (L248) Computer production in missions** — **partial**. `FixAIProductionIQ` stops the automatic solo `IsBaseBuilding` override and closes the `Can_Build()` "computer can build everything" shortcut, in addition to `SingleplayerAIObeyPrerequisites`. Limitation: the older expert-strategy decisions themselves were not rewritten.
 - **P052 (L272) `UseNewBuildingAI`** — **partial**. `AI_Building()` now adds service depot, missile silo, Iron Curtain and Chronosphere choices from `Can_Build()` when the option is on. Limitation: it extends the existing ratio planner rather than replacing it with a new planner.
 - **P053 (L273) `ForceSingleTileClearing`** — **implemented (limited)**. `BuildingTypeClass::Flush_For_Placement()` moves friendly foot units out of the eight neighbouring cells of a one-cell computer building. Limitation: it only clears foot units; it does not enforce spacing against other buildings.
@@ -41,7 +41,7 @@ All settings live in the `[General]` section of a rules file or map rules INI an
 - **P071 (L298) Helicarriers** — **partial**. Loaded computer carriers with `HelicarriersFindTargets` no longer retreat from `MISSION_HUNT` and acquire `Find_Juicy_Target()` targets. Limitation: carriers only consider targets from the existing juicy-target helper (field units), not buildings.
 - **P072 (L299) Medics and Mechanics** — **implemented**. `BuildMedicsAndMechanics` gives both infantry types a low weight in `AI_Infantry()` while fewer than two are owned; barracks prerequisites still apply.
 - **P073 (L300) `BuildingReserve`, `UnitReserve`, `AircraftReserve`** — **implemented**. Non-zero reserves (or `UseAIReserves`) subtract the reserve from available money in building, unit and aircraft selection; existing `InfantryReserve` behaviour is unchanged.
-- **P074 (L301) RepairConstructedBuildingsInSingleplayer** — **partial**. Shares the P038 implementation; see the animation limitation above.
+- **P074 (L301) RepairConstructedBuildingsInSingleplayer** — **implemented**. Shares the P038 implementation, including the construction yard animation.
 - **P120 (L386) Computer sells buildings depending on its intelligence** — **implemented**. `AISellUsesIQ` switches the `Repair_AI()` emergency sell-back check from `Control.TechLevel` to `IQ`.
 - **P121 (L387) Computer looks for another place when a planned one is blocked** — **implemented**. `RetryBlockedBuildingPlacement` makes `BuildingClass::Exit_Object()` retry with `HouseClass::Find_Build_Location()` when the planned base node cannot be unlimboed.
 
@@ -58,5 +58,5 @@ Manual verification in the integrated build:
 
 1. Launch vanilla with unmodified rules/maps and confirm AI production, superweapon firing, sell/repair, aircraft choices and mission behaviour are identical to the baseline (all options default off).
 2. In a test map or rules INI add `[General]` keys one at a time, for example `UseNewBuildingAI=true`, `SingleplayerAIObeyPrerequisites=true`, `RepairConstructedBuildingsInSingleplayer=true`, `UseSuperweapons=true`, `UseAircraftChoice=true`, `BuildMedicsAndMechanics=true`, `HelicarriersFindTargets=true`, `GuardAreaLoadTransportsInSingleplayer=true`, `BuildingReserve=500`, `UnitReserve=500`, `AircraftReserve=500`, `PowerExcess=500`, `PowerEmergencyMinimum=200`, `AISellUsesIQ=true`, `RetryBlockedBuildingPlacement=true`, `FixAIProductionIQ=true`.
-3. Verify in a singleplayer mission that an AI-built damaged building repairs, a too-high-tech unit is not built when prerequisites are enabled, an APC loads infantry, medics/mechanics appear only when enabled, and a blocked planned building is placed elsewhere.
+3. Verify in a singleplayer mission that an AI-built damaged building repairs, the AI's construction yard plays its construction animation while a new building is placed, a too-high-tech unit is not built when prerequisites are enabled, an APC loads infantry, medics/mechanics appear only when enabled, and a blocked planned building is placed elsewhere.
 4. In a skirmish verify service depot/superweapon construction and superweapon firing, reserve limits, carrier hunting, and that disabling the keys restores baseline behaviour. Save and reload a game with options on and confirm the same values after `Rule.Reset()`.
