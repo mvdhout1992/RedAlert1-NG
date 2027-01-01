@@ -3461,7 +3461,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
             **	Electric zap animation.
             */
             if (weapon->IsElectric) {
-                ElectricZapDelay = Rule.VisualPorts.FixTeslaBolt ? 0 : 3;
+                ElectricZapDelay = Rule.VisualPorts.FixTeslaBolt ? 1 : 3;
                 ElectricZapTarget = target_coord;
                 ElectricZapWhich = which;
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98

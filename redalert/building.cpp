@@ -2284,13 +2284,14 @@ int BuildingClass::Exit_Object(TechnoClass* base)
                 if (Rule.AiPorts.RepairConstructedBuildingsInSingleplayer && !House->IsHuman) {
                     ((BuildingClass*)base)->IsToRepair = true;
                     /*
-                    **	P038: establish radio contact with the construction yard so the new
-                    **	building's construction mission makes the yard play its animation,
-                    **	as a building placed by a player does.
+                    **	P038: establish radio contact with this construction yard (the one whose
+                    **	factory produced the building) so the new building's construction mission
+                    **	makes the yard play its animation, as a building placed by a player does.
+                    **	Leave the yard alone if it is already busy on the radio; the building's
+                    **	RADIO_COMPLETE/RADIO_OVER_OUT sequence or radio cleanup releases the link.
                     */
-                    BuildingClass* builder = base->Who_Can_Build_Me(false, false);
-                    if (builder != NULL && !builder->In_Radio_Contact()) {
-                        builder->Transmit_Message(RADIO_HELLO, base);
+                    if (!In_Radio_Contact()) {
+                        Transmit_Message(RADIO_HELLO, base);
                     }
                 }
                 if (node && ((BuildingClass*)base)->Class->Type == House->BuildStructure) {

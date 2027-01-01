@@ -38,9 +38,11 @@ or save/network class size is changed.
   `VOC_GUN_RIFLE`.
 * `[General] UseGrenadeThrowingSound=`: P085. Uses `VOC_GRENADE_TOSS` for `WEAPON_GRENADE`.
 * `[General] FixTeslaBolt=`: P043. Draws one Tesla bolt for one frame instead of the repeated
-  multi-frame/multi-bolt redraw. This is a rules option because `Electric_Zap` consumes
-  `Sim_Random_Pick`; it is off by default so default random consumption is untouched and it stays
-  synced between players when enabled.
+  multi-frame/multi-bolt redraw: `Fire_It` keeps the zap alive for one draw (`ElectricZapDelay = 1`
+  rather than zero, which the AI cleared before drawing) and `Electric_Zap` runs one `shots` pass
+  instead of three. This is a rules option because `Electric_Zap` consumes `Sim_Random_Pick`; it is
+  off by default so the original 3-frame/3-shot draw and default random consumption are untouched
+  and it stays synced between players when enabled. The `REMASTER_BUILD` code paths are not altered.
 
 ## Status by ID
 
@@ -55,7 +57,8 @@ or save/network class size is changed.
   by `ExtendedDisplay`). Recalc checks `HouseClass::Can_Build` prerequisites through the building
   that can produce the type. Limitation: classic behaviour remains when the option is off.
 * **P043 (L252) Tesla bolt** - Implemented behind rules `[General] FixTeslaBolt` (default off).
-  When off, the original 3-frame/3-shot draw and random calls remain unchanged.
+  When off, the original 3-frame/3-shot draw and random calls remain unchanged. When on, exactly
+  one bolt is drawn for one frame; `REMASTER_BUILD` paths are unchanged.
 * **P046 (L266) `ScalePowerBar`** - Implemented behind local display option; linear 0..4000
   power scale instead of the saturating classic curve.
 * **P047 (L267) Power marks** - Implemented behind local display option; horizontal marks show
