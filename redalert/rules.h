@@ -154,6 +154,7 @@ public:
         bool IsFixSoldCountsAsDestroyed = false;
         bool IsFixCampaignOreCarryover = false;
         bool IsFixLandedHeliCargoEject = false;
+        bool UseFreeHelipad = false;
     };
 
     WorldOptions WorldPorts;

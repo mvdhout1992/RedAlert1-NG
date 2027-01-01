@@ -2059,6 +2059,34 @@ int BuildingClass::Exit_Object(TechnoClass* base)
         } else {
             AircraftClass* air = (AircraftClass*)base;
 
+            /*
+            **	P098: when the helipad is occupied, put the new helicopter on another free
+            **	own helipad if there is one. Otherwise use the classic fly-in from the edge.
+            */
+            if (Rule.WorldPorts.UseFreeHelipad && !air->Class->IsFixedWing) {
+                BuildingClass* pad = NULL;
+                for (int index = 0; index < Buildings.Count(); index++) {
+                    BuildingClass* bldg = Buildings.Ptr(index);
+                    if (bldg != NULL && bldg != this && !bldg->IsInLimbo && bldg->House == House
+                        && *bldg == STRUCT_HELIPAD && !bldg->In_Radio_Contact()
+                        && air->Transmit_Message(RADIO_CAN_LOAD, bldg) == RADIO_ROGER) {
+                        pad = bldg;
+                        break;
+                    }
+                }
+                if (pad != NULL) {
+                    air->Height = 0;
+                    ScenarioInit++;
+                    if (air->Unlimbo(pad->Docking_Coord(), air->Pose_Dir())) {
+                        pad->Transmit_Message(RADIO_HELLO, air);
+                        pad->Transmit_Message(RADIO_TETHER);
+                        ScenarioInit--;
+                        return (2);
+                    }
+                    ScenarioInit--;
+                }
+            }
+
             if (Cell_X(Coord_Cell(Center_Coord())) - Map.MapCellX < Map.MapCellWidth / 2) {
                 cell = XY_Cell(Map.MapCellX - 1, Random_Pick(0, Map.MapCellHeight - 1) + Map.MapCellY);
             } else {
@@ -2255,6 +2283,15 @@ int BuildingClass::Exit_Object(TechnoClass* base)
             if (placed) {
                 if (Rule.AiPorts.RepairConstructedBuildingsInSingleplayer && !House->IsHuman) {
                     ((BuildingClass*)base)->IsToRepair = true;
+                    /*
+                    **	P038: establish radio contact with the construction yard so the new
+                    **	building's construction mission makes the yard play its animation,
+                    **	as a building placed by a player does.
+                    */
+                    BuildingClass* builder = base->Who_Can_Build_Me(false, false);
+                    if (builder != NULL && !builder->In_Radio_Contact()) {
+                        builder->Transmit_Message(RADIO_HELLO, base);
+                    }
                 }
                 if (node && ((BuildingClass*)base)->Class->Type == House->BuildStructure) {
                     House->BuildStructure = STRUCT_NONE;
