@@ -42,6 +42,8 @@ class FootClass;
 */
 class CargoClass
 {
+    friend class GameChecksumClass;
+
 public:
     /*---------------------------------------------------------------------
     **	Constructors, Destructors, and overloaded operators.

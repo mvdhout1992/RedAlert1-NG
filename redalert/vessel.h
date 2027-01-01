@@ -43,6 +43,8 @@
 
 class VesselClass : public DriveClass
 {
+    friend class GameChecksumClass;
+
 public:
     /*
     **	This points to the controling static characteristic data associated with

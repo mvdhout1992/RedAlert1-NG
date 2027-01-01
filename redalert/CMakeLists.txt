@@ -21,6 +21,7 @@ set(REDALERT_SRC
     cdata.cpp
     cell.cpp
     checkbox.cpp
+    checksum.cpp
     cheklist.cpp
     colrlist.cpp
     combat.cpp
@@ -108,8 +109,10 @@ set(REDALERT_SRC
     reinf.cpp
     replay.cpp
     replaybar.cpp
+    rulebase.cpp
     rules.cpp
     saveload.cpp
+    savetest.cpp
     scenario.cpp
     score.cpp
     scroll.cpp

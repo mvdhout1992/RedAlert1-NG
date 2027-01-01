@@ -42,6 +42,8 @@
 */
 class FuseClass
 {
+    friend class GameChecksumClass;
+
 public:
     FuseClass(void);
     FuseClass(NoInitClass const&){};

@@ -48,6 +48,9 @@ class TechnoClass;
 */
 class RadioClass : public MissionClass
 {
+    friend class GameChecksumClass;
+    friend class SaveTestClass;
+
 private:
     /*
     **	This is a record of the last message received by this receiver.

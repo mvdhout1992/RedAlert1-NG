@@ -65,6 +65,13 @@ bool Adjust_Replay_Delay(void);
 */
 void End_Replay(void);
 
+#ifdef SAVEGAME_TEST
+/*
+** Goes to a frame, like a click on the bar.
+*/
+void Seek_Replay(int frame);
+#endif
+
 /*
 ** These process the user's input. They return true if nothing else should process it.
 */

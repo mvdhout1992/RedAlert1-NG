@@ -538,12 +538,8 @@ void HouseClass::Code_Pointers(void)
 void HouseClass::Decode_Pointers(void)
 {
     /*
-    ** Re-assign the house's remap table (for multiplayer game loads)
-    ** Loading the house from disk will have over-written the house's RemapTable, so
-    ** Init_Data() is called to reset it to a valid pointer.
+    ** Nothing to do. Don't call Init_Data() here: it makes the current credits the initial credits.
     */
-
-    Init_Data(RemapColor, ActLike, Credits);
 }
 
 /***********************************************************************************************

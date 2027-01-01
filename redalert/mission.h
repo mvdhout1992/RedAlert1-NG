@@ -45,6 +45,8 @@
 */
 class MissionClass : public ObjectClass
 {
+    friend class GameChecksumClass;
+
 public:
     /*
     **	This the tactical strategy to use. It is used by the unit script. This

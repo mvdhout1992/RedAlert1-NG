@@ -88,6 +88,7 @@ public:
         return (theme != THEME_NONE && _themes[theme].Normal);
     }
     char const* Base_Name(ThemeType index) const;
+
     char const* Full_Name(ThemeType index) const;
     int Max_Themes(void) const
     {

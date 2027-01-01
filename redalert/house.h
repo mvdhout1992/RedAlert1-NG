@@ -115,6 +115,8 @@ public:
 */
 class HouseClass
 {
+    friend class GameChecksumClass;
+
 public:
     RTTIType RTTI;
     int ID;

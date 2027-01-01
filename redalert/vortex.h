@@ -42,6 +42,8 @@
 
 class ChronalVortexClass
 {
+    friend class GameChecksumClass;
+
 
 public:
     /*

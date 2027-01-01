@@ -61,6 +61,10 @@
 #include "function.h"
 #include "hotkeys.h"
 #include <time.h>
+#include "rulebase.h"
+#ifdef SAVEGAME_TEST
+#include "savetest.h"
+#endif
 #include "replay.h"
 #include "spawner.h"
 #include "spawnhouse.h"
@@ -326,6 +330,11 @@ bool Start_Scenario(char* name, bool briefing)
     if (Session.Type != GAME_NORMAL || Session.Play) {
         briefing = false;
     }
+#ifdef SAVEGAME_TEST
+    if (SaveTest.IsActive) {
+        briefing = false;
+    }
+#endif
 
     // BG	Theme.Queue_Song(THEME_QUIET);
     Theme.Stop();
@@ -401,7 +410,11 @@ bool Start_Scenario(char* name, bool briefing)
     if (Scen.BriefMovie != VQ_NONE) {
         sprintf(buffer, "%s.VQA", VQName[Scen.BriefMovie]);
     }
-    if (Session.Type == GAME_NORMAL && !Session.Play
+    bool is_restated = Session.Type == GAME_NORMAL && !Session.Play;
+#ifdef SAVEGAME_TEST
+    is_restated = is_restated && !SaveTest.IsActive;
+#endif
+    if (is_restated
         && (Scen.BriefMovie == VQ_NONE || !CCFileClass(buffer).Is_Available())) {
         /*
         ** Make sure the mouse is visible before showing the restatement.
@@ -540,15 +553,7 @@ bool Read_Scenario(char* name)
             CCINIClass ini;
             CCFileClass mplayerIniFile("MPLAYER.INI");
             if (ini.Load(mplayerIniFile, false)) {
-                Rule.General(ini);
-                Rule.Recharge(ini);
-                Rule.AI(ini);
-                Rule.Powerups(ini);
-                Rule.Land_Types(ini);
-                Rule.Themes(ini);
-                Rule.IQ(ini);
-                Rule.Objects(ini);
-                Rule.Difficulty(ini);
+                Read_Rules(ini);
             }
         }
 #endif
@@ -746,16 +751,11 @@ void Post_Load_Game(int load_multi)
 #ifdef REMASTER_BUILD
     Map.Set_View_Dimensions(0, 0, Map.MapCellWidth, Map.MapCellHeight);
 #endif
-    //
-    // Do NOT call Overpass if we're loading a multiplayer game; it calls the
-    // random # generator, which throws the games out of sync if they were
-    // saved on different frame #'s.
-    //
-    if (!load_multi) {
-        Map.Overpass();
-    }
-    Scen.BridgeCount = Map.Intact_Bridge_Count();
-    Map.Zone_Reset(MZONEF_ALL);
+    /*
+    **	The scenario and the cells were saved with all they need, so nothing about the game is worked out
+    **	again here. Map.Overpass() would give the ore a new density and take random numbers from the game,
+    **	and Map.Zone_Reset() would change zones that the game has not updated yet.
+    */
 
 #ifndef REMASTER_BUILD
     /*
@@ -845,6 +845,7 @@ void Clear_Scenario(void)
 {
     // TCTCTC -- possibly just use in-place new of scenario object?
     ChronalVortex.Stop();
+    Clear_Extra_Values();
 
     Scen.MissionTimer = 0;
     Scen.MissionTimer.Stop();
@@ -2261,13 +2262,12 @@ bool Read_Scenario_INI(char* fname, bool)
     */
     void const* map_data = NULL;
     int map_size = 0;
-    int result;
     if (Get_Playback_Map(fname, map_data, map_size)) {
-        BufferStraw straw(map_data, map_size);
-        result = ini.Load(straw, true);
+        Keep_Scenario_File(map_data, map_size);
     } else {
-        result = ini.Load(file, true);
+        Keep_Scenario_File(file);
     }
+    int result = Load_Scenario_File(ini);
     if (result == 0) {
         //		Mono_Printf("ini.Load failed");
         GlyphX_Debug_Print("Failed to load scenario file");
@@ -2308,68 +2308,24 @@ bool Read_Scenario_INI(char* fname, bool)
     }
 
     /*
-    **	Reset the rules values to their initial settings.
+    **	A mission doesn't use the options of the multiplayer game that was played before.
     */
-    Rule.Reset();
-
-    /*
-    **	A replay can have its own rules files. Those aren't part of the rules that the game started with.
-    */
-    if (Has_Playback_Rules()) {
-        Rule.Playback_Rules(RuleINI);
-#ifdef FIXIT_CSII
-        Rule.Playback_Rules(AftermathINI);
-#endif
-
-        /*
-        **	For civilians, remove the graphics name override from the base rules (can still be overridden in
-        **	scenario-specific INI).
-        */
-        for (int index = 0; index < InfantryTypes.Count(); index++) {
-            InfantryTypeClass* type = InfantryTypes.Ptr(index);
-            if (type->IsCivilian) {
-                type->GraphicName[0] = '\0';
-            }
-        }
-    }
-
-#ifdef FIXIT_NAME_OVERRIDE
     if (Session.Type == GAME_NORMAL) {
         Special.IsShadowGrow = false;
+        Special.IsCaptureTheFlag = false;
+        Special.IsEarlyWin = false;
+        Special.IsTGrowth = true;
+        Special.IsTSpread = true;
     }
-#endif
 
 #ifdef FIXIT_ANTS
     Session.Messages.Reset();
-    //	Session.Messages.Add_Message(NULL, 0, NULL, PCOLOR_GREEN, TPF_6PT_GRAD|TPF_USE_GRAD_PAL|TPF_FULLSHADOW, 1);
-    //	Session.Messages.Add_Message(NULL, 0, NULL, PCOLOR_GREEN, TPF_6PT_GRAD|TPF_USE_GRAD_PAL|TPF_FULLSHADOW, 1);
-    //	Session.Messages.Add_Message(NULL, 0, NULL, PCOLOR_GREEN, TPF_6PT_GRAD|TPF_USE_GRAD_PAL|TPF_FULLSHADOW, 1);
-    //	Session.Messages.Add_Message(NULL, 0, NULL, PCOLOR_GREEN, TPF_6PT_GRAD|TPF_USE_GRAD_PAL|TPF_FULLSHADOW, 1);
-    //	Session.Messages.Add_Message(NULL, 0, NULL, PCOLOR_GREEN, TPF_6PT_GRAD|TPF_USE_GRAD_PAL|TPF_FULLSHADOW, 1);
-    //	Session.Messages.Add_Message(NULL, 0, NULL, PCOLOR_GREEN, TPF_6PT_GRAD|TPF_USE_GRAD_PAL|TPF_FULLSHADOW, 1);
 #endif
 
     /*
-    **	Override any rules values specified in this
-    **	particular scenario file.
+    **	Reset the rules values to their initial settings, and apply the changes of this scenario.
     */
-    Rule.General(ini);
-    Rule.Recharge(ini);
-    Rule.AI(ini);
-    Rule.Powerups(ini);
-    Rule.Land_Types(ini);
-    Rule.Themes(ini);
-    Rule.IQ(ini);
-    Rule.Objects(ini);
-    Rule.Difficulty(ini);
-
-    /*
-    **	- Use ore growth and spread values from the special settings.
-    */
-    if (Session.Type != GAME_NORMAL) {
-        Rule.IsTGrowth = Special.IsTGrowth;
-        Rule.IsTSpread = Special.IsTSpread;
-    }
+    Read_Scenario_Rules(ini);
 
 #ifdef FIXIT_CSII
     /*
@@ -2699,14 +2655,6 @@ bool Read_Scenario_INI(char* fname, bool)
         TeamTypeClass* rnf2_team = TeamTypeClass::From_Name("rnf2");
         assert(rnf2_team != NULL);
         rnf2_team->MissionList[0].Data.Value = 21;
-    }
-
-    if (_stricmp(Scen.ScenarioName, "scu42ea.ini") == 0) {
-        BuildingTypeClass::As_Reference(STRUCT_PILLBOX).IsCaptureable = false;
-    }
-
-    if ((_stricmp(Scen.ScenarioName, "scu35ea.ini") == 0) || (_stricmp(Scen.ScenarioName, "scu47ea.ini") == 0)) {
-        WeaponTypeClass::As_Pointer(Weapon_From_Name("Sniper"))->Burst = 2;
     }
 
     /*

@@ -53,6 +53,8 @@ class TriggerClass;
 */
 class ObjectClass : public AbstractClass
 {
+    friend class GameChecksumClass;
+
 public:
     /*
     **	The object can be in one of two states -- placed down on the map, or not. If the

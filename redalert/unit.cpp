@@ -1595,7 +1595,12 @@ bool UnitClass::Try_To_Deploy(void)
                     */
                     if (building->House == PlayerPtr) {
                         Sound_Effect(VOC_PLACE_BUILDING_DOWN, Center_Coord());
-                    } else {
+                    }
+
+                    /*
+                    **	This has to be the same for all players, so don't look at who the local player is.
+                    */
+                    if (!building->House->IsHuman) {
                         building->IsToRebuild = true;
                         building->IsToRepair = true;
                     }

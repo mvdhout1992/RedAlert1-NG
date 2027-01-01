@@ -40,6 +40,8 @@
 
 class MapClass : public GScreenClass
 {
+    friend class GameChecksumClass;
+
 public:
     MapClass(void){};
     MapClass(NoInitClass const& x)

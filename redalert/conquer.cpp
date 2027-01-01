@@ -68,6 +68,9 @@
 #ifndef REMASTER_BUILD
 #include "planning.h"
 #endif
+#ifdef SAVEGAME_TEST
+#include "savetest.h"
+#endif
 #include "replay.h"
 #include "replaybar.h"
 #include "spawner.h"
@@ -246,9 +249,19 @@ void Main_Game(int argc, char* argv[])
             /*
             **	Call the game's main loop
             */
+#ifdef SAVEGAME_TEST
+            if (SaveTest.IsActive) {
+                SaveTest.Before_Frame();
+            }
+#endif
             if (Main_Loop()) {
                 break;
             }
+#ifdef SAVEGAME_TEST
+            if (SaveTest.IsActive) {
+                SaveTest.After_Frame();
+            }
+#endif
 
             /*
             **	If the SpecialDialog flag is set, invoke the given special dialog.
@@ -2012,6 +2025,12 @@ static void Sync_Delay(void)
     */
     SpareTicks += FrameTimer;
 
+#ifdef SAVEGAME_TEST
+    if (SaveTest.IsActive) {
+        FrameTimer = 0;
+    }
+#endif
+
     /*
     **	Delay until the frame timer expires. This forces the game loop to be regulated to a
     **	speed controlled by the game options slider.
@@ -2234,6 +2253,12 @@ bool Main_Loop()
     if (PlayerWins || PlayerLoses) {
         Spawner.Write_Statistics();
     }
+
+#ifdef SAVEGAME_TEST
+    if (SaveTest.IsActive && (PlayerWins || PlayerLoses || PlayerRestarts)) {
+        SaveTest.Finish(PlayerWins ? "WON" : "LOST");
+    }
+#endif
 
 #ifndef REMASTER_BUILD
     /*
@@ -2641,6 +2666,11 @@ void Play_Movie(char const* name, ThemeType theme, bool clrscrn, bool immediate)
     if (Is_Replay_Seeking()) {
         return;
     }
+#ifdef SAVEGAME_TEST
+    if (SaveTest.IsActive) {
+        return;
+    }
+#endif
     Map.Hide_Zoom_Layer();
 #ifdef CHEAT_KEYS
 //	Mono_Printf("A\n");

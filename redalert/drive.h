@@ -43,6 +43,8 @@
 */
 class DriveClass : public FootClass
 {
+    friend class GameChecksumClass;
+
 public:
     /*
     **	If this unit performing harvesting action, then this flag is true. The flag

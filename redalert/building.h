@@ -54,6 +54,8 @@ class ObjectTypeClass;
 */
 class BuildingClass : public TechnoClass
 {
+    friend class GameChecksumClass;
+
 public:
     /*
     **	This points to the control data that gives this building its characteristics.

@@ -1133,6 +1133,61 @@ static struct
 } _defaults;
 static RulesClass _default_rules;
 
+/*
+**	The rules can change these too, but they aren't part of the rules class. The values are only read
+**	from a rules file that has an [Aftermath] section.
+*/
+static struct
+{
+    int MTankDistance;
+    fixed QuakeUnitDamage;
+    fixed QuakeBuildingDamage;
+    int QuakeInfantryDamage;
+    int QuakeDelay;
+    fixed ChronoTankDuration;
+#ifdef FIXIT_CARRIER
+    int CarrierLaunchDelay;
+#endif
+#ifdef FIXIT_ENGINEER
+    fixed EngineerDamage;
+    fixed EngineerCaptureLevel;
+#endif
+} _default_globals;
+
+static void Save_Globals(void)
+{
+    _default_globals.MTankDistance = MTankDistance;
+    _default_globals.QuakeUnitDamage = QuakeUnitDamage;
+    _default_globals.QuakeBuildingDamage = QuakeBuildingDamage;
+    _default_globals.QuakeInfantryDamage = QuakeInfantryDamage;
+    _default_globals.QuakeDelay = QuakeDelay;
+    _default_globals.ChronoTankDuration = ChronoTankDuration;
+#ifdef FIXIT_CARRIER
+    _default_globals.CarrierLaunchDelay = CarrierLaunchDelay;
+#endif
+#ifdef FIXIT_ENGINEER
+    _default_globals.EngineerDamage = EngineerDamage;
+    _default_globals.EngineerCaptureLevel = EngineerCaptureLevel;
+#endif
+}
+
+static void Restore_Globals(void)
+{
+    MTankDistance = _default_globals.MTankDistance;
+    QuakeUnitDamage = _default_globals.QuakeUnitDamage;
+    QuakeBuildingDamage = _default_globals.QuakeBuildingDamage;
+    QuakeInfantryDamage = _default_globals.QuakeInfantryDamage;
+    QuakeDelay = _default_globals.QuakeDelay;
+    ChronoTankDuration = _default_globals.ChronoTankDuration;
+#ifdef FIXIT_CARRIER
+    CarrierLaunchDelay = _default_globals.CarrierLaunchDelay;
+#endif
+#ifdef FIXIT_ENGINEER
+    EngineerDamage = _default_globals.EngineerDamage;
+    EngineerCaptureLevel = _default_globals.EngineerCaptureLevel;
+#endif
+}
+
 template <class T> static char* Save_Types(TFixedIHeapClass<T>& heap)
 {
     char* saved = new char[heap.Count() * sizeof(T)];
@@ -1376,6 +1431,7 @@ void RulesClass::Save_Defaults(void)
     memcpy(_defaults.Ground, (void const*)Ground, sizeof(Ground));
     memcpy(_defaults.Missions, (void const*)MissionControl, sizeof(MissionControl));
     Theme.Save_Theme_Data();
+    Save_Globals();
     _default_rules = *this;
     _defaults.IsSaved = true;
 }
@@ -1426,13 +1482,18 @@ void RulesClass::Reset(void)
         memcpy((void*)Ground, _defaults.Ground, sizeof(Ground));
         memcpy((void*)MissionControl, _defaults.Missions, sizeof(MissionControl));
         Theme.Restore_Theme_Data();
+        Restore_Globals();
 
         /*
         **	The health and resource bar modes are choices of the player, not rules.
         */
         eHealthBarDisplayMode healthbar = HealthBarDisplayMode;
         eResourceBarDisplayMode resourcebar = ResourceBarDisplayMode;
+        bool issmartdefense = IsSmartDefense;
         *this = _default_rules;
+        if (RunningAsDLL) {
+            IsSmartDefense = issmartdefense; // The remastered game sets this itself.
+        }
         HealthBarDisplayMode = healthbar;
         ResourceBarDisplayMode = resourcebar;
     }

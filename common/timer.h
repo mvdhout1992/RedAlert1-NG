@@ -149,6 +149,11 @@ public:
     {
         return (Frame);
     }
+
+#ifdef SAVEGAME_TEST
+private:
+    int Padding = 0; // Has no random value, so that timers can be compared.
+#endif
 };
 
 class WinTimerClass

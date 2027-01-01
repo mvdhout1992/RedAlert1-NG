@@ -376,6 +376,12 @@ bool FootClass::Basic_Path(void)
             PathType path1;
             FacingType workpath1[200]; // Staging area for path list.
                                        //			FacingType	workpath2[200];	// Staging area for path list.
+
+            /*
+            **	The end of this can be copied to the path too, so it may not have random values.
+            */
+            memset(workpath1, FACING_NONE, sizeof(workpath1));
+
             MoveType maxtype = MOVE_TEMP;
             if (!House->IsHuman) {
                 maxtype = MOVE_TEMP;

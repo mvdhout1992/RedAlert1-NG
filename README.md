@@ -304,6 +304,10 @@ The Soylent Green cheat of the PlayStation version turns ore into civilians, whi
 
 It only changes what you see and hear. Gems, the value of the ore and the radar stay the same, and it does not put network games or recordings out of sync.
 
+#### Testing saved games and multiplayer
+
+[docs/savegame-tests.md](docs/savegame-tests.md) describes the tests that check that saved games, replays and network games stay exact, and what to do when you add something to the game state.
+
 ### Starting Red Alert from a client
 
 `vanillara.exe -SPAWN` starts the game that is described in `spawn.ini`, without showing the menu. The file has the format that the CnCNet 5 client writes. The game exits when the match is over.

@@ -54,6 +54,8 @@ struct NoInitClass;
 */
 class CellClass
 {
+    friend class GameChecksumClass;
+
 public:
     /*
     **	This is the ID number of this cell. By placing the ID number here, it doesn't have

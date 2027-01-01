@@ -548,7 +548,7 @@ void CellClass::Recalc_Attributes(void)
     **	Special override for interior terrain set so that a non-template or a clear template
     **	is equivalent to impassable rock.
     */
-    if (LastTheater == THEATER_INTERIOR) {
+    if (Scen.Theater == THEATER_INTERIOR) {
         if (TType == TEMPLATE_NONE || TType == TEMPLATE_CLEAR1) {
             Land = LAND_ROCK;
             return;

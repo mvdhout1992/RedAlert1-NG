@@ -46,6 +46,11 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "rulebase.h"
+#include "xpipe.h"
+#include "xstraw.h"
+
+#include <vector>
 #include "replay.h"
 #include "factory.h"
 #include "xpipe.h"
@@ -86,11 +91,127 @@ extern bool DLLLoad(Straw& file);
         + sizeof(ScenarioClass) + sizeof(ChronalVortexClass)))
 //										sizeof(Waypoint)))
 
+/*
+**	What the version number in a file is above SAVEGAME_VERSION. Older games are still loaded; they only
+**	lack the values that Load_Extra_Values reads.
+*/
+enum
+{
+    SAVEGAME_REVISION_OLD = 1,
+    SAVEGAME_REVISION_EXTRA = 2, // Has the extra values and the scenario file.
+    SAVEGAME_REVISION = SAVEGAME_REVISION_EXTRA
+};
+
+static bool Is_Loadable_Version(unsigned int version)
+{
+    return (version - SAVEGAME_VERSION <= SAVEGAME_REVISION);
+}
+
+/*
+**	The scenario file of the current game. It is part of a saved game, so that the game keeps its rules if
+**	the file changes or is not there any more.
+*/
+static std::vector<char> ScenarioFile;
+
+void Keep_Scenario_File(CCFileClass& file)
+{
+    ScenarioFile.clear();
+    if (file.Is_Available() && file.Open(READ)) {
+        int size = file.Size();
+        if (size > 0) {
+            ScenarioFile.resize(size);
+            ScenarioFile.resize(max(file.Read(&ScenarioFile[0], size), 0));
+        }
+        file.Close();
+    }
+}
+
+void Keep_Scenario_File(void const* data, int size)
+{
+    ScenarioFile.assign((char const*)data, (char const*)data + size);
+}
+
+int Load_Scenario_File(CCINIClass& ini)
+{
+    if (ScenarioFile.empty()) {
+        return (0);
+    }
+    BufferStraw straw(&ScenarioFile[0], (int)ScenarioFile.size());
+    return (ini.Load(straw, true));
+}
+
 static int Reconcile_Players(void);
 extern bool Is_Mission_Counterstrike(char* file_name);
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98
 extern bool Is_Mission_Aftermath(char* file_name);
 #endif
+
+/*
+**	Values that the game logic uses, and that older saved games did not have.
+*/
+struct ExtraValueType
+{
+    void* Address;
+    int Size;
+};
+
+static ExtraValueType const ExtraValues[] = {
+    {TeamFormData, sizeof(TeamFormData)},
+    {&FormMove, sizeof(FormMove)},
+    {&FormSpeed, sizeof(FormSpeed)},
+    {&FormMaxSpeed, sizeof(FormMaxSpeed)},
+#ifdef FIXIT_CSII
+    {&PendingTimeQuake, sizeof(PendingTimeQuake)},
+    {&TimeQuakeCenter, sizeof(TimeQuakeCenter)},
+#endif
+#ifdef FIXIT_VERSION_3
+    {&bAutoSonarPulse, sizeof(bAutoSonarPulse)},
+#endif
+    {&Special, sizeof(Special)},
+};
+
+static void Save_Extra_Values(Pipe& pipe)
+{
+    for (int index = 0; index < ARRAY_SIZE(ExtraValues); index++) {
+        pipe.Put(ExtraValues[index].Address, ExtraValues[index].Size);
+    }
+    int size = (int)ScenarioFile.size();
+    pipe.Put(&size, sizeof(size));
+    if (size > 0) {
+        pipe.Put(&ScenarioFile[0], size);
+    }
+}
+
+static bool Load_Extra_Values(Straw& straw)
+{
+    for (int index = 0; index < ARRAY_SIZE(ExtraValues); index++) {
+        if (straw.Get(ExtraValues[index].Address, ExtraValues[index].Size) != ExtraValues[index].Size) {
+            return (false);
+        }
+    }
+    int size = 0;
+    if (straw.Get(&size, sizeof(size)) != sizeof(size) || size < 0 || size > 16 * 1024 * 1024) {
+        return (false);
+    }
+    ScenarioFile.resize(size);
+    return (size == 0 || straw.Get(&ScenarioFile[0], size) == size);
+}
+
+/*
+**	Without this, a new game or a saved game from an older version would get the values of the game that was
+**	played before.
+*/
+void Clear_Extra_Values(void)
+{
+    memset(TeamFormData, 0, sizeof(TeamFormData));
+    FormMove = false;
+    FormSpeed = SPEED_WHEEL;
+    FormMaxSpeed = MPH_LIGHT_SPEED;
+#ifdef FIXIT_CSII
+    PendingTimeQuake = false;
+    TimeQuakeCenter = 0;
+#endif
+}
 
 /***********************************************************************************************
  * Save_Skirmish_Values -- Saves the settings that a skirmish was started with.                *
@@ -363,6 +484,7 @@ static void Put_All(Pipe& pipe, int save_net)
         Save_MPlayer_Values(pipe);
     }
 
+    Save_Extra_Values(pipe);
 #ifndef REMASTER_BUILD
     /*
     ** Beacons come last, in a block of their own so that more kinds of data can be added to it.
@@ -498,10 +620,7 @@ bool Save_Game(const char* file_name, const char* descr)
     /*
     **	Save the save-game version, for loading verification
     */
-    unsigned int version = SAVEGAME_VERSION;
-#ifdef FIXIT_CSII //	checked - ajw 9/28/98
-    version++;
-#endif
+    unsigned int version = SAVEGAME_VERSION + SAVEGAME_REVISION;
     fpipe.Put(&version, sizeof(version));
 
     int pos = file.Seek(0, SEEK_CUR);
@@ -555,11 +674,13 @@ bool Save_Game(const char* file_name, const char* descr)
  *                                                                                             *
  *          load_net -- Set to whether the data has the multiplayer values.                    *
  *                                                                                             *
- * OUTPUT:  none                                                                               *
+ *          has_extra_values -- Does the data have the values that older saved games lack?     *
+ *                                                                                             *
+ * OUTPUT:  bool; Was all data there?                                                          *
  *                                                                                             *
  * WARNINGS:   The scenario must have been cleared. The pointers must be decoded afterwards.   *
  *=============================================================================================*/
-static void Get_All(Straw& straw, int& load_net)
+static bool Get_All(Straw& straw, int& load_net, bool has_extra_values)
 {
     /*
     **	Load the scenario global information.
@@ -741,6 +862,12 @@ static void Get_All(Straw& straw, int& load_net)
         Load_MPlayer_Values(straw);
     }
 
+    ScenarioFile.clear();
+    if (!has_extra_values) {
+        Clear_Extra_Values();
+    } else if (!Load_Extra_Values(straw)) {
+        return (false);
+    }
 #ifndef REMASTER_BUILD
     /*
     ** Beacons come last, and the waypoint routes after them. Older saves end before both
@@ -752,6 +879,7 @@ static void Get_All(Straw& straw, int& load_net)
         Plan_Clear();
     }
 #endif
+    return (true);
 }
 
 /***********************************************************************************************
@@ -778,7 +906,7 @@ void Load_Snapshot(Straw& source)
     int load_net = 0;
 
     Clear_Scenario();
-    Get_All(source, load_net);
+    Get_All(source, load_net, true);
     Decode_All_Pointers();
     Map.Init_IO();
     Map.Flag_To_Redraw(true);
@@ -896,15 +1024,9 @@ bool Load_Game(const char* file_name)
         return (false);
     }
     GameVersion = version;
-#ifdef FIXIT_CSII //	checked - ajw 9/28/98
-    if (version != SAVEGAME_VERSION && ((version - 1) != SAVEGAME_VERSION)) {
+    if (!Is_Loadable_Version(version)) {
         return (false);
     }
-#else
-    if (version != SAVEGAME_VERSION /*&& version != 0x0100616D*/) {
-        return (false);
-    }
-#endif
     /*
     **	Get the message digest that is embedded in the file.
     */
@@ -980,7 +1102,9 @@ bool Load_Game(const char* file_name)
 
     Clear_Scenario();
 
-    Get_All(straw, load_net);
+    if (!Get_All(straw, load_net, version - SAVEGAME_VERSION >= SAVEGAME_REVISION_EXTRA)) {
+        return (false);
+    }
 
     file.Close();
     Decode_All_Pointers();
@@ -1116,27 +1240,17 @@ bool Load_Game(const char* file_name)
     **	Rescan the scenario file for any rules updates.
     */
     CCINIClass ini;
-    CCFileClass scenarioFile(Scen.ScenarioName);
-    int result = ini.Load(scenarioFile, true);
+    if (ScenarioFile.empty()) {
+        CCFileClass scenario_file(Scen.ScenarioName);
+        Keep_Scenario_File(scenario_file);
+    }
+    Load_Scenario_File(ini);
 
     /*
-    **	Reset the rules values to their initial settings.
+    **	Reset the rules values to their initial settings, and apply the changes of this scenario.
     */
-    Rule.Reset();
+    Read_Scenario_Rules(ini);
 
-    /*
-    **	Override any rules values specified in this
-    **	particular scenario file.
-    */
-    Rule.General(ini);
-    Rule.Recharge(ini);
-    Rule.AI(ini);
-    Rule.Powerups(ini);
-    Rule.Land_Types(ini);
-    Rule.Themes(ini);
-    Rule.IQ(ini);
-    Rule.Objects(ini);
-    Rule.Difficulty(ini);
 #ifdef FIXIT_CSII //	ajw - Added runtime check for Aftermath to skirmish mode.
     if (load_net || is_skirmish) {
         bool readini = false;
@@ -1168,15 +1282,7 @@ bool Load_Game(const char* file_name)
             CCINIClass mpini;
             CCFileClass mplayerIniFile("MPLAYER.INI");
             if (mpini.Load(mplayerIniFile, false)) {
-                Rule.General(mpini);
-                Rule.Recharge(mpini);
-                Rule.AI(mpini);
-                Rule.Powerups(mpini);
-                Rule.Land_Types(mpini);
-                Rule.Themes(mpini);
-                Rule.IQ(mpini);
-                Rule.Objects(mpini);
-                Rule.Difficulty(mpini);
+                Read_Rules(mpini);
             }
         }
     }
@@ -1648,11 +1754,7 @@ bool Get_Savefile_Info(int id, char* buf, unsigned* scenp, HousesType* housep)
     if (straw.Get(&version, sizeof(version)) != sizeof(version)) {
         return (false);
     }
-#ifdef FIXIT_CSII //	checked - ajw 9/28/98
-    if (version != SAVEGAME_VERSION && ((version - 1 != SAVEGAME_VERSION))) {
-#else
-    if (version != SAVEGAME_VERSION) {
-#endif
+    if (!Is_Loadable_Version(version)) {
         return (false);
     }
     return (true);

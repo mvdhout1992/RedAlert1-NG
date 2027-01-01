@@ -54,7 +54,12 @@ struct ReplayHeaderType
 };
 
 static char const ReplayMagic[4] = {'R', 'A', 'R', 'P'};
-static unsigned int const REPLAY_VERSION = 4;
+/*
+** Version 2 has another checksum of the game, so those replays play without a check.
+** Version 3 has the full checksum. Version 4 of vanilla still used the old checksum, before this merge.
+*/
+static unsigned int const REPLAY_VERSION_OLD_CHECKSUM = 2;
+static unsigned int const REPLAY_VERSION = 5;
 
 std::string Time_Stamp(void)
 {
@@ -71,6 +76,7 @@ static bool IsAutoSaved = false;
 
 static bool IsPlaybackContinued = false;
 static bool IsPlaybackOutOfSync = false;
+static bool IsPlaybackChecked = true;
 static bool HasPlaybackFrame = false;
 static ReplayFrameType PlaybackFrame;
 
@@ -211,7 +217,8 @@ static bool Read_Header(CCFileClass& file, ZipEntriesType& entries, ReplayHeader
     }
 
     if (!Zip_Read_Entry_Start(file, *data, &header, sizeof(header))
-        || memcmp(header.Magic, ReplayMagic, sizeof(header.Magic)) != 0 || header.Version != REPLAY_VERSION
+        || memcmp(header.Magic, ReplayMagic, sizeof(header.Magic)) != 0
+        || header.Version < REPLAY_VERSION_OLD_CHECKSUM || header.Version > REPLAY_VERSION
         || header.EventSize != sizeof(EventClass) || header.PlayerSize != sizeof(NodeNameType)) {
         return false;
     }
@@ -456,6 +463,7 @@ static char const* Load_Replay(void)
         return DAMAGED;
     }
 
+    IsPlaybackChecked = header.Version != REPLAY_VERSION_OLD_CHECKSUM && header.Version != 4;
     PlaybackMapName = header.ScenarioName;
     if (!Read_Playback_Entry(entries, Entry_Name(header.ScenarioName).c_str(), PlaybackMap)
         || Zip_CRC(PlaybackMap.data(), (int)PlaybackMap.size()) != header.MapCRC) {
@@ -580,9 +588,12 @@ void Finish_Playback_Frame(void)
 
 void Check_Playback_Sync(unsigned int crc)
 {
-    if (!IsPlaybackOutOfSync && crc != PlaybackFrame.CRC) {
+    if (IsPlaybackChecked && !IsPlaybackOutOfSync && crc != PlaybackFrame.CRC) {
         IsPlaybackOutOfSync = true;
         DBG_WARN("Replay is out of sync since frame %d", Frame);
+#ifdef SAVEGAME_TEST
+        fprintf(stderr, "Replay is out of sync since frame %d\n", Frame);
+#endif
     }
 }
 

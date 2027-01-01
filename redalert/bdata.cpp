@@ -3214,6 +3214,9 @@ void BuildingTypeClass::Init(TheaterType theater)
                         timedelay = (5 * TICKS_PER_SECOND) / count;
                     }
                     classptr->Init_Anim(BSTATE_CONSTRUCTION, 0, count, timedelay);
+                } else {
+                    // Don't keep the animation of the previous theater.
+                    classptr->Init_Anim(BSTATE_CONSTRUCTION, 0, 1, 0);
                 }
             }
         }

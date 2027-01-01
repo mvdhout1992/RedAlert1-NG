@@ -55,6 +55,9 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#ifdef SAVEGAME_TEST
+#include "savetest.h"
+#endif
 #include "spawner.h"
 #include "settings.h"
 #include "language.h"
@@ -577,6 +580,12 @@ bool Select_Game(bool fade)
         Theme.Fade_Out();
     }
 
+#ifdef SAVEGAME_TEST
+    if (SaveTest.IsActive) {
+        SaveTest.Start(gameloaded);
+        process = false;
+    }
+#endif
     while (process) {
 
         /*
@@ -1070,7 +1079,15 @@ bool Select_Game(bool fade)
     /*
     ** Initialize the random number generator(s)
     */
+    ScenarioRandomClass loaded_random = Scen.RandomNumber;
     Init_Random();
+
+    /*
+    ** A loaded game goes on with the random numbers it was saved with.
+    */
+    if (gameloaded) {
+        Scen.RandomNumber = loaded_random;
+    }
 
     /*
     ** Save initialization values if we're recording this game.
@@ -1482,6 +1499,16 @@ bool Parse_Command_Line(int argc, char* argv[])
             Spawner.IsRequested = true;
             continue;
         }
+
+#ifdef SAVEGAME_TEST
+        /*
+        **	Play the game that is described in the file
+        */
+        if (strnicmp(string, "-SAVETEST:", strlen("-SAVETEST:")) == 0) {
+            SaveTest.Init(string + strlen("-SAVETEST:"));
+            continue;
+        }
+#endif
 
         /*
         **	Start minimized and keep running without the focus

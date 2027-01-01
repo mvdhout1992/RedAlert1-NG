@@ -293,6 +293,13 @@ void Stop_Replay_Bar(void)
     SeekFrame = -1;
 }
 
+#ifdef SAVEGAME_TEST
+void Seek_Replay(int frame)
+{
+    SeekFrame = frame;
+}
+#endif
+
 void End_Replay(void)
 {
     if (PlayerWins) {
