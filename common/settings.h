@@ -67,6 +67,7 @@ public:
         bool UseDOSInterfaceMod;
         bool ExtendedMissionMenu; // Red Alert: one mission menu with tabs for expansions, custom and bonus missions.
         bool SpectatorCards;     // Red Alert: draw spectator statistics as player cards? Off by default.
+        bool ExtraMapColors;     // Red Alert: replace two extra player colors with True Gray and Dirty Green? Off by default.
 
         /* RedAlert1-NG port controls: local input extensions, off by default. */
         bool ExtendedControls;

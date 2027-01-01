@@ -2114,6 +2114,17 @@ static unsigned char const ExtraColorRamps[][16] = {
 };
 
 /*
+** P084 map-only remaps. They replace the ramps of two extra player colors when the local option is
+** on, keeping the original eight colors, PCOLOR_COUNT and the 16-player color numbers unchanged.
+*/
+static unsigned char const TrueGrayRamp[16] = {
+    128, 128, 129, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141
+};
+static unsigned char const DirtyGreenRamp[16] = {
+    144, 144, 124, 124, 124, 125, 125, 125, 3, 3, 126, 126, 126, 127, 127, 127
+};
+
+/*
 ** Text in these colors needs lighter shades than the units, or it can't be read on the dark background.
 */
 static struct
@@ -2148,8 +2159,16 @@ static void Add_Extra_Color_Ramps(GraphicViewPortClass& page)
         }
     }
     for (int row = PCOLOR_WHITE; row < PCOLOR_TYPE; row++) {
+        unsigned char const* ramp = ExtraColorRamps[row - PCOLOR_WHITE];
+        if (Settings.Options.ExtraMapColors) {
+            if (row == PCOLOR_WHITE) {
+                ramp = TrueGrayRamp;
+            } else if (row == PCOLOR_BRIGHT_GREEN) {
+                ramp = DirtyGreenRamp;
+            }
+        }
         for (int x = 0; x < 16; x++) {
-            page.Put_Pixel(x, row, ExtraColorRamps[row - PCOLOR_WHITE][x]);
+            page.Put_Pixel(x, row, ramp[x]);
         }
     }
 }
@@ -2268,9 +2287,19 @@ void Fit_Extra_Colors(PaletteClass& palette, GraphicViewPortClass& page)
 
     for (int index = 0; index < ARRAY_SIZE(ExtraColorMenuShades); index++) {
         RemapControlType& remap = ColorRemaps[PCOLOR_WHITE + index];
-        RGBClass const& text = ExtraColorMenuShades[index].Text;
+        RGBClass box = ExtraColorMenuShades[index].Box;
+        RGBClass text = ExtraColorMenuShades[index].Text;
+        if (Settings.Options.ExtraMapColors) {
+            if (PCOLOR_WHITE + index == PCOLOR_WHITE) {
+                box = RGBClass(160, 160, 160);
+                text = RGBClass(160, 160, 160);
+            } else if (PCOLOR_WHITE + index == PCOLOR_BRIGHT_GREEN) {
+                box = RGBClass(71, 89, 43);
+                text = RGBClass(96, 120, 58);
+            }
+        }
 
-        remap.Box = Reserve_Color(palette, ExtraColorMenuShades[index].Box, fixed, moved);
+        remap.Box = Reserve_Color(palette, box, fixed, moved);
         for (int shade = 0; shade < ARRAY_SIZE(_percent); shade++) {
             RGBClass rgb(text.Red_Component() * _percent[shade] / 100,
                          text.Green_Component() * _percent[shade] / 100,

@@ -96,8 +96,25 @@ Tracks the assigned classic RedAlert1-NG ports in this worktree, by ID.
   replay, `Shareable_Settings()`, or when the setting is absent; the in-memory `File` keeps
   the addresses for the current match.
 
-## Not implemented
-- **P084** True Gray and Dirty Green colors: not implemented.
+## Implemented here (continued)
+- **P084 True Gray and Dirty Green (opt-in, local)**: `[Options] ExtraMapColors=yes` in the local
+  `redalert.ini`, default **no** (`Settings.Options.ExtraMapColors`, `common/settings.h/.cpp`). When
+  on, the palette rows of two extra player colors, `PCOLOR_WHITE` and `PCOLOR_BRIGHT_GREEN`, are
+  replaced locally with True Gray and Dirty Green ramps in `redalert/init.cpp`; the original eight
+  colors, `PCOLOR_COUNT`, all 16 color numbers and the 16-player wire format are unchanged, and no
+  serialized class layout changed. A map can name `Color=TrueGray` (or `True Gray`/`TrueGrey`) or
+  `Color=DirtyGreen` (or `Dirty Green`) in a `[House]` section (`redalert/house.cpp`); these
+  map-only names reuse the same two existing extra color numbers and are ignored when the option is
+  off, leaving the house color unchanged. When off, defaults and all existing colors are unchanged.
+  True Gray and Dirty Green ramps were chosen from the existing Red Alert palette ranges; not
+  verified in a running game.
+- **P024 Spectator house (existing explicit opt-in)**: see [ports-observer.md](ports-observer.md).
+  Spectators remain ordinary `Multi1`..`Multi16` houses, marked defeated and given no start
+  waypoint; there is no Neutral-house assignment and no change to the serialized house range.
+  `[MultiN] IsSpectator=yes` is part of the shared `spawn.ini` read by `Start`, `Start_Playback`
+  and `Start_Lobby` and kept by `Shareable_Settings` (only `Ip=` values are redacted), so all
+  clients and replays of a match that opts in use the same setup. Default is off. No new
+  `spawner.cpp` changes were needed for this entry.
 
 ## Verification
 - Source review of `git diff`; `git diff --check` clean.

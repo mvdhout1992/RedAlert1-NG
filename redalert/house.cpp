@@ -7714,6 +7714,24 @@ int HouseClass::Get_Quantity(StructType building)
     return (BQuantity[building]);
 }
 
+/*
+** P084 map-only color names. They reuse two extra player colors, so player color numbers and the
+** 16-player protocol do not change. When the local option is off, the name leaves the house color alone.
+*/
+static bool Map_Color_Name(char const* name, PlayerColorType& color)
+{
+    if (!stricmp(name, "TrueGray") || !stricmp(name, "True Gray")
+        || !stricmp(name, "TrueGrey") || !stricmp(name, "True Grey")) {
+        color = PCOLOR_WHITE;
+        return true;
+    }
+    if (!stricmp(name, "DirtyGreen") || !stricmp(name, "Dirty Green")) {
+        color = PCOLOR_BRIGHT_GREEN;
+        return true;
+    }
+    return false;
+}
+
 /***********************************************************************************************
  * HouseClass::Read_INI -- Reads house specific data from INI.                                 *
  *                                                                                             *
@@ -7762,9 +7780,21 @@ void HouseClass::Read_INI(CCINIClass& ini)
         **	A scenario can give a house another color, and let it act like another country. The houses of
         **	the players in a multiplayer game get these from the player.
         */
-        int color = ini.Get_Int(hname, "Color", ini.Get_Int(hname, "Colour", p->RemapColor));
-        if (color >= PCOLOR_FIRST && color < PCOLOR_COUNT) {
-            p->RemapColor = (PlayerColorType)color;
+        char color_name[32];
+        ini.Get_String(hname, "Color", "", color_name, sizeof(color_name));
+        if (color_name[0] == '\0') {
+            ini.Get_String(hname, "Colour", "", color_name, sizeof(color_name));
+        }
+        PlayerColorType named_color;
+        if (color_name[0] != '\0' && Map_Color_Name(color_name, named_color)) {
+            if (Settings.Options.ExtraMapColors) {
+                p->RemapColor = named_color;
+            }
+        } else {
+            int color = ini.Get_Int(hname, "Color", ini.Get_Int(hname, "Colour", p->RemapColor));
+            if (color >= PCOLOR_FIRST && color < PCOLOR_COUNT) {
+                p->RemapColor = (PlayerColorType)color;
+            }
         }
         char text[32];
         ini.Get_String(hname, "Country", "", text, sizeof(text));
