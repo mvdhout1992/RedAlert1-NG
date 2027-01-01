@@ -56,6 +56,29 @@ public:
     unsigned IsContentScan : 1;
 };
 
+/*
+**	Map-only options. They are synced through rules/map data and default to off so
+**	vanilla maps keep their original behaviour. This nested struct is deliberately
+**	kept out of the save game structures.
+*/
+struct MapOptions
+{
+    bool NoBuildingCrew;
+    bool BuildingsGetInstantlyCaptured;
+    bool ChronoReinforceTanks;
+    bool AllowAllNonInfantryToChrono;
+    bool ReinforceAtWaypoint;
+
+    MapOptions(void)
+        : NoBuildingCrew(false)
+        , BuildingsGetInstantlyCaptured(false)
+        , ChronoReinforceTanks(false)
+        , AllowAllNonInfantryToChrono(false)
+        , ReinforceAtWaypoint(false)
+    {
+    }
+};
+
 class RulesClass
 {
 public:
@@ -83,6 +106,8 @@ public:
     **	This specifies the turbo boost speed for missiles when they are fired upon
     **	aircraft and the weapon is specified as having a turbo boost bonus.
     */
+    MapOptions MapPorts;
+
     fixed TurboBoost;
 
     /*

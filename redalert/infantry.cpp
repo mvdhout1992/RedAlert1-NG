@@ -658,7 +658,7 @@ void InfantryClass::Per_Cell_Process(PCPType why)
                             iscapturable = tech->Can_Capture();
                         }
 #ifdef FIXIT_ENGINEER //	checked - ajw 9/28/98
-                        if (tech->Health_Ratio() <= EngineerCaptureLevel && iscapturable) {
+                        if ((Rule.MapPorts.BuildingsGetInstantlyCaptured || tech->Health_Ratio() <= EngineerCaptureLevel) && iscapturable) {
 #else
                         if (tech->Health_Ratio() <= Rule.ConditionRed && iscapturable) {
 #endif
@@ -906,6 +906,9 @@ void InfantryClass::Per_Cell_Process(PCPType why)
             if (Transmit_Message(RADIO_IM_IN) == RADIO_ATTACH) {
                 Limbo();
                 techno->Attach(this);
+                if (techno->Trigger.Is_Valid()) {
+                    techno->Trigger->Spring(TEVENT_PLAYER_ENTERED, this);
+                }
             }
             BEnd(BENCH_PCP);
             return;
@@ -2964,7 +2967,7 @@ ActionType InfantryClass::What_Action(ObjectClass const* object) const
 
                 if (bldg->Can_Capture()) {
 #ifdef FIXIT_ENGINEER //	checked - ajw 9/28/98
-                    if (bldg->Health_Ratio() <= EngineerCaptureLevel) {
+                    if (Rule.MapPorts.BuildingsGetInstantlyCaptured || bldg->Health_Ratio() <= EngineerCaptureLevel) {
 #else
                     if (bldg->Health_Ratio() <= Rule.ConditionRed) {
 #endif

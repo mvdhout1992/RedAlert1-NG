@@ -5852,10 +5852,13 @@ int HouseClass::AI_Building(void)
     if (BuildStructure != STRUCT_NONE)
         return (TICKS_PER_SECOND);
 
-    if (Uses_Solo_Logic() && Base.House == Class->House) {
-        BaseNodeClass* node = Base.Next_Buildable();
-        if (node) {
-            BuildStructure = node->Type;
+    if (Uses_Solo_Logic()) {
+        BaseClass* plan = Base_Get_Plan(Class->House);
+        if (plan != NULL) {
+            BaseNodeClass* node = plan->Next_Buildable();
+            if (node) {
+                BuildStructure = node->Type;
+            }
         }
     }
 

@@ -43,6 +43,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include <vector>
 
 /***********************************************************************************************
  * TriggerClass::TriggerClass -- constructor                                                   *
@@ -59,6 +60,45 @@
  * HISTORY:                                                                                    *
  *   11/28/1994 BR : Created.                                                                  *
  *=============================================================================================*/
+static std::vector<TriggerClass*>& Disabled_Trigger_List(void)
+{
+    static std::vector<TriggerClass*> list;
+    return (list);
+}
+
+void Trigger_Disable(TriggerClass* trig)
+{
+    if (trig == NULL)
+        return;
+    std::vector<TriggerClass*>& list = Disabled_Trigger_List();
+    for (size_t index = 0; index < list.size(); index++) {
+        if (list[index] == trig)
+            return;
+    }
+    list.push_back(trig);
+}
+
+void Trigger_Enable(TriggerClass* trig)
+{
+    std::vector<TriggerClass*>& list = Disabled_Trigger_List();
+    for (size_t index = 0; index < list.size(); index++) {
+        if (list[index] == trig) {
+            list.erase(list.begin() + index);
+            return;
+        }
+    }
+}
+
+bool Trigger_Is_Disabled(TriggerClass* trig)
+{
+    std::vector<TriggerClass*>& list = Disabled_Trigger_List();
+    for (size_t index = 0; index < list.size(); index++) {
+        if (list[index] == trig)
+            return (true);
+    }
+    return (false);
+}
+
 TriggerClass::TriggerClass(TriggerTypeClass* trigtype)
     : RTTI(RTTI_TRIGGER)
     , ID(Triggers.ID(this))
@@ -87,6 +127,7 @@ TriggerClass::TriggerClass(TriggerTypeClass* trigtype)
  *=============================================================================================*/
 TriggerClass::~TriggerClass(void)
 {
+    Trigger_Enable(this);
     if (GameActive && Class.Is_Valid() && (Class->Attaches_To() & ATTACH_GENERAL) != 0) {
         if (LogicTriggerID >= LogicTriggers.ID(this)) {
             LogicTriggerID--;
@@ -130,6 +171,7 @@ TriggerClass::~TriggerClass(void)
  *=============================================================================================*/
 void TriggerClass::Init(void)
 {
+    Disabled_Trigger_List().clear();
     Triggers.Free_All();
 }
 
@@ -159,6 +201,9 @@ void TriggerClass::Init(void)
 bool TriggerClass::Spring(TEventType event, ObjectClass* obj, CELL cell, bool forced)
 {
     assert(Triggers.ID(this) == ID);
+
+    if (Trigger_Is_Disabled(this))
+        return (false);
 
     bool e1 = Class->Event1(Event1, event, Class->House, obj, forced);
     bool e2 = false;

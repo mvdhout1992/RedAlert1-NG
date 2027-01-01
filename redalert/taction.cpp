@@ -88,7 +88,40 @@ static const char* ActionText[TACTION_COUNT] = {"-No Action-",
                                                 "Add 1-time special weapon...",
                                                 "Add repeating special weapon...",
                                                 "Preferred target...",
-                                                "Launch Nukes"};
+                                                "Launch Nukes",
+                                                "Clear Smudges",
+                                                "Disable Trigger...",
+                                                "Enable Trigger...",
+                                                "Give Credits...",
+                                                "Add Vehicle to Sidebar...",
+                                                "Add Infantry to Sidebar...",
+                                                "Add Building to Sidebar...",
+                                                "Add Aircraft to Sidebar...",
+                                                "Add Vessel to Sidebar...",
+                                                "Unused",
+                                                "Unused",
+                                                "Unused",
+                                                "Unused",
+                                                "Set Viewport (waypoint)...",
+                                                "Set Player Control...",
+                                                "Set House Primary Color...",
+                                                "Set House Secondary Color...",
+                                                "Set House Build Level...",
+                                                "Set House IQ...",
+                                                "Make House Ally...",
+                                                "Make House Enemy...",
+                                                "Create Chronal Vortex (waypoint)...",
+                                                "Nuke Strike (waypoint)...",
+                                                "Capture Attached Objects",
+                                                "Iron Curtain Attached Objects...",
+                                                "Create Building at Waypoint (waypoint*65536+struct)...",
+                                                "Set Mission Attached Objects...",
+                                                "Repair Attached Buildings",
+                                                "Chrono Shift Attached Objects (waypoint)...",
+                                                "Chrono Shift Trigger Object (waypoint)...",
+                                                "Iron Curtain Trigger Object (frames)...",
+                                                "Colored Text Message (message*256+color)...",
+                                                "Reinforce At Waypoint (team)..."};
 
 /***********************************************************************************************
  * TActionClass::Detach -- Removes any attachment from associated action.                      *
@@ -240,6 +273,166 @@ void TActionClass::Decode_Pointers(void)
  *   02/22/1996 JLB : Created.                                                                 *
  *   04/10/1996 JLB : Added the ID parameter.                                                  *
  *=============================================================================================*/
+/*
+**	Map-only trigger actions. These are opt-in through the map's trigger data and do not
+**	change the default rules of original maps.
+*/
+static bool TAction_Valid_Sidebar_Type(RTTIType type, int id)
+{
+    if (id < 0)
+        return (false);
+    switch (type) {
+    case RTTI_UNITTYPE:
+        return (id < UnitTypes.Count());
+    case RTTI_INFANTRYTYPE:
+        return (id < InfantryTypes.Count());
+    case RTTI_BUILDINGTYPE:
+        return (id < BuildingTypes.Count());
+    case RTTI_AIRCRAFTTYPE:
+        return (id < AircraftTypes.Count());
+    case RTTI_VESSELTYPE:
+        return (id < VesselTypes.Count());
+    default:
+        return (false);
+    }
+}
+
+static void TAction_Create_Building_Team(TeamTypeClass const* team)
+{
+    if (team == NULL || team->Origin < 0 || team->Origin >= WAYPT_COUNT || Scen.Waypoint[team->Origin] == (CELL)-1)
+        return;
+    CELL cell = Scen.Waypoint[team->Origin];
+    for (int index = 0; index < team->ClassCount; index++) {
+        TechnoTypeClass const* tclass = team->Members[index].Class;
+        if (tclass != NULL && tclass->What_Am_I() == RTTI_BUILDINGTYPE) {
+            for (int sub = 0; sub < team->Members[index].Quantity; sub++) {
+                ScenarioInit++;
+                ((BuildingTypeClass const*)tclass)->Create_And_Place(cell, team->House);
+                ScenarioInit--;
+            }
+        }
+    }
+}
+
+static bool TAction_Valid_Waypoint(int index)
+{
+    return (index >= 0 && index < WAYPT_COUNT && Scen.Waypoint[index] != (CELL)-1);
+}
+
+static void TAction_Teleport_Chrono(TechnoClass* object, CELL cell)
+{
+    if (object == NULL || cell == (CELL)-1 || cell < 0 || cell >= MAP_CELL_TOTAL)
+        return;
+    switch (object->What_Am_I()) {
+    case RTTI_UNIT:
+    case RTTI_VESSEL:
+        ((DriveClass*)object)->Teleport_To(cell);
+        break;
+
+    case RTTI_AIRCRAFT:
+        object->Mark(MARK_UP);
+        object->Coord = Cell_Coord(cell);
+        object->Mark(MARK_DOWN);
+        break;
+
+    default:
+        break;
+    }
+}
+
+static void TAction_Curtain_Attached(TriggerClass* trig, int frames)
+{
+    if (trig == NULL)
+        return;
+    for (int index = 0; index < Buildings.Count(); index++) {
+        BuildingClass* obj = Buildings.Ptr(index);
+        if (obj != NULL && obj->Trigger == trig)
+            obj->IronCurtainCountDown = frames;
+    }
+    for (int index = 0; index < Units.Count(); index++) {
+        UnitClass* obj = Units.Ptr(index);
+        if (obj != NULL && obj->Trigger == trig)
+            obj->IronCurtainCountDown = frames;
+    }
+    for (int index = 0; index < Infantry.Count(); index++) {
+        InfantryClass* obj = Infantry.Ptr(index);
+        if (obj != NULL && obj->Trigger == trig)
+            obj->IronCurtainCountDown = frames;
+    }
+    for (int index = 0; index < Aircraft.Count(); index++) {
+        AircraftClass* obj = Aircraft.Ptr(index);
+        if (obj != NULL && obj->Trigger == trig)
+            obj->IronCurtainCountDown = frames;
+    }
+    for (int index = 0; index < Vessels.Count(); index++) {
+        VesselClass* obj = Vessels.Ptr(index);
+        if (obj != NULL && obj->Trigger == trig)
+            obj->IronCurtainCountDown = frames;
+    }
+}
+
+static void TAction_Chrono_Attached(TriggerClass* trig, CELL cell)
+{
+    if (trig == NULL)
+        return;
+    for (int index = 0; index < Buildings.Count(); index++) {
+        BuildingClass* obj = Buildings.Ptr(index);
+        if (obj != NULL && obj->Trigger == trig)
+            TAction_Teleport_Chrono((TechnoClass*)obj, cell);
+    }
+    for (int index = 0; index < Units.Count(); index++) {
+        UnitClass* obj = Units.Ptr(index);
+        if (obj != NULL && obj->Trigger == trig)
+            TAction_Teleport_Chrono((TechnoClass*)obj, cell);
+    }
+    for (int index = 0; index < Infantry.Count(); index++) {
+        InfantryClass* obj = Infantry.Ptr(index);
+        if (obj != NULL && obj->Trigger == trig)
+            TAction_Teleport_Chrono((TechnoClass*)obj, cell);
+    }
+    for (int index = 0; index < Aircraft.Count(); index++) {
+        AircraftClass* obj = Aircraft.Ptr(index);
+        if (obj != NULL && obj->Trigger == trig)
+            TAction_Teleport_Chrono((TechnoClass*)obj, cell);
+    }
+    for (int index = 0; index < Vessels.Count(); index++) {
+        VesselClass* obj = Vessels.Ptr(index);
+        if (obj != NULL && obj->Trigger == trig)
+            TAction_Teleport_Chrono((TechnoClass*)obj, cell);
+    }
+}
+
+static void TAction_Capture_Attached(TriggerClass* trig, HouseClass* hptr)
+{
+    if (trig == NULL || hptr == NULL)
+        return;
+    for (int index = 0; index < Buildings.Count(); index++) {
+        BuildingClass* obj = Buildings.Ptr(index);
+        if (obj != NULL && obj->Trigger == trig)
+            obj->Captured(hptr);
+    }
+    for (int index = 0; index < Units.Count(); index++) {
+        UnitClass* obj = Units.Ptr(index);
+        if (obj != NULL && obj->Trigger == trig)
+            obj->Captured(hptr);
+    }
+    for (int index = 0; index < Infantry.Count(); index++) {
+        InfantryClass* obj = Infantry.Ptr(index);
+        if (obj != NULL && obj->Trigger == trig)
+            obj->Captured(hptr);
+    }
+    for (int index = 0; index < Aircraft.Count(); index++) {
+        AircraftClass* obj = Aircraft.Ptr(index);
+        if (obj != NULL && obj->Trigger == trig)
+            obj->Captured(hptr);
+    }
+    for (int index = 0; index < Vessels.Count(); index++) {
+        VesselClass* obj = Vessels.Ptr(index);
+        if (obj != NULL && obj->Trigger == trig)
+            obj->Captured(hptr);
+    }
+}
+
 bool TActionClass::operator()(HousesType house, ObjectClass* object, int id, CELL cell)
 {
     /*
@@ -575,9 +768,12 @@ bool TActionClass::operator()(HousesType house, ObjectClass* object, int id, CEL
     **	Manually create the team specified.
     */
     case TACTION_CREATE_TEAM:
-        ScenarioInit++;
-        Team->Create_One_Of();
-        ScenarioInit--;
+        if (Team.Is_Valid()) {
+            ScenarioInit++;
+            Team->Create_One_Of();
+            TAction_Create_Building_Team(&*Team);
+            ScenarioInit--;
+        }
         break;
 
     /*
@@ -673,6 +869,220 @@ bool TActionClass::operator()(HousesType house, ObjectClass* object, int id, CEL
         break;
 
     /*
+    **	Map-only actions.
+    */
+    case TACTION_CLEAR_SMUDGES:
+        for (CELL c = 0; c < MAP_CELL_TOTAL; c++) {
+            if (Map[c].Smudge != SMUDGE_NONE) {
+                Map[c].Smudge = SMUDGE_NONE;
+                Map[c].SmudgeData = 0;
+            }
+        }
+        Map.Flag_To_Redraw(true);
+        break;
+
+    case TACTION_DISABLE_TRIGGER:
+    case TACTION_ENABLE_TRIGGER:
+        if (Trigger.Is_Valid()) {
+            for (int index = 0; index < Triggers.Count(); index++) {
+                TriggerClass* item = Triggers.Ptr(index);
+                if (item != NULL && item->Class == Trigger) {
+                    if (Action == TACTION_DISABLE_TRIGGER)
+                        Trigger_Disable(item);
+                    else
+                        Trigger_Enable(item);
+                }
+            }
+        }
+        break;
+
+    case TACTION_GIVE_CREDITS:
+        if (hptr != NULL) {
+            hptr->Credits = max(0, hptr->Credits + Data.Value);
+        }
+        break;
+
+    case TACTION_ADD_SIDEBAR_VEHICLE:
+    case TACTION_ADD_SIDEBAR_INFANTRY:
+    case TACTION_ADD_SIDEBAR_BUILDING:
+    case TACTION_ADD_SIDEBAR_AIRCRAFT:
+    case TACTION_ADD_SIDEBAR_VESSEL:
+        if (hptr == PlayerPtr) {
+            RTTIType type = RTTI_UNITTYPE;
+            switch (Action) {
+            case TACTION_ADD_SIDEBAR_INFANTRY:
+                type = RTTI_INFANTRYTYPE;
+                break;
+            case TACTION_ADD_SIDEBAR_BUILDING:
+                type = RTTI_BUILDINGTYPE;
+                break;
+            case TACTION_ADD_SIDEBAR_AIRCRAFT:
+                type = RTTI_AIRCRAFTTYPE;
+                break;
+            case TACTION_ADD_SIDEBAR_VESSEL:
+                type = RTTI_VESSELTYPE;
+                break;
+            default:
+                break;
+            }
+            if (TAction_Valid_Sidebar_Type(type, Data.Value)) {
+                Map.Add(type, Data.Value);
+                Map.Column[0].Flag_To_Redraw();
+                Map.Column[1].Flag_To_Redraw();
+            }
+        }
+        break;
+
+    case TACTION_MAP_SET_VIEWPORT:
+        if (hptr == PlayerPtr && TAction_Valid_Waypoint(Data.Value)) {
+            Map.Set_Tactical_Position(Cell_Coord(Scen.Waypoint[Data.Value]));
+        }
+        break;
+
+    case TACTION_MAP_SET_PLAYER_CONTROL:
+        if (hptr != NULL)
+            hptr->IsPlayerControl = (Data.Value != 0);
+        break;
+
+    case TACTION_MAP_SET_PRIMARY_COLOR:
+    case TACTION_MAP_SET_SECONDARY_COLOR:
+        if (hptr != NULL && Data.Value >= 0 && Data.Value < PCOLOR_COUNT)
+            hptr->RemapColor = (PlayerColorType)Data.Value;
+        break;
+
+    case TACTION_MAP_SET_BUILD_LEVEL:
+        if (hptr != NULL)
+            hptr->Control.TechLevel = Data.Value;
+        break;
+
+    case TACTION_MAP_SET_IQ:
+        if (hptr != NULL) {
+            hptr->Control.IQ = Data.Value;
+            hptr->IQ = Data.Value;
+        }
+        break;
+
+    case TACTION_MAP_MAKE_ALLY:
+        if (hptr != NULL && Data.Value >= HOUSE_FIRST && Data.Value < HOUSE_COUNT)
+            hptr->Make_Ally((HousesType)Data.Value);
+        break;
+
+    case TACTION_MAP_MAKE_ENEMY:
+        if (hptr != NULL && Data.Value >= HOUSE_FIRST && Data.Value < HOUSE_COUNT)
+            hptr->Make_Enemy((HousesType)Data.Value);
+        break;
+
+    case TACTION_MAP_CREATE_VORTEX:
+        if (TAction_Valid_Waypoint(Data.Value))
+            ChronalVortex.Appear(Cell_Coord(Scen.Waypoint[Data.Value]));
+        break;
+
+    case TACTION_MAP_NUKE_STRIKE:
+        if (TAction_Valid_Waypoint(Data.Value))
+            new BulletClass(BULLET_NUKE_DOWN, ::As_Target(Scen.Waypoint[Data.Value]), 0, 200, WARHEAD_NUKE, MPH_VERY_FAST);
+        break;
+
+    case TACTION_MAP_CAPTURE_ATTACHED:
+        TAction_Capture_Attached(trig, hptr);
+        break;
+
+    case TACTION_MAP_IRON_CURTAIN_ATTACHED:
+        TAction_Curtain_Attached(trig, Data.Value);
+        break;
+
+    case TACTION_MAP_CREATE_BUILDING:
+        if (hptr != NULL) {
+            int wp = (Data.Value >> 16) & 0xFFFF;
+            int st_value = Data.Value & 0xFFFF;
+            if (st_value >= STRUCT_FIRST && st_value < STRUCT_COUNT && TAction_Valid_Waypoint(wp)) {
+                StructType st = (StructType)st_value;
+                BuildingTypeClass::As_Reference(st).Create_And_Place(Scen.Waypoint[wp], hptr->Class->House);
+            }
+        }
+        break;
+
+    case TACTION_MAP_SET_MISSION_ATTACHED:
+        if (trig != NULL) {
+            for (int index = 0; index < Buildings.Count(); index++) {
+                BuildingClass* obj = Buildings.Ptr(index);
+                if (obj != NULL && obj->Trigger == trig)
+                    obj->Assign_Mission((MissionType)Data.Value);
+            }
+            for (int index = 0; index < Units.Count(); index++) {
+                UnitClass* obj = Units.Ptr(index);
+                if (obj != NULL && obj->Trigger == trig)
+                    obj->Assign_Mission((MissionType)Data.Value);
+            }
+            for (int index = 0; index < Infantry.Count(); index++) {
+                InfantryClass* obj = Infantry.Ptr(index);
+                if (obj != NULL && obj->Trigger == trig)
+                    obj->Assign_Mission((MissionType)Data.Value);
+            }
+            for (int index = 0; index < Aircraft.Count(); index++) {
+                AircraftClass* obj = Aircraft.Ptr(index);
+                if (obj != NULL && obj->Trigger == trig)
+                    obj->Assign_Mission((MissionType)Data.Value);
+            }
+            for (int index = 0; index < Vessels.Count(); index++) {
+                VesselClass* obj = Vessels.Ptr(index);
+                if (obj != NULL && obj->Trigger == trig)
+                    obj->Assign_Mission((MissionType)Data.Value);
+            }
+        }
+        break;
+
+    case TACTION_MAP_REPAIR_ATTACHED:
+        if (trig != NULL) {
+            for (int index = 0; index < Buildings.Count(); index++) {
+                BuildingClass* obj = Buildings.Ptr(index);
+                if (obj != NULL && obj->Trigger == trig) {
+                    obj->IsToRepair = true;
+                    obj->IsRepairing = true;
+                }
+            }
+        }
+        break;
+
+    case TACTION_MAP_CHRONO_SHIFT_ATTACHED:
+        if (TAction_Valid_Waypoint(Data.Value))
+            TAction_Chrono_Attached(trig, Scen.Waypoint[Data.Value]);
+        break;
+
+    case TACTION_MAP_CHRONO_SHIFT_OBJECT: {
+        TechnoClass* target = (object != NULL) ? As_Techno(object->As_Target()) : NULL;
+        if (target != NULL && TAction_Valid_Waypoint(Data.Value))
+            TAction_Teleport_Chrono(target, Scen.Waypoint[Data.Value]);
+        break;
+    }
+
+    case TACTION_MAP_IRON_CURTAIN_OBJECT: {
+        TechnoClass* target = (object != NULL) ? As_Techno(object->As_Target()) : NULL;
+        if (target != NULL)
+            target->IronCurtainCountDown = Data.Value;
+        break;
+    }
+
+    case TACTION_TEXT_COLORED: {
+        int text = Data.Value >> 8;
+        int color = Data.Value & 0xFF;
+        if (text >= 0 && text < (int)ARRAY_SIZE(TutorialText) && TutorialText[text] != NULL
+            && color >= 0 && color < PCOLOR_COUNT) {
+            Session.Messages.Add_Message(NULL,
+                                         text,
+                                         (char*)TutorialText[text],
+                                         (PlayerColorType)color,
+                                         TPF_6PT_GRAD | TPF_USE_GRAD_PAL | TPF_FULLSHADOW,
+                                         Rule.MessageDelay * TICKS_PER_MINUTE);
+        }
+        break;
+    }
+
+    case TACTION_REINFORCE_WAYPOINT:
+        if (Team.Is_Valid())
+            success = Do_Reinforcements(&*Team, true);
+        break;
+
+    /*
     **	Do no action at all.
     */
     case TACTION_NONE:
@@ -752,6 +1162,47 @@ NeedType Action_Needs(TActionType action)
     case TACTION_1_SPECIAL:
     case TACTION_FULL_SPECIAL:
         return (NEED_SPECIAL);
+
+    case TACTION_DISABLE_TRIGGER:
+    case TACTION_ENABLE_TRIGGER:
+        return (NEED_TRIGGER);
+
+    case TACTION_CLEAR_SMUDGES:
+        return (NEED_NONE);
+
+    case TACTION_GIVE_CREDITS:
+    case TACTION_ADD_SIDEBAR_VEHICLE:
+    case TACTION_ADD_SIDEBAR_INFANTRY:
+    case TACTION_ADD_SIDEBAR_BUILDING:
+    case TACTION_ADD_SIDEBAR_AIRCRAFT:
+    case TACTION_ADD_SIDEBAR_VESSEL:
+    case TACTION_MAP_SET_VIEWPORT:
+    case TACTION_MAP_SET_PLAYER_CONTROL:
+    case TACTION_MAP_SET_PRIMARY_COLOR:
+    case TACTION_MAP_SET_SECONDARY_COLOR:
+    case TACTION_MAP_SET_BUILD_LEVEL:
+    case TACTION_MAP_SET_IQ:
+    case TACTION_MAP_MAKE_ALLY:
+    case TACTION_MAP_MAKE_ENEMY:
+    case TACTION_MAP_CREATE_VORTEX:
+    case TACTION_MAP_NUKE_STRIKE:
+    case TACTION_MAP_CREATE_BUILDING:
+    case TACTION_MAP_SET_MISSION_ATTACHED:
+    case TACTION_MAP_CHRONO_SHIFT_ATTACHED:
+    case TACTION_MAP_CHRONO_SHIFT_OBJECT:
+    case TACTION_MAP_IRON_CURTAIN_OBJECT:
+    case TACTION_TEXT_COLORED:
+        return (NEED_NUMBER);
+
+    case TACTION_MAP_IRON_CURTAIN_ATTACHED:
+        return (NEED_NUMBER);
+
+    case TACTION_MAP_CAPTURE_ATTACHED:
+    case TACTION_MAP_REPAIR_ATTACHED:
+        return (NEED_NONE);
+
+    case TACTION_REINFORCE_WAYPOINT:
+        return (NEED_TEAM);
 
     case TACTION_FIRE_SALE:
     case TACTION_WIN:

@@ -188,6 +188,8 @@ static FootClass* _Create_Group(TeamTypeClass const* teamtype)
     FootClass* object = NULL;
     for (int index = 0; index < teamtype->ClassCount; index++) {
         TechnoTypeClass const* tclass = teamtype->Members[index].Class;
+        if (tclass == NULL || tclass->What_Am_I() == RTTI_BUILDINGTYPE)
+            continue;
 
         for (int sub = 0; sub < teamtype->Members[index].Quantity; sub++) {
             ScenarioInit++;
@@ -369,7 +371,7 @@ static TechnoClass* _Who_Can_Pop_Out_Of(CELL origin)
  *   06/19/1995 JLB : Announces reinforcements.                                                *
  *   02/15/1996 JLB : Recognizes team reinforcement location.                                  *
  *=============================================================================================*/
-bool Do_Reinforcements(TeamTypeClass const* teamtype)
+bool Do_Reinforcements(TeamTypeClass const* teamtype, bool at_waypoint)
 {
     assert(teamtype != 0);
 
@@ -409,6 +411,27 @@ bool Do_Reinforcements(TeamTypeClass const* teamtype)
         tt->MissionList[0].Data.Value = teamtype->Origin;
     }
 
+    /*
+    **	Buildings in a team type are placed at the team origin. They cannot be
+    **	part of the FootClass member chain, so they are created here.
+    */
+    bool created_building = false;
+    if (teamtype->Origin >= 0 && teamtype->Origin < WAYPT_COUNT && Scen.Waypoint[teamtype->Origin] != -1) {
+        CELL build_cell = Scen.Waypoint[teamtype->Origin];
+        for (int index = 0; index < teamtype->ClassCount; index++) {
+            TechnoTypeClass const* tclass = teamtype->Members[index].Class;
+            if (tclass != NULL && tclass->What_Am_I() == RTTI_BUILDINGTYPE) {
+                for (int sub = 0; sub < teamtype->Members[index].Quantity; sub++) {
+                    ScenarioInit++;
+                    if (((BuildingTypeClass const*)tclass)->Create_And_Place(build_cell, teamtype->House)) {
+                        created_building = true;
+                    }
+                    ScenarioInit--;
+                }
+            }
+        }
+    }
+
     FootClass* object = _Create_Group(teamtype);
 
     // Mono_Printf("%d-%s (object=%p, team=%d).\n", __LINE__, __FILE__, object,
@@ -419,7 +442,7 @@ bool Do_Reinforcements(TeamTypeClass const* teamtype)
     **	This is probably because the object maximum was reached.
     */
     if (!object) {
-        return (false);
+        return (created_building);
     }
 
     /*
@@ -474,11 +497,17 @@ bool Do_Reinforcements(TeamTypeClass const* teamtype)
 #endif
 
     CELL newcell = cell;
+    if (at_waypoint || Rule.MapPorts.ReinforceAtWaypoint) {
+        if (teamtype->Origin >= 0 && teamtype->Origin < WAYPT_COUNT && Scen.Waypoint[teamtype->Origin] != -1) {
+            newcell = Scen.Waypoint[teamtype->Origin];
+            eface = FACING_N;
+        }
+    }
 
     FootClass* o = (FootClass*)(ObjectClass*)object->Next;
     object->Next = 0;
     bool okvoice = false;
-    while (newcell > 0 && object != NULL) {
+    while (newcell >= 0 && newcell != (CELL)-1 && object != NULL) {
         DirType desiredfacing = Facing_Dir(eface);
         if (object->What_Am_I() == RTTI_AIRCRAFT) {
             desiredfacing = Random_Pick(DIR_N, DIR_MAX);

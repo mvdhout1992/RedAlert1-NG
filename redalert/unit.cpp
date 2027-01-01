@@ -1727,6 +1727,9 @@ void UnitClass::Per_Cell_Process(PCPType why)
             if (Transmit_Message(RADIO_IM_IN) == RADIO_ATTACH) {
                 Limbo();
                 techno->Attach(this);
+                if (techno->Trigger.Is_Valid()) {
+                    techno->Trigger->Spring(TEVENT_PLAYER_ENTERED, this);
+                }
             }
             BEnd(BENCH_PCP);
             return;

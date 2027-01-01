@@ -750,6 +750,15 @@ void TeamTypeClass::Fill_In(char* name, char* entry)
                     VesselType v_id = VesselTypeClass::From_Name(p1);
                     if (v_id != VESSEL_NONE) {
                         otype = &VesselTypeClass::As_Reference(v_id);
+                    } else {
+                        /*
+                        **	Map team types may also contain buildings, for example to place
+                        **	them as a reinforcement or a parachute drop.
+                        */
+                        StructType b_id = BuildingTypeClass::From_Name(p1);
+                        if (b_id != STRUCT_NONE) {
+                            otype = &BuildingTypeClass::As_Reference(b_id);
+                        }
                     }
                 }
             }

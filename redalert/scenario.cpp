@@ -59,6 +59,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include <string>
 #include "hotkeys.h"
 #include <time.h>
 #include "replay.h"
@@ -2126,6 +2127,45 @@ void ScenarioClass::Set_Scenario_Name(char const* name)
     }
 }
 
+/*
+**	Map-specific tutorial texts. A map may carry a [Tutorial] section with entries 0..224.
+**	They override the global TUTORIAL.INI strings for this map only. The std::string overload
+**	of Get_String avoids the old 128 byte limit.
+*/
+static void Read_Map_Tutorial_Text(CCINIClass& ini)
+{
+    static char const* defaults[ARRAY_SIZE(TutorialText)];
+    static char* owned[ARRAY_SIZE(TutorialText)];
+    static bool initialized = false;
+
+    if (!initialized) {
+        for (int index = 0; index < (int)ARRAY_SIZE(TutorialText); index++) {
+            defaults[index] = TutorialText[index];
+            owned[index] = NULL;
+        }
+        initialized = true;
+    }
+
+    for (int index = 0; index < (int)ARRAY_SIZE(TutorialText); index++) {
+        if (owned[index] != NULL) {
+            free(owned[index]);
+            owned[index] = NULL;
+        }
+        TutorialText[index] = defaults[index];
+
+        char num[16];
+        sprintf(num, "%d", index);
+        if (ini.Is_Present("Tutorial", num)) {
+            std::string text = ini.Get_String("Tutorial", num, std::string());
+            owned[index] = (char*)malloc(text.size() + 1);
+            if (owned[index] != NULL) {
+                memcpy(owned[index], text.c_str(), text.size() + 1);
+                TutorialText[index] = owned[index];
+            }
+        }
+    }
+}
+
 /***********************************************************************************************
  * Read_Scenario_INI -- Read specified scenario INI file.                                      *
  *                                                                                             *
@@ -2368,6 +2408,7 @@ bool Read_Scenario_INI(char* fname, bool)
     **	particular scenario file.
     */
     Rule.General(ini);
+    Read_Map_Tutorial_Text(ini);
     Rule.Recharge(ini);
     Rule.AI(ini);
     Rule.Powerups(ini);
