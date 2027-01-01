@@ -12,6 +12,17 @@ for each category (Vehicle/Infantry/Building/Aircraft). The building count uses 
 `HouseClass::DestroyedBuildings` tracker, which is the field the game increments when a
 building is destroyed. The counts expose only information spectators can already see.
 
+With the local display option `[Options] SpectatorTypes=yes` in `redalert.ini` the panel
+shows a per-unit-type breakdown instead: for each player a name line and one line per
+unit type with alive/killed counts (`Name alive/killed`), paged every five seconds when
+the lines do not fit. The option defaults to **no**, only affects the local spectator
+drawing in `redalert/sidebar.cpp`, and reuses the existing per-type counters in
+`HouseClass` (`UnitTotals`/`DestroyedUnits` and the infantry, building and aircraft
+equivalents) that the statistics file already reports. No tracking, serialized state,
+save or network data changes, and it is drawn only when `Has_Live_Statistics()` is true,
+over the same non-spectator player list the panel already showed, so it reveals only
+spectator-visible information.
+
 ## P021 - Spectator cards (implemented, opt-in)
 
 Default behaviour is exactly the previous compact owned/killed panel. With the local

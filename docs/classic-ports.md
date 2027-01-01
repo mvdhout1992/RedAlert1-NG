@@ -69,7 +69,7 @@ Rules options live in `RulesClass` nested option structs, are read with the curr
 
 | Item | Status | Key / limitations |
 | --- | --- | --- |
-| P018 New statistics panel | partial | Spectator statistics show destroyed buildings per player and owned/killed counts per category (Vehicle/Infantry/Building/Aircraft), not each unit type. |
+| P018 New statistics panel | implemented (opt-in per-type view) | Spectator statistics show destroyed buildings per player and owned/killed counts per category (Vehicle/Infantry/Building/Aircraft). The local opt-in `[Options] SpectatorTypes=yes` adds a paged per-unit-type alive/killed breakdown for each player, reusing the existing statistics counters for spectators only; defaults unchanged, no save or network change. |
 | P021 Spectator cards | implemented | Opt-in local `[Options] SpectatorCards=yes`; per-player cards, pages every 5 s, production/buttons hidden in this mode. |
 | P024 Spectator house | deferred | Spectators still use existing multiplayer houses with `IsSpectator=yes`. No separate spectator country was added. |
 
@@ -121,7 +121,7 @@ Rules options live in `RulesClass` nested option structs, are read with the curr
 | P048 Missing icon | implemented | Local display option; `NOICON.SHP` fallback, then blank strip art. |
 | P082 Targeting lines | implemented | Local `ShowTargetingLines`; not clipped at the view edge. |
 | P083 Health and ammo numbers | implemented | Local `ShowHealthAndAmmoNumbers`. |
-| P084 Extra colors | partial | `[Options] ExtraMapColors=yes` replaces the White and Bright Green ramps with True Gray and Dirty Green locally. These are not two additional network slots. |
+| P084 Extra colors | partial | `[Options] ExtraMapColors=yes` replaces the White and Bright Green ramps with True Gray and Dirty Green locally. These are not two additional independent colors: an audit found that color numbers, `PCOLOR_COUNT`, remap fields, lobby player messages and replay player blocks all assume the existing eight-color numbering and 16-player wire format, so 18 simultaneous colors were not implemented to preserve compatibility. |
 | P085 Alternative weapon sounds | implemented | Rules `AlternativeRifleSound` and `UseGrenadeThrowingSound` (default false). |
 | P091 Sound fades from view centre | implemented | Local `SoundDistanceFromCenter` (or `ExtendedDisplay`); off keeps the top-left origin. |
 | P092 One crush sound | implemented | Local `SingleCrushSound` (or `ExtendedDisplay`); off keeps one sound per crushed infantry. |

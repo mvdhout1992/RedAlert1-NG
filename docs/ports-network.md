@@ -173,3 +173,11 @@ Tracks the assigned classic RedAlert1-NG ports in this worktree, by ID.
   spaces, prefixes/suffixes, lowercase prefix), unmuted peers, and defeated/spectating senders.
 - Verified in this worktree with the standalone x64 Debug test executable; see the worker
   report for the exact command result.
+
+**P084 audit (independent colors):** Making True Gray and Dirty Green coexist with all
+eight existing colors was reviewed and not implemented. Color numbers are the existing
+eight-entry `PCOLOR_*` range (`PCOLOR_COUNT`), remap selection (`RemapColor`), lobby
+player color messages and replay player records all carry those numbers, and the player
+color field is a small fixed enumeration in the 16-player wire format. Adding two more
+independent colors would change serialized/replay/lobby compatibility; the local
+replacement of White and Bright Green remains the compatible opt-in behaviour.

@@ -67,6 +67,7 @@ public:
         bool UseDOSInterfaceMod;
         bool ExtendedMissionMenu; // Red Alert: one mission menu with tabs for expansions, custom and bonus missions.
         bool SpectatorCards;     // Red Alert: draw spectator statistics as player cards? Off by default.
+        bool SpectatorTypes;     // Red Alert: draw spectator statistics per unit type? Off by default.
         bool ReplayDepartures;   // Red Alert: mark players lost by a recorded REMOVE_PLAYER event in replays?
         bool ReplayChat;         // Red Alert: record public multiplayer chat in replays? Off by default.
         bool ExtraMapColors;     // Red Alert: replace two extra player colors with True Gray and Dirty Green? Off by default.

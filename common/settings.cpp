@@ -34,6 +34,7 @@ SettingsClass::SettingsClass()
     Options.UseDOSInterfaceMod = false;
     Options.ExtendedMissionMenu = false;
     Options.SpectatorCards = false;
+    Options.SpectatorTypes = false;
     Options.ReplayDepartures = false;
     Options.ReplayChat = false;
     Options.ExtraMapColors = false;
@@ -114,6 +115,7 @@ void SettingsClass::Load(INIClass& ini)
     Options.UseDOSInterfaceMod = ini.Get_Bool("Options", "UseDOSInterfaceMod", Options.UseDOSInterfaceMod);
     Options.ExtendedMissionMenu = ini.Get_Bool("Options", "ExtendedMissionMenu", Options.ExtendedMissionMenu);
     Options.SpectatorCards = ini.Get_Bool("Options", "SpectatorCards", Options.SpectatorCards);
+    Options.SpectatorTypes = ini.Get_Bool("Options", "SpectatorTypes", Options.SpectatorTypes);
     Options.ReplayDepartures = ini.Get_Bool("Options", "ReplayDepartures", Options.ReplayDepartures);
     Options.ReplayChat = ini.Get_Bool("Options", "ReplayChat", Options.ReplayChat);
     Options.ExtraMapColors = ini.Get_Bool("Options", "ExtraMapColors", Options.ExtraMapColors);

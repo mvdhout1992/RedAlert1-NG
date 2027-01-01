@@ -823,6 +823,53 @@ static bool Has_Live_Statistics(void)
  *                                                                                             *
  * WARNINGS:   none                                                                            *
  *=============================================================================================*/
+
+/*
+** Per-unit-type spectator statistics (P018). The lines are built from the existing
+** per-type counters that the statistics file already uses, and drawn only for
+** spectators, so no tracking, save or network data is added.
+*/
+struct LiveStatLine
+{
+    HouseClass* House;
+    int Category;   // -1 is the player name, otherwise Vehicle/Infantry/Building/Aircraft.
+    int Type;
+    int Alive;
+    int Killed;
+};
+
+template <class T>
+static void Add_Live_Stat_Lines(LiveStatLine* lines, int& total, HouseClass* hptr, int category, T& alive, T& killed)
+{
+    int const types = alive.Get_Unit_Count();
+    for (int i = 0; i < types; i++) {
+        int const a = alive.Get_Unit_Total(i);
+        int const k = killed.Get_Unit_Total(i);
+        if (a != 0 || k != 0) {
+            lines[total].House = hptr;
+            lines[total].Category = category;
+            lines[total].Type = i;
+            lines[total].Alive = a;
+            lines[total].Killed = k;
+            total++;
+        }
+    }
+}
+
+static const char* Live_Stat_Type_Name(int category, int type)
+{
+    switch (category) {
+        case 0:
+            return UnitTypeClass::As_Reference((UnitType)type).Name();
+        case 1:
+            return InfantryTypeClass::As_Reference((InfantryType)type).Name();
+        case 2:
+            return BuildingTypeClass::As_Reference((StructType)type).Name();
+        default:
+            return AircraftTypeClass::As_Reference((AircraftType)type).Name();
+    }
+}
+
 static void Draw_Live_Statistics(void)
 {
     TextPrintType const style = TPF_6PT_GRAD | TPF_NOSHADOW;
@@ -901,6 +948,56 @@ static void Draw_Live_Statistics(void)
                      "Buildings destroyed: %d",
                      hptr->DestroyedBuildings.Get_Grand_Total());
             Fancy_Text_Print(line, left + RESFACTOR, y, color, TBLACK, text_style);
+            y += row_height;
+        }
+    } else if (Settings.Options.SpectatorTypes) {
+        /*
+        ** Per-unit-type view, opt-in locally and only drawn for spectators. Every player
+        ** gets a name line followed by one line per fielded or lost unit type. If the
+        ** lines do not fit below the radar, the pages take turns every five seconds.
+        */
+        static LiveStatLine lines[MAX_PLAYERS * (UNIT_COUNT + INFANTRY_COUNT + STRUCT_COUNT + AIRCRAFT_COUNT + 1)];
+        int total = 0;
+        for (int i = 0; i < count; i++) {
+            HouseClass* hptr = players[i];
+            lines[total].House = hptr;
+            lines[total].Category = -1;
+            lines[total].Type = 0;
+            lines[total].Alive = 0;
+            lines[total].Killed = 0;
+            total++;
+            Add_Live_Stat_Lines(lines, total, hptr, 0, hptr->UnitTotals, hptr->DestroyedUnits);
+            Add_Live_Stat_Lines(lines, total, hptr, 1, hptr->InfantryTotals, hptr->DestroyedInfantry);
+            Add_Live_Stat_Lines(lines, total, hptr, 2, hptr->BuildingTotals, hptr->DestroyedBuildings);
+            Add_Live_Stat_Lines(lines, total, hptr, 3, hptr->AircraftTotals, hptr->DestroyedAircraft);
+        }
+        int const per_page = (LAYOUT_HEIGHT - top) / row_height;
+        int const pages = (per_page > 0) ? (total + per_page - 1) / per_page : 1;
+        int const page = (pages > 1) ? (Frame / (5 * TICKS_PER_SECOND)) % pages : 0;
+        int const first = (per_page > 0) ? page * per_page : 0;
+        int const last = (per_page > 0) ? ((total < first + per_page) ? total : first + per_page) : total;
+        int y = top;
+        for (int i = first; i < last; i++) {
+            HouseClass* hptr = lines[i].House;
+            RemapControlType* color = hptr->IsDefeated ? &GreyScheme : &ColorRemaps[hptr->RemapColor];
+            TextPrintType const text_style = hptr->IsDefeated ? style : style | TPF_USE_GRAD_PAL;
+            if (lines[i].Category < 0) {
+                char name[32];
+                snprintf(name,
+                         sizeof(name),
+                         "%s",
+                         hptr->IsHuman ? Spawner.Shown_Name(hptr->IniName) : Text_String(TXT_COMPUTER));
+                Fancy_Text_Print(name, left + RESFACTOR, y, color, TBLACK, text_style);
+            } else {
+                char line[64];
+                snprintf(line,
+                         sizeof(line),
+                         "%s %d/%d",
+                         Live_Stat_Type_Name(lines[i].Category, lines[i].Type),
+                         lines[i].Alive,
+                         lines[i].Killed);
+                Fancy_Text_Print(line, left + 2 * RESFACTOR, y, color, TBLACK, text_style);
+            }
             y += row_height;
         }
     } else {
