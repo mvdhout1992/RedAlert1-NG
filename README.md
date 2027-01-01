@@ -184,6 +184,10 @@ The file name is the name of the `.AUD` file, with or without the extension. An 
 
 `OOS-FIX.MIX` is loaded and cached when it exists, as are `SPEECH.MIX` and `SCORES.MIX`, so that reading them during a game doesn't make it stutter. `SPAWN1.MIX` is only loaded when the game is started by a client with `-SPAWN`.
 
+#### Classic ports
+
+Which classic CnCNet and community patches are already present, implemented as opt-in options or still deferred, with their settings and limitations, is listed in [docs/classic-ports.md](docs/classic-ports.md).
+
 #### Games with 16 players in VanillaRA
 
 Skirmish and network games can have up to 16 players, including computer players. Everybody in a network game needs a version that supports this, also in games with fewer players. The Remastered build still has the limit of eight players.
