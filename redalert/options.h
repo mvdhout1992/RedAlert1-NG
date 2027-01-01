@@ -93,6 +93,9 @@ public:
     fixed Saturation;                  // Saturation
     fixed Contrast;                    // Value
     unsigned AutoSaveReplays : 1;      // Record every game to a replay file?
+    unsigned RightDragScroll : 1;      // Does holding the right button and dragging scroll the map?
+    unsigned AutoSave : 1;             // Save the mission to the autosave slot every so often?
+    int AutoSaveInterval;              // Seconds between autosaves.
     unsigned AutoScroll : 1;           // Does map autoscroll?
     unsigned IsScoreRepeat : 1;        // Score should repeat?
     unsigned IsScoreShuffle : 1;       // Score list should shuffle?

@@ -3003,6 +3003,10 @@ typedef enum TheaterType : char
     THEATER_JUNGLE,
     THEATER_BARREN,
     THEATER_CAVE,
+    THEATER_CUSTOM1,
+    THEATER_CUSTOM2,
+    THEATER_CUSTOM3,
+    THEATER_CUSTOM4,
 
     THEATER_COUNT,
     THEATER_FIRST = 0
@@ -3624,7 +3628,8 @@ typedef enum : unsigned char
     SDLG_SURRENDER,
     SDLG_SPECIAL,
     SDLG_QUICK_SAVE,
-    SDLG_QUICK_LOAD
+    SDLG_QUICK_LOAD,
+    SDLG_AUTO_SAVE
 } SpecialDialogType;
 
 typedef enum : unsigned char

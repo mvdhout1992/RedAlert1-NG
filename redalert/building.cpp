@@ -863,6 +863,33 @@ void BuildingClass::AI(void)
     assert(IsActive);
 
     /*
+    **	Buildings with ProvidesCredits pay their owner on a shared frame interval, and
+    **	the optional Oil Pump income from the ports does the same for captured pumps.
+    **	The frame counter is the same for every player, so the payouts stay in sync.
+    */
+    if (Frame > 0 && Strength > 0 && !IsInLimbo && House != NULL && !House->IsDefeated
+        && House->Class->House != HOUSE_NEUTRAL && House->Class->House != HOUSE_JP) {
+        int income = 0;
+        int interval = 0;
+        int stype = (int)Class->Type;
+        if (stype >= STRUCT_FIRST && stype < STRUCT_COUNT) {
+            RulesClass::ExtrasBuildingIncome const& cash = Rule.ExtrasPorts.Buildings[stype];
+            if (cash.ProvidesCredits && cash.ProduceCashAmount > 0 && cash.ProduceCashDelay > 0) {
+                income = cash.ProduceCashAmount;
+                interval = cash.ProduceCashDelay;
+            }
+            if (income == 0 && stype == STRUCT_PUMP && Rule.ExtrasPorts.OilPumps
+                && Rule.ExtrasPorts.OilPumpIncome > 0 && Rule.ExtrasPorts.OilPumpInterval > 0) {
+                income = Rule.ExtrasPorts.OilPumpIncome;
+                interval = Rule.ExtrasPorts.OilPumpInterval;
+            }
+        }
+        if (income > 0 && interval > 0 && (Frame % interval) == 0) {
+            House->Refund_Money(income);
+        }
+    }
+
+    /*
     **	Process building animation state changes. Transition to a following state
     **	if there is one specified and the current animation sequence has expired.
     **	This process must occur before mission AI since the mission AI relies on
@@ -3348,6 +3375,29 @@ bool BuildingClass::Captured(HouseClass* newowner)
         HouseClass* oldowner = House;
         TARGET tocap = As_Target();
 
+        /*
+        **	Capturing a fresh building can pay a one-time startup bonus: ProduceCashStartup
+        **	for building types with ProvidesCredits, and the port's Oil Pump bonus.
+        */
+        if (!IsCaptured && newowner != NULL && !newowner->IsDefeated
+            && newowner->Class->House != HOUSE_NEUTRAL && newowner->Class->House != HOUSE_JP) {
+            int bonus = 0;
+            int stype = (int)Class->Type;
+            if (stype >= STRUCT_FIRST && stype < STRUCT_COUNT) {
+                RulesClass::ExtrasBuildingIncome const& cash = Rule.ExtrasPorts.Buildings[stype];
+                if (cash.ProvidesCredits && cash.ProduceCashStartup > 0) {
+                    bonus = cash.ProduceCashStartup;
+                }
+                if (bonus == 0 && stype == STRUCT_PUMP && Rule.ExtrasPorts.OilPumps
+                    && Rule.ExtrasPorts.OilPumpCaptureBonus > 0) {
+                    bonus = Rule.ExtrasPorts.OilPumpCaptureBonus;
+                }
+            }
+            if (bonus > 0) {
+                newowner->Refund_Money(bonus);
+            }
+        }
+
         IsCaptured = true;
         TechnoClass::Captured(newowner);
 
@@ -3550,7 +3600,9 @@ bool BuildingClass::Can_Demolish_Unit(void) const
 
 bool BuildingClass::Can_Capture(void) const
 {
-    bool can_capture = Class->IsCaptureable && Mission != MISSION_DECONSTRUCTION;
+    bool can_capture =
+        (Class->IsCaptureable || (Rule.ExtrasPorts.OilPumps && Class->Type == STRUCT_PUMP))
+        && Mission != MISSION_DECONSTRUCTION;
 
     // Only allow capturing of multiplayer-owned structures
     if (Session.Type != GAME_NORMAL) {

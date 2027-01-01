@@ -36,6 +36,7 @@
 #define RULES_H
 
 #include "ccini.h"
+#include "defines.h"
 
 class DifficultyClass
 {
@@ -933,6 +934,35 @@ public:
         RB_SELECTED = 0,
         RB_ALWAYS,
     } ResourceBarDisplayMode;
+
+    /*
+    **	Optional extras from the ports. They are all off by default, so the stock rules
+    **	play exactly like the original game. Turn them on in [General] of the rules or of
+    **	a map, so every player in a game gets the same values.
+    */
+    /*
+    **	Credit income for one building type. Indexed by StructType here instead of in
+    **	BuildingTypeClass, so the building type layout and the save-game format stay as
+    **	they were. Read in RulesClass::Objects from the building's own INI section, and
+    **	cleared for every type by RulesClass::Reset.
+    */
+    struct ExtrasBuildingIncome
+    {
+        bool ProvidesCredits = false;
+        int ProduceCashStartup = 0;
+        int ProduceCashAmount = 0;
+        int ProduceCashDelay = 0;
+    };
+
+    struct ExtrasOptions
+    {
+        bool OilPumps = false;          // Oil Pump pays income and gives a capture bonus.
+        int OilPumpIncome = 50;         // Credits per Oil Pump per payout.
+        int OilPumpInterval = 75;       // Frames between Oil Pump payouts (5 seconds).
+        int OilPumpCaptureBonus = 1000; // One-time bonus for capturing an Oil Pump.
+        ExtrasBuildingIncome Buildings[STRUCT_COUNT];
+    };
+    ExtrasOptions ExtrasPorts;
 };
 
 #endif

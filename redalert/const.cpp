@@ -573,6 +573,10 @@ TheaterDataType const Theaters[THEATER_COUNT] = {
     {"JUNGLE", "JUNGLE", "JUN", false, false, false},
     {"BARREN", "BARREN", "BAR", false, false, false},
     {"CAVE", "CAVE", "CAV", false, false, false},
+    {"CUSTOM1", "CUSTOM1", "CU1", false, false, false},
+    {"CUSTOM2", "CUSTOM2", "CU2", false, false, false},
+    {"CUSTOM3", "CUSTOM3", "CU3", false, false, false},
+    {"CUSTOM4", "CUSTOM4", "CU4", false, false, false},
 };
 
 unsigned char const RemapCiv2[256] = {
