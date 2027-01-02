@@ -3113,7 +3113,7 @@ bool HouseClass::Place_Special_Blast(SpecialWeaponType id, CELL cell)
                 inf->Coord = Cell_Coord(cell);
                 inf->Mark(MARK_DOWN);
                 int damage = inf->Strength;
-                inf->Take_Damage(damage, 0, WARHEAD_FIRE, 0, true);
+                inf->Take_Damage(damage, 0, WARHEAD_FIRE, 0, true, true);
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98
             } else if (tech->What_Am_I() == RTTI_UNIT && *(UnitClass*)tech == UNIT_DEMOTRUCK) {
                 tech->Assign_Target(tech->As_Target());

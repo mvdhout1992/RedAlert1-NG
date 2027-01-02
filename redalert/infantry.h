@@ -178,8 +178,12 @@ public:
     virtual ActionType What_Action(ObjectClass const* object) const;
     virtual ActionType What_Action(CELL cell) const;
     virtual BulletClass* Fire_At(TARGET target, int which);
-    virtual ResultType
-    Take_Damage(int& damage, int distance, WarheadType warhead, TechnoClass* source = 0, bool forced = false);
+    virtual ResultType Take_Damage(int& damage,
+                                   int distance,
+                                   WarheadType warhead,
+                                   TechnoClass* source = 0,
+                                   bool forced = false,
+                                   bool forced_death = false);
     virtual FireErrorType Can_Fire(TARGET target, int which) const;
     virtual COORDINATE Fire_Coord(int which) const;
     virtual void Assign_Target(TARGET);

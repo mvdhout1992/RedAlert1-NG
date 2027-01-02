@@ -373,8 +373,12 @@ public:
     virtual BulletClass* Fire_At(TARGET target, int which = 0);
     virtual int Weapon_Range(int which) const;
     virtual bool Captured(HouseClass* newowner);
-    virtual ResultType
-    Take_Damage(int& damage, int distance, WarheadType warhead, TechnoClass* source = 0, bool forced = false);
+    virtual ResultType Take_Damage(int& damage,
+                                   int distance,
+                                   WarheadType warhead,
+                                   TechnoClass* source = 0,
+                                   bool forced = false,
+                                   bool forced_death = false);
     bool Evaluate_Cell(ThreatType method,
                        int mask,
                        CELL cell,

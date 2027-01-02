@@ -317,7 +317,12 @@ void InfantryClass::operator delete(void* ptr)
  *   11/22/1994 JLB : Shares base damage handler for techno objects.                           *
  *   03/31/1995 JLB : Revenge factor.                                                          *
  *=============================================================================================*/
-ResultType InfantryClass::Take_Damage(int& damage, int distance, WarheadType warhead, TechnoClass* source, bool forced)
+ResultType InfantryClass::Take_Damage(int& damage,
+                                      int distance,
+                                      WarheadType warhead,
+                                      TechnoClass* source,
+                                      bool forced,
+                                      bool forced_death)
 {
     assert(Infantry.ID(this) == ID);
     assert(IsActive);
@@ -325,9 +330,9 @@ ResultType InfantryClass::Take_Damage(int& damage, int distance, WarheadType war
     ResultType res = RESULT_NONE;
 
     /*
-    **	Prone infantry take only half damage, but never below one damage point.
+    **	Prone infantry take only half damage, but never below one damage point, unless it is a forced death.
     */
-    if (IsProne && damage > 0) {
+    if (IsProne && damage > 0 && !forced_death) {
         damage = damage * Rule.ProneDamageBias;
     }
 
@@ -344,7 +349,7 @@ ResultType InfantryClass::Take_Damage(int& damage, int distance, WarheadType war
             damage = 0;
         }
     }
-    res = FootClass::Take_Damage(damage, distance, warhead, source, forced);
+    res = FootClass::Take_Damage(damage, distance, warhead, source, forced, forced_death);
 
     /*
     ** hack for dog: if you're hit by a dog, and you're the target, your

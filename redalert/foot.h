@@ -316,8 +316,12 @@ public:
     **	Combat related.
     */
     virtual void Stun(void);
-    virtual ResultType
-    Take_Damage(int& damage, int distance, WarheadType warhead, TechnoClass* source = 0, bool forced = false);
+    virtual ResultType Take_Damage(int& damage,
+                                   int distance,
+                                   WarheadType warhead,
+                                   TechnoClass* source = 0,
+                                   bool forced = false,
+                                   bool forced_death = false);
     virtual void Death_Announcement(TechnoClass const* source = 0) const;
 
     /*

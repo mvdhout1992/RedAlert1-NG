@@ -101,7 +101,12 @@ TerrainClass::~TerrainClass(void)
  *   11/22/1994 JLB : Shares base damage handler for techno objects.                           *
  *   12/11/1994 JLB : Shortens attached burning animations.                                    *
  *=============================================================================================*/
-ResultType TerrainClass::Take_Damage(int& damage, int distance, WarheadType warhead, TechnoClass* source, bool forced)
+ResultType TerrainClass::Take_Damage(int& damage,
+                                     int distance,
+                                     WarheadType warhead,
+                                     TechnoClass* source,
+                                     bool forced,
+                                     bool forced_death)
 {
     assert(Terrains.ID(this) == ID);
     assert(IsActive);
@@ -113,7 +118,7 @@ ResultType TerrainClass::Take_Damage(int& damage, int distance, WarheadType warh
     */
     if ((!IsOnFire || warhead == WARHEAD_FIRE) && warhead != WARHEAD_SA && !Class->IsImmune) {
 
-        res = ObjectClass::Take_Damage(damage, distance, warhead, source, forced);
+        res = ObjectClass::Take_Damage(damage, distance, warhead, source, forced, forced_death);
 
         if (damage && warhead == WARHEAD_FIRE) {
             Catch_Fire();

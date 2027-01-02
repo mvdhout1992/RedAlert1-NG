@@ -130,8 +130,12 @@ public:
     */
     virtual void Fire_Out(void);
     virtual bool Catch_Fire(void);
-    virtual ResultType
-    Take_Damage(int& damage, int distance, WarheadType warhead, TechnoClass* source, bool forced = false);
+    virtual ResultType Take_Damage(int& damage,
+                                   int distance,
+                                   WarheadType warhead,
+                                   TechnoClass* source,
+                                   bool forced = false,
+                                   bool forced_death = false);
 
     /*
     **	AI.

@@ -1680,7 +1680,12 @@ BulletClass* AircraftClass::Fire_At(TARGET target, int which)
  * HISTORY:                                                                                    *
  *   05/26/1995 JLB : Created.                                                                 *
  *=============================================================================================*/
-ResultType AircraftClass::Take_Damage(int& damage, int distance, WarheadType warhead, TechnoClass* source, bool forced)
+ResultType AircraftClass::Take_Damage(int& damage,
+                                      int distance,
+                                      WarheadType warhead,
+                                      TechnoClass* source,
+                                      bool forced,
+                                      bool forced_death)
 {
     assert(Aircraft.ID(this) == ID);
     assert(IsActive);
@@ -1697,7 +1702,7 @@ ResultType AircraftClass::Take_Damage(int& damage, int distance, WarheadType war
     /*
     **	Apply the damage to the aircraft.
     */
-    res = FootClass::Take_Damage(damage, distance, warhead, source, forced);
+    res = FootClass::Take_Damage(damage, distance, warhead, source, forced, forced_death);
 
     /*
     **	Special action is performed if the aircraft is killed -- the cargo is destroyed

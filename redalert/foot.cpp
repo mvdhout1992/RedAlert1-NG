@@ -1146,11 +1146,16 @@ bool FootClass::Unlimbo(COORDINATE coord, DirType dir)
  * HISTORY:                                                                                    *
  *   12/30/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
-ResultType FootClass::Take_Damage(int& damage, int distance, WarheadType warhead, TechnoClass* source, bool forced)
+ResultType FootClass::Take_Damage(int& damage,
+                                  int distance,
+                                  WarheadType warhead,
+                                  TechnoClass* source,
+                                  bool forced,
+                                  bool forced_death)
 {
     assert(IsActive);
 
-    ResultType result = TechnoClass::Take_Damage(damage, distance, warhead, source, forced);
+    ResultType result = TechnoClass::Take_Damage(damage, distance, warhead, source, forced, forced_death);
 
     if (result != RESULT_NONE && Team) {
 

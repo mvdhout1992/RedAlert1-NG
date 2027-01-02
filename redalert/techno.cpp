@@ -4099,7 +4099,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
      *   06/20/1995 JLB : Created.                                                                 *
      *=============================================================================================*/
     ResultType TechnoClass::Take_Damage(
-        int& damage, int distance, WarheadType warhead, TechnoClass* source, bool forced)
+        int& damage, int distance, WarheadType warhead, TechnoClass* source, bool forced, bool forced_death)
     {
         assert(IsActive);
 
@@ -4114,7 +4114,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
         }
 
         if (IronCurtainCountDown == 0) {
-            result = ObjectClass::Take_Damage(damage, distance, warhead, source, forced);
+            result = ObjectClass::Take_Damage(damage, distance, warhead, source, forced, forced_death);
         }
 
         switch (result) {

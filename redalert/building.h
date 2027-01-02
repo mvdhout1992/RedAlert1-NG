@@ -321,8 +321,12 @@ public:
     virtual void Death_Announcement(TechnoClass const* source = 0) const;
     virtual FireErrorType Can_Fire(TARGET, int which) const;
     virtual TARGET Greatest_Threat(ThreatType threat) const;
-    virtual ResultType
-    Take_Damage(int& damage, int distance, WarheadType warhead, TechnoClass* source = 0, bool forced = false);
+    virtual ResultType Take_Damage(int& damage,
+                                   int distance,
+                                   WarheadType warhead,
+                                   TechnoClass* source = 0,
+                                   bool forced = false,
+                                   bool forced_death = false);
     virtual bool Captured(HouseClass* newowner);
     void Update_Radar_Spied(void);
 
