@@ -1232,25 +1232,27 @@ bool DisplayClass::Scroll_Map(DirType facing, int& distance, bool really)
         return (false);
     FacingType crude = Dir_Facing(facing);
 
-    if (Coord_X(TacticalCoord) == Cell_To_Lepton(MapCellX) && crude != FACING_W) {
+    if (Coord_X(DesiredTacticalCoord) == Cell_To_Lepton(MapCellX) && crude != FACING_W) {
         if (crude == FACING_SW)
             facing = DIR_S;
         if (crude == FACING_NW)
             facing = DIR_N;
     }
-    if (Coord_Y(TacticalCoord) == Cell_To_Lepton(MapCellY) && crude != FACING_N) {
+    if (Coord_Y(DesiredTacticalCoord) == Cell_To_Lepton(MapCellY) && crude != FACING_N) {
         if (crude == FACING_NW)
             facing = DIR_W;
         if (crude == FACING_NE)
             facing = DIR_E;
     }
-    if (Coord_X(TacticalCoord) + TacLeptonWidth == Cell_To_Lepton(MapCellX + MapCellWidth) && crude != FACING_E) {
+    if (Coord_X(DesiredTacticalCoord) + TacLeptonWidth == Cell_To_Lepton(MapCellX + MapCellWidth)
+        && crude != FACING_E) {
         if (crude == FACING_NE)
             facing = DIR_N;
         if (crude == FACING_SE)
             facing = DIR_S;
     }
-    if (Coord_Y(TacticalCoord) + TacLeptonHeight == Cell_To_Lepton(MapCellY + MapCellHeight) && crude != FACING_S) {
+    if (Coord_Y(DesiredTacticalCoord) + TacLeptonHeight == Cell_To_Lepton(MapCellY + MapCellHeight)
+        && crude != FACING_S) {
         if (crude == FACING_SE)
             facing = DIR_E;
         if (crude == FACING_SW)
@@ -1258,9 +1260,10 @@ bool DisplayClass::Scroll_Map(DirType facing, int& distance, bool really)
     }
 
     /*
-    **	Determine the coordinate that it wants to scroll to.
+    **	Determine the coordinate that it wants to scroll to. The desired position is used as the
+    **	base rather than the displayed one, so that more than one scroll in a frame adds up.
     */
-    COORDINATE coord = Coord_Move(TacticalCoord, facing, distance);
+    COORDINATE coord = Coord_Move(DesiredTacticalCoord, facing, distance);
 
     /*
     **	Clip the new coordinate to the edges of the game world.
@@ -1284,13 +1287,13 @@ bool DisplayClass::Scroll_Map(DirType facing, int& distance, bool really)
     **	reflect the actual distance moved.
     */
     if (shifted) {
-        distance = Distance(TacticalCoord, coord);
+        distance = Distance(DesiredTacticalCoord, coord);
     }
 
     /*
     **	If the new coordinate is the same as the old, then no scrolling would occur.
     */
-    if (!distance || coord == TacticalCoord)
+    if (!distance || coord == DesiredTacticalCoord)
         return (false);
 
     /*
@@ -3376,10 +3379,17 @@ int DisplayClass::TacticalClass::Action(unsigned flags, KeyNumType& key)
         }
 
         /*
-        **	A right mouse button press cancels the current action or selection.
+        **	A right mouse button press cancels the current action or selection. When
+        **	right-button scroll coasting is on, the press is remembered instead and
+        **	handled when the button is released: a drag scrolls the map, a click cancels.
         */
         if (flags & RIGHTPRESS) {
-            Map.Mouse_Right_Press();
+            int const scroll_method = Options.Get_Scroll_Method();
+            if (scroll_method >= 0 && scroll_method <= 2) {
+                Map.Start_Scroll_Coast(Keyboard->MouseQX, Keyboard->MouseQY);
+            } else {
+                Map.Mouse_Right_Press();
+            }
         }
 
         /*

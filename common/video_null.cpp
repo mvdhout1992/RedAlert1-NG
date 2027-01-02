@@ -198,6 +198,10 @@ void Set_Video_Cursor_Clip(bool clipped)
 {
 }
 
+void Set_Video_Mouse(int, int)
+{
+}
+
 /***********************************************************************************************
  * SMC::SurfaceMonitorClass -- constructor for surface monitor class                           *
  *                                                                                             *

@@ -195,6 +195,19 @@ KeyZoomIn=75
 KeyZoomOut=78
 ```
 
+#### Right-button scrolling in VanillaRA
+
+Hold the right mouse button on the battlefield and drag to scroll the map. A plain right click still cancels the current action or clears the selection, as before. `ScrollMethod` in the `[Options]` section of `redalert.ini` chooses how the drag moves the map:
+
+| `ScrollMethod` | What a right-button drag does |
+| --- | --- |
+| `0` | _Scroll coasting_, the default from Yuri's Revenge. The map keeps moving away from where the button went down, faster the further the pointer is dragged. |
+| `1` | The map moves while the pointer moves, and the pointer is put back where the button went down. |
+| `2` | Like `1`, but the map moves the other way. |
+| other | Turns right-button dragging off. |
+
+`ScrollRate` slows every method down, and starting the drag near the edge of the battlefield moves faster. Scrolling works at every zoom level and keeps its speed on the screen while zooming. This was ported from Yuri's Revenge.
+
 #### Hotkeys from Yuri's Revenge in VanillaRA
 
 All keys of the original game stay the same. These are new:
