@@ -546,6 +546,8 @@ bool Load_Game(const char* file_name);
 bool Read_Object(void* ptr, int class_size, FileClass& file, bool has_vtable);
 bool Save_Game(int id, char const* descr, bool bargraph = false);
 bool Save_Game(const char* file_name, const char* descr);
+bool Save_Game_Memory_First(int id, char const* descr);
+bool Save_Game_Memory_First(const char* file_name, const char* descr);
 void Save_Snapshot(Pipe& dest);
 void Load_Snapshot(Straw& source);
 bool Write_Object(void* ptr, int class_size, FileClass& file);

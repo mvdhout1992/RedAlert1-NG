@@ -101,6 +101,7 @@ public:
     unsigned LowCpuUsageScroll : 1;    // With ScrollFix: slower scroll interval and larger steps?
     unsigned AutoSave : 1;             // Save the mission to the autosave slot every so often?
     int AutoSaveInterval;              // Seconds between autosaves.
+    unsigned AutoSaveMemory : 1;       // P027: capture autosaves in bounded memory, then write atomically?
     unsigned AutoScroll : 1;           // Does map autoscroll?
     unsigned IsScoreRepeat : 1;        // Score should repeat?
     unsigned IsScoreShuffle : 1;       // Score list should shuffle?

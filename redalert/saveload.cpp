@@ -61,6 +61,7 @@
 #include "planning.h"
 #include "trigger.h"
 #include "trigger-persistence.h"
+#include "classic-autosave-memory.h"
 #include "settings.h"
 #include "common/paths.h"
 #include <vector>
@@ -489,8 +490,64 @@ bool Save_Game(int id, char const* descr, bool)
 /*
 ** Version that takes file name. ST - 9/9/2019 11:10AM
 */
+/*
+**	P027 bounded memory sink used only by the opt-in memory-first autosave path.
+**	It accepts the same byte stream as FilePipe; the bytes are written atomically later.
+*/
+class Classic_MemoryPipe : public Pipe
+{
+public:
+    Classic_MemoryPipe(size_t limit)
+        : Data(NULL)
+        , Limit(limit)
+        , Len(0)
+        , Failed(false)
+    {
+        if (Limit > 0) {
+            Data = (unsigned char*)malloc(Limit);
+        }
+        if (Data == NULL) {
+            Failed = true;
+        }
+    }
+    virtual ~Classic_MemoryPipe(void)
+    {
+        free(Data);
+    }
+    virtual int Put(void const* source, int slen)
+    {
+        if (Failed || slen < 0) {
+            Failed = true;
+            return (0);
+        }
+        if (slen == 0) {
+            return (0);
+        }
+        if (!Classic_SaveMemory_Append(Data, Limit, &Len, source, (size_t)slen)) {
+            Failed = true;
+            return (0);
+        }
+        return (slen);
+    }
+    virtual int Flush(void)
+    {
+        return (0);
+    }
+    virtual int End(void)
+    {
+        return (0);
+    }
+
+    unsigned char* Data;
+    size_t Limit;
+    size_t Len;
+    bool Failed;
+};
+
+static bool Save_Game_Internal(const char* file_name, const char* descr, bool memory_first);
+
 bool NowSavingGame = false; // TEMP MBL: Need to discuss better solution with Steve
-bool Save_Game(const char* file_name, const char* descr)
+static bool Save_Game_Internal(const char* file_name, const char* descr, bool memory_first)
 {
     NowSavingGame = true; // TEMP MBL: Need to discuss better solution with Steve
 
@@ -512,42 +569,54 @@ bool Save_Game(const char* file_name, const char* descr)
     }
 
     /*
+    **	P027 opt-in memory-first autosave: capture the exact stream into a bounded
+    **	memory buffer. If it cannot be captured the normal save path is used instead.
+    */
+    Classic_MemoryPipe* mpipe = NULL;
+    if (memory_first) {
+        mpipe = new Classic_MemoryPipe(CLASSIC_AUTOSAVE_MEMORY_LIMIT);
+        if (mpipe == NULL || mpipe->Failed) {
+            delete mpipe;
+            return Save_Game_Internal(file_name, descr, false);
+        }
+    }
+    bool const use_memory = (mpipe != NULL);
+
+    /*
     **	Code everybody's pointers
     */
     Code_All_Pointers();
 
     /*
-    **	Open the file
+    **	Open the file (normal path) or use the bounded memory sink.
     */
-    CDFileClass file(file_name);
-
-    FilePipe fpipe(&file);
+    CDFileClass* file = NULL;
+    FilePipe* fpipe = NULL;
+    Pipe* out = mpipe;
+    if (!use_memory) {
+        file = new CDFileClass(file_name);
+        fpipe = new FilePipe(file);
+        out = fpipe;
+    }
 #ifdef REMASTER_BUILD
     /*
     ** Save the DLLs variables first, so we can do a version check in the DLL when we begin the load
     */
     if (RunningAsDLL) {
-        DLLSave(fpipe);
+        DLLSave(*out);
     }
 #endif
     /*
     **	Save the description, scenario #, and house
-    **	(scenario # & house are saved separately from the actual Scenario &
-    **	PlayerPtr globals for convenience; we can quickly find out which
-    **	house & scenario this save-game file is for by reading these values.
-    **	Also, PlayerPtr is stored in a coded form in Save_Misc_Values(),
-    **	which may or may not be a HousesType number; so, saving 'house'
-    **	here ensures we can always pull out the house for this file.)
     */
     char descr_buf[DESCRIP_MAX];
     memset(descr_buf, '\0', sizeof(descr_buf));
     sprintf(descr_buf, "%s\r\n", descr); // put CR-LF after text
-    // descr_buf[strlen(descr_buf) + 1] = 26;		// put CTRL-Z after NULL
-    fpipe.Put(descr_buf, DESCRIP_MAX);
+    out->Put(descr_buf, DESCRIP_MAX);
 
-    fpipe.Put(&scenario, sizeof(scenario));
+    out->Put(&scenario, sizeof(scenario));
 
-    fpipe.Put(&house, sizeof(house));
+    out->Put(&house, sizeof(house));
 
     /*
     **	Save the save-game version, for loading verification
@@ -556,15 +625,20 @@ bool Save_Game(const char* file_name, const char* descr)
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98
     version++;
 #endif
-    fpipe.Put(&version, sizeof(version));
+    out->Put(&version, sizeof(version));
 
-    int pos = file.Seek(0, SEEK_CUR);
+    int pos;
+    if (use_memory) {
+        pos = (int)mpipe->Len;
+    } else {
+        pos = file->Seek(0, SEEK_CUR);
+    }
 
     /*
     **	Store a dummy message digest.
     */
     char digest[20];
-    fpipe.Put(digest, sizeof(digest));
+    out->Put(digest, sizeof(digest));
 
     /*
     **	Dump the save game data to the file. The data is compressed
@@ -576,7 +650,7 @@ bool Save_Game(const char* file_name, const char* descr)
     LCWPipe pipe(LCWPipe::COMPRESS, SAVE_BLOCK_SIZE);
     bpipe.Key(&FastKey, BlowfishEngine::MAX_KEY_LENGTH);
 
-    sha.Put_To(fpipe);
+    sha.Put_To(*out);
     bpipe.Put_To(sha);
     pipe.Put_To(bpipe);
     if (is_skirmish) {
@@ -589,16 +663,41 @@ bool Save_Game(const char* file_name, const char* descr)
     **	the data image as it exists on the disk.
     */
     pipe.Flush();
-    file.Seek(pos, SEEK_SET);
-    sha.Result(digest);
-    fpipe.Put(digest, sizeof(digest));
-
-    pipe.End();
-    file.Close();
-
-    Decode_All_Pointers();
-
-    NowSavingGame = false; // TEMP MBL: Need to discuss better solution with Steve
+    if (use_memory) {
+        sha.Result(digest);
+        bool ok = !mpipe->Failed
+            && Classic_SaveMemory_Patch(mpipe->Data, mpipe->Limit, mpipe->Len, (size_t)pos, digest, sizeof(digest));
+        if (ok) {
+            pipe.End();
+        }
+        if (mpipe->Failed) {
+            ok = false;
+        }
+        if (!ok) {
+            delete mpipe;
+            Decode_All_Pointers();
+            NowSavingGame = false;
+            return Save_Game_Internal(file_name, descr, false);
+        }
+        std::string abs_path = P058_Absolute_Path(file_name);
+        bool wrote = Classic_SaveMemory_WriteAtomic(abs_path.c_str(), mpipe->Data, mpipe->Len, mpipe->Limit);
+        delete mpipe;
+        Decode_All_Pointers();
+        NowSavingGame = false;
+        if (!wrote) {
+            return (false);
+        }
+    } else {
+        file->Seek(pos, SEEK_SET);
+        sha.Result(digest);
+        out->Put(digest, sizeof(digest));
+        pipe.End();
+        file->Close();
+        delete fpipe;
+        delete file;
+        Decode_All_Pointers();
+        NowSavingGame = false; // TEMP MBL: Need to discuss better solution with Steve
+    }
 
     if (P058_Normal_Single_Player()) {
         std::string path = P058_Absolute_Path(file_name);
@@ -613,6 +712,27 @@ bool Save_Game(const char* file_name, const char* descr)
     }
 
     return (true);
+}
+
+bool Save_Game(const char* file_name, const char* descr)
+{
+    return Save_Game_Internal(file_name, descr, false);
+}
+
+bool Save_Game_Memory_First(const char* file_name, const char* descr)
+{
+    return Save_Game_Internal(file_name, descr, true);
+}
+
+bool Save_Game_Memory_First(int id, char const* descr)
+{
+    char name[_MAX_FNAME + _MAX_EXT];
+    if (id == -1) {
+        strcpy(name, NET_SAVE_FILE_NAME);
+    } else {
+        sprintf(name, "SAVEGAME.%03d", id);
+    }
+    return Save_Game_Memory_First(name, descr);
 }
 
 /***********************************************************************************************

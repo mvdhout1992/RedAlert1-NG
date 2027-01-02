@@ -186,14 +186,21 @@ missing work from a testing gap; where the reason is not recorded it is marked u
   shared `Frame` counter), slots 998-900, normal save format. It runs only in normal
   single-player missions, not playback or attract mode, and checks files in
   `Paths.User_Path()`.
-- **Remaining limitation:** the memory-first saving speed-up is not done, so an autosave
-  takes the normal saving path. Reason: not recorded (unknown).
+- **Memory-first (opt-in):** local `[Options] AutoSaveMemory=yes` (default no) makes
+  autosaves only capture the identical byte stream in a bounded 16 MiB memory buffer and
+  write it atomically via a temporary file; overflow falls back to the normal path and a
+  failed write leaves the existing save untouched. Manual saves, defaults, replays and
+  network games are unchanged. No measured speedup is claimed without before/after
+  profiling.
 - **Evidence:** interval clamping and frame conversion, the autosave file marker check and
   slot selection/reuse are pure helpers (`redalert/classic-autosave.h`) covered by
   `test_autosave` in `build/port-focused`: clamp 1..3600 seconds to 15..54000 frames,
   exact `Autosave (auto)\r\n` marker, rotation 998 down to 900, owned-slot reuse only while
-  the slot is still allowed, skipping user files and returning -1 when full. Saving still
-  takes the normal save path; no optimisation was done without profiling.
+  the slot is still allowed, skipping user files and returning -1 when full. Memory-first
+  helpers (bounded append/patch, temp path, atomic replace with failure leaving the old
+  file intact) are covered by `test_autosave` in `build/port-focused`. Manual saves and
+  default autosaves still take the normal `Save_Game` path; no speedup measured without
+  profiling.
 - **Manual gap:** an in-game autosave run checking `Paths.User_Path()` files and exclusion
   from playback/attract mode, plus profiling save pauses, still need a manual run.
 - **Next action/test:** test slot rotation 998-900, interval clamps, user-path files and

@@ -114,6 +114,7 @@ OptionsClass::OptionsClass(void)
     , LowCpuUsageScroll(false)
     , AutoSave(false)
     , AutoSaveInterval(30)
+    , AutoSaveMemory(false)
     , AutoScroll(true)
     , IsScoreRepeat(false)
     , IsScoreShuffle(false)
@@ -613,6 +614,7 @@ void OptionsClass::Load_Settings(void)
     if (AutoSaveInterval > 3600) {
         AutoSaveInterval = 3600;
     }
+    AutoSaveMemory = ini.Get_Bool(OPTIONS, "AutoSaveMemory", AutoSaveMemory);
     AutoScroll = ini.Get_Bool(OPTIONS, "AutoScroll", AutoScroll);
     Set_Repeat(ini.Get_Bool(OPTIONS, "IsScoreRepeat", IsScoreRepeat));
     Set_Shuffle(ini.Get_Bool(OPTIONS, "IsScoreShuffle", IsScoreShuffle));
@@ -897,6 +899,7 @@ void OptionsClass::Save_Settings(void)
     if (LowCpuUsageScroll) ini.Put_Bool(OPTIONS, "LowCpuUsageScroll", LowCpuUsageScroll);
     ini.Put_Bool(OPTIONS, "AutoSave", AutoSave);
     ini.Put_Int(OPTIONS, "AutoSaveInterval", AutoSaveInterval);
+    if (AutoSaveMemory) ini.Put_Bool(OPTIONS, "AutoSaveMemory", AutoSaveMemory);
     ini.Put_Bool(OPTIONS, "AutoScroll", AutoScroll);
     ini.Put_Bool(OPTIONS, "IsScoreRepeat", IsScoreRepeat);
     ini.Put_Bool(OPTIONS, "IsScoreShuffle", IsScoreShuffle);

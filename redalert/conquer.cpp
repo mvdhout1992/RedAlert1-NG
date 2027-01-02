@@ -500,7 +500,11 @@ static void Auto_Save(void)
 {
     int id = Autosave_Slot();
     if (id >= 0) {
-        Save_Game(id, AUTOSAVE_DESCR);
+        if (Options.AutoSaveMemory) {
+            Save_Game_Memory_First(id, AUTOSAVE_DESCR);
+        } else {
+            Save_Game(id, AUTOSAVE_DESCR);
+        }
     }
 }
 

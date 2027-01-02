@@ -13,7 +13,7 @@ changes were checked by reading the code, by focused source checks and by `git d
 | ID | Feature | Status |
 | --- | --- | --- |
 | P019 | Oil Pump income and capture bonus | Implemented, optional, default off |
-| P027 | Autosave | Implemented (autosave part); memory-first saving not done |
+| P027 | Autosave | Implemented (autosave part); opt-in memory-first saving for autosaves |
 | P031 | Right-button drag scrolling | Implemented as drag-to-scroll and opt-in coasting, default off; `ScrollMethod` modes not done |
 | P035 | Income from buildings (`ProvidesCredits`) | Implemented, optional per building type, default off |
 | P050 | Long settings lines (up to 1,024 characters) | Implemented |
@@ -88,6 +88,7 @@ Local option in `redalert.ini`:
 [Options]
 AutoSave=no
 AutoSaveInterval=30
+AutoSaveMemory=no
 ```
 
 When `AutoSave=yes`, a single-player mission is saved every `AutoSaveInterval` seconds
@@ -114,8 +115,7 @@ changed the file, it is no longer taken as the autosave's and the autosave claim
 usable slot. The claimed slot is forgotten when the mission ends. If no slot is usable,
 the autosave is skipped silently. Default is off, so classic behaviour is unchanged.
 
-Limitation (partial): the "writing to memory first" speed-up of the original patch is not
-implemented; autosave writes through the normal `Save_Game` path. No save layout changes.
+Opt-in memory-first autosave: local `AutoSaveMemory=yes` (default no) makes only autosaves capture the identical save byte stream in a bounded 16 MiB memory buffer (`classic-autosave-memory.h`, `Classic_MemoryPipe` in `saveload.cpp`) and write it to a temporary file next to the save before atomically replacing the target. If the buffer cannot be allocated or overflows, the save falls back to the normal direct path before touching the target. If the atomic write fails, the temporary file is removed and the existing save is left untouched; no truncation. Manual saves, quick saves, network games, replays and the default `AutoSaveMemory=no` path are unchanged and write the same bytes through `Save_Game`. P058 `.TGD` persistence still binds to the final on-disk save bytes and runs unchanged after the atomic replace. No save layout, replay or network change. No speedup is claimed without before/after profiling.
 
 ### P031 Right-button drag scrolling
 
@@ -179,7 +179,7 @@ JUNGLE, BARREN, CAVE) were already in the tree.
 - `redalert/rules.h`, `redalert/rules.cpp` — `RulesClass::ExtrasOptions ExtrasPorts`, read in `General`.
 - `redalert/building.cpp` — building income payout, capture startup bonus, Oil Pump capture (reads `Rule.ExtrasPorts.Buildings[]`; `type.h`/`bdata.cpp` untouched).
 - `redalert/infantry.cpp` — engineer capture cursor and at-any-strength capture of passive Oil Pumps when `OilPumps=yes`.
-- `redalert/options.h`, `redalert/options.cpp` — `RightDragScroll`, `AutoSave`, `AutoSaveInterval` in `redalert.ini` (`OptionsClass` is local settings only, never saved in a save game).
+- `redalert/options.h`, `redalert/options.cpp` — `RightDragScroll`, `AutoSave`, `AutoSaveInterval`, `AutoSaveMemory` in `redalert.ini` (`OptionsClass` is local settings only, never saved in a save game).
 - `redalert/display.cpp` — right-drag scrolling with file-static state (`display.h` untouched).
 - `redalert/defines.h`, `redalert/conquer.cpp` — `SDLG_AUTO_SAVE`, autosave slots 900..998, `Auto_Save()`, `Auto_Save_Reset()`.
 - `redalert/defines.h`, `redalert/const.cpp` — `Custom1`..`Custom4` theaters.
