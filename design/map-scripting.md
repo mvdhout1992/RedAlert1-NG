@@ -1174,6 +1174,10 @@ runtime with save/multiplayer proof, then breadth, then tooling. No phase
 requires a scripting language, and every phase has a test that proves a legacy
 map without `[MS2]` is unaffected.
 
+Reviewable gates with stable IDs, dependencies, deliverables and reproducible
+review checks are tracked in [map-scripting-milestones.md](map-scripting-milestones.md);
+each gate stops for explicit user approval before the next one starts.
+
 ### 2.15 Follow-on design documents (MS2 v2, proposed)
 
 The seven sibling documents below specify the proposed MS2 v2 follow-on. They
