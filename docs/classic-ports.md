@@ -35,7 +35,7 @@ Rules options live in `RulesClass` nested option structs, are read with the curr
 | P004 Processor use and scrolling | partial | Frame limiter plus opt-in local `[Options]` keys (default no): `LimitCpuUsage` sleeps 1 ms per idle pass of the `Sync_Delay` loop; `ScrollFix` runs the edge scroll at most every 5 ms (50 ms with `LowCpuUsageScroll`), and with both the scroll step is `(_rate[rate]+8)*3`, capped at 500. `Sync_Delay` is the only idle delay loop in this port (menus already block in `Frame_Limiter`), so the other dialog loops of `limit_cpu_usage.asm` have no separate switch. |
 | P005 Trigger index crash | implemented | Both trigger loops exit on a negative index; destructor correction unchanged. |
 | P006 Network encryption | not applicable | Intentionally excluded in the report: existing CnCNet clients do not need encryption. Historical note preserved. |
-| P007 spawn.ini options | partial | `[Settings] SouthAdvantageFix=yes` in live `spawn.ini` or the replay spawner sets `RangeInEveryDirection` only when the key is present and is cleared or restored outside the match; `TechCenterBugFix` is an accepted permanent gap: ra-patches only reads and saves it (`src/spawn.asm:1230`, `src/loading.asm`, `src/ext/savegame_support.asm`), its commented include `src/todo/main.asm:105` names a missing `src/tech_center_bug_fix.asm`, and no reference code uses the flag. |
+| P007 spawn.ini options | partial | `[General] TechcenterBugFix=yes` is canonical, with `[General] UseLiveBuildingPrerequisites` kept as an alias (canonical precedence); rules/maps only, default off. `[Settings] SouthAdvantageFix=yes` in live `spawn.ini` or the replay spawner sets `RangeInEveryDirection` only when the key is present and is cleared or restored outside the match; `[Settings] TechCenterBugFix` is an accepted permanent gap: ra-patches only reads and saves it (`src/spawn.asm:1230`, `src/loading.asm`, `src/ext/savegame_support.asm`), its commented include `src/todo/main.asm:105` names a missing `src/tech_center_bug_fix.asm`, and no reference code uses the flag. The rules key is not saved in save games or replays. |
 | P012 Greece, Spain, Turkey | implemented | Opt-in `[MultiplayerDefaults] ExtendedCountries=yes`; default lists the original countries. |
 | P013 Aftermath notice | implemented | Opt-in `[MultiplayerDefaults] ShowAftermathStatus=yes`; host LAN lobby only, not the join dialog. |
 | P025 Diagnostic log | implemented | Local `[Options] DiagnosticLog=yes` in `redalert.ini` (default no); writes startup stages, scenario basename and Windows crash offset/module basename to `RA_DIAG.LOG` in the user folder. |
@@ -243,16 +243,17 @@ Not all options or paths were exercised. Untested here: gameplay effects and tog
 
 ## Live building prerequisites
 
-`UseLiveBuildingPrerequisites=yes` in the `[General]` section of the rules makes
-`HouseClass::Can_Build` derive its prerequisite mask for the current call from the
-house's active owned buildings that are placed (not in limbo), alive and not being sold.
+`TechcenterBugFix=yes` in the `[General]` section of the rules is the canonical P007
+spelling; `UseLiveBuildingPrerequisites=yes` is kept as an alias, and the canonical key
+wins if both are present. Either makes `HouseClass::Can_Build` derive its prerequisite
+mask for the current call from the house's active owned buildings that are placed (not
+in limbo), alive and not being sold.
 It does not alter the sticky `BScan`/`ActiveBScan` fields. Losing, selling, capturing or
 reacquiring a building therefore updates build availability immediately, and the sidebar
 recalculates and rechecks `Can_Build` when a building is added or removed. Duplicate
 buildings still count only once in the prerequisite mask. The default is off, so classic
 games, save games, replays and network games keep the original behaviour unless every
-player enables the option. The setting is a rules-file option and is not stored in save
-games or replay streams; changing it during a saved game may not reproduce the original
-build list.
+player enables the option. The rules key itself is not stored in save games or replay
+streams; changing it during a saved game may not reproduce the original build list.
 
 Map resize example: action 46 with packed decimal `Data.Value`; `46,0,0,505939978` resizes the playable view to x=10, y=8, width=40, height=30.

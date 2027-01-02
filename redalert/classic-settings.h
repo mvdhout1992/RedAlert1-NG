@@ -24,6 +24,19 @@ inline bool Classic_Expansion_Enabled(INIClass const& ini, char const* entry, ch
     return defvalue;
 }
 
+// P007: TechcenterBugFix is the canonical spelling; UseLiveBuildingPrerequisites is
+// kept as an alias. The canonical key takes precedence when both are present.
+inline bool Classic_Techcenter_Bug_Fix(INIClass const& ini, char const* general_section, bool defvalue)
+{
+    if (ini.Is_Present(general_section, "TechcenterBugFix")) {
+        return ini.Get_Bool(general_section, "TechcenterBugFix", defvalue);
+    }
+    if (ini.Is_Present(general_section, "UseLiveBuildingPrerequisites")) {
+        return ini.Get_Bool(general_section, "UseLiveBuildingPrerequisites", defvalue);
+    }
+    return defvalue;
+}
+
 // P007: SouthAdvantageFix is tri-state: absent leaves ranges untouched.
 inline bool Classic_South_Advantage_Fix(INIClass const& ini, char const* settings_section, bool& present)
 {

@@ -207,6 +207,18 @@ int main()
         Check(Classic_Expansion_Enabled(ini, "CounterstrikeEnabled", "Expansions", "Options", true), false, "cs expansions false wins");
         Check(Classic_Expansion_Enabled(ini, "AftermathEnabled", "Expansions", "Options", true), false, "am expansions false wins");
     }
+    // P007: TechcenterBugFix canonical, alias fallback, canonical precedence.
+    {
+        INIClass ini;
+        Check(Classic_Techcenter_Bug_Fix(ini, "General", false), false, "tech default off");
+        ini.Put_Bool("General", "UseLiveBuildingPrerequisites", true);
+        Check(Classic_Techcenter_Bug_Fix(ini, "General", false), true, "tech alias fallback");
+        ini.Put_Bool("General", "TechcenterBugFix", false);
+        Check(Classic_Techcenter_Bug_Fix(ini, "General", true), false, "tech canonical false wins");
+        ini.Put_Bool("General", "UseLiveBuildingPrerequisites", false);
+        ini.Put_Bool("General", "TechcenterBugFix", true);
+        Check(Classic_Techcenter_Bug_Fix(ini, "General", false), true, "tech canonical true wins");
+    }
     // P007: SouthAdvantageFix tri-state.
     {
         INIClass ini;

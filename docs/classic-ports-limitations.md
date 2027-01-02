@@ -105,25 +105,26 @@ check above was rerun for it.
 
 ### P007 - spawn.ini options (partial)
 
-- **Live building prerequisites (opt-in):** `[General] UseLiveBuildingPrerequisites=yes`
-  derives prerequisite flags locally in `HouseClass::Can_Build` from active, owned,
-  placed, non-selling buildings; sticky `BScan`/`ActiveBScan` remain classic and the default
-  is off. Sidebar recalculation checks `Can_Build` when a tracked building is added or removed.
-  The key is read from the rules `[General]` section and is not saved in save games or
-  replays, so mixed or mid-game changes can differ from the original build list.
-
-
+- **Live building prerequisites (opt-in):** `[General] TechcenterBugFix=yes` is canonical and
+  `[General] UseLiveBuildingPrerequisites=yes` remains an alias (canonical precedence) in
+  `Classic_Techcenter_Bug_Fix`; either derives prerequisite flags locally in
+  `HouseClass::Can_Build` from active, owned, placed, non-selling buildings. Sticky
+  `BScan`/`ActiveBScan` remain classic and the default is off. Sidebar recalculation checks
+  `Can_Build` when a tracked building is added or removed. It applies to shared rules and
+  maps in single-player and multiplayer and leaves classic defaults unchanged.
 - **Support and defaults:** `[Settings] SouthAdvantageFix=yes` in a live `spawn.ini` or the
   replay spawner sets `RangeInEveryDirection` only when the key is present, and the value
   is cleared or restored outside the match. Classic absence leaves ranges unchanged.
-- **Remaining limitation:** `TechCenterBugFix` remains unimplemented. ra-patches only reads
-  and saves it; its commented include names a missing `src/tech_center_bug_fix.asm` and no
-  reference code uses the flag. Reason: no reference behaviour to port, accepted as a
-  permanent gap.
-- **Tests:** `tests/classicsettings.cpp` covers `SouthAdvantageFix` absent, present `no`
-  and present `yes` through the shared helper used by the spawner. Applying and restoring
-  the value in live and replay spawner paths remains a testing gap. Keep
-  `TechCenterBugFix` documented as unsupported. See [ports-network.md](ports-network.md).
+- **Remaining limitation:** the rules key itself is not saved in save games or replays, so
+  mixed or mid-game changes can differ from the original build list. `[Settings]
+  TechcenterBugFix` in `spawn.ini` remains unimplemented: ra-patches only reads and saves it
+  (`src/spawn.asm:1230`, `src/loading.asm`, `src/ext/savegame_support.asm`), its commented
+  include `src/todo/main.asm:105` names a missing `src/tech_center_bug_fix.asm`, and no
+  reference code uses the flag. Reason: no reference behaviour to port.
+- **Tests:** `tests/classicsettings.cpp` covers `TechcenterBugFix` canonical/alias precedence
+  and `SouthAdvantageFix` absent, present `no` and present `yes` through the shared helper
+  used by the spawner. Applying and restoring the value in live and replay spawner paths
+  remains a testing gap. See [ports-network.md](ports-network.md).
 
 
 ### P080 - `[MultiplayerDefaults]` (partial)
@@ -249,8 +250,13 @@ check above was rerun for it.
   wins. House IDs are the scenario house numbers (0-based, as stored in `HouseClass::ID`).
 - **Remaining limitation:** these are not two additional independent colors. Color numbers,
   `PCOLOR_COUNT`, remap fields, lobby player messages and replay player blocks all assume
-  the existing eight-color numbering and 16-player wire format, so 18 simultaneous colors
-  were not implemented. Reason: avoid breaking compatibility.
+  the existing color numbering and 16-player wire format, so 18 simultaneous colors
+  were not implemented. Reason: avoid breaking compatibility. Source evidence:
+  `redalert/defines.h` defines `MAX_PLAYERS 16` (8 with `REMASTER_BUILD`) and the
+  non-Remaster `PlayerColorType` enum has 8 base palette colors (`PCOLOR_GOLD`..`PCOLOR_BROWN`)
+  plus extra `PCOLOR_WHITE`/`PCOLOR_BRIGHT_GREEN` slots, with `PCOLOR_COUNT` 19 (11 in
+  Remaster); P084 remaps the existing White/Bright Green slots rather than adding color
+  numbers to that enum or to player messages.
 - **Render paths that change:** only `HouseClass::Remap_Table` for the matching local
   house returns the replacement table (`Local_Extra_Color_Remap` in `init.cpp`, built from
   the same `PALETTE.CPS` row-0 source pixels and `TrueGrayRamp`/`DirtyGreenRamp` tables as
