@@ -149,6 +149,41 @@ The game saves this setting, so a `redalert.ini` from an older version still has
 
 The sidebar gets more rows on a higher screen if the art for it is present, for example in the `EXPAND3.MIX` of the CnCNet version. Like that version, VanillaRA loads `EXPAND3.MIX` to `EXPAND9.MIX`, `MOVIES-1.MIX` to `MOVIES-10.MIX`, `MOVIES-TLF.MIX`, `CAMPAIGN.MIX`, `AFTERMATH.MIX` and `COUNTERSTRIKE.MIX` when they exist.
 
+#### Extra theaters in VanillaRA
+
+VanillaRA has the five extra theaters of the CnCNet patches, in the same order and with the same names and files: winter, desert, jungle, barren and cave. Their data files are `WINTER.MIX`, `DESERT.MIX`, `JUNGLE.MIX`, `BARREN.MIX` and `CAVE.MIX`. A map can use any theater that has its data file, and the game refuses a map when the file of its theater is missing. A template or terrain object can be used in every theater that has artwork for it.
+
+#### Media files and options in VanillaRA
+
+The following settings in the `[Options]` section of `redalert.ini` come from the CnCNet version. All files are optional and are only used when they exist.
+
+- `UseSmallInfantry=yes` loads `SMALLINFANTRY.MIX`, which replaces the infantry artwork with smaller sprites.
+- `UseBetaTeslaTank=yes`, `UseBetaDestroyer=yes`, `UseBetaCruiser=yes`, `UseBetaSubmarine=yes` and `UseBetaGunboat=yes` load `BETATESLATANK.MIX`, `BETADESTROYER.MIX`, `BETACRUISER.MIX`, `BETASUBMARINE.MIX` and `BETAGUNBOAT.MIX`, which replace the artwork of those units with their beta versions.
+- `UseDOSInterfaceMod=yes` loads `DOSINTERFACEMOD.MIX`, which replaces parts of the interface with the DOS version.
+- `PlayEnglishIntro=no` skips the startup movie, also when the game is not started with `-NOINTRO`.
+- `ShowAllMusic=no` only plays the songs of the side and the mission, instead of all available songs. The menu and score screen music is never part of the playlist.
+- `GameLanguage` selects a language pack, which replaces the text of the game: 1 is no language pack (the default), 2 is `GERMANLANGUAGEPACK.MIX`, 3 is `GERMANCENSOREDLANGUAGEPACK.MIX`, 4 is `GERMANUNCENSOREDLANGUAGEPACK.MIX`, 5 is `FRENCHLANGUAGEPACK.MIX`, 6 is `SPANISHLANGUAGEPACK.MIX` and 7 is `RUSSIANLANGUAGEPACK.MIX`.
+
+`MUSIC.INI` adds songs to the playlist. It has the sections `[Filenames]`, `[Fullnames]` and `[Tracklength]`, with the same number for each song, starting at 1:
+
+```ini
+[Filenames]
+1=MYSONG.AUD
+2=OTHERSONG
+
+[Fullnames]
+1=My Song
+2=Other Song
+
+[Tracklength]
+1=180
+2=240
+```
+
+The file name is the name of the `.AUD` file, with or without the extension. The full name is shown as the title, and the track length in seconds shows how long the song is. The songs come after the original ones, and every house can play them. A song that is missing from the game data is skipped.
+
+`OOS-FIX.MIX` is loaded and cached when it exists, as are `SPEECH.MIX` and `SCORES.MIX`, so that reading them during a game doesn't make it stutter. `SPAWN1.MIX` is only loaded when the game is started by a client with `-SPAWN`.
+
 #### Games with 16 players in VanillaRA
 
 Skirmish and network games can have up to 16 players, including computer players. Everybody in a network game needs a version that supports this, also in games with fewer players. The Remastered build still has the limit of eight players.

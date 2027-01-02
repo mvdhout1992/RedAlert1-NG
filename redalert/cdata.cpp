@@ -1091,10 +1091,18 @@ short const* TemplateTypeClass::Occupy_List(bool) const
     static short _occupy[13 * 8 + 5];
     short* ptr;
 
+    ptr = &_occupy[0];
+
+    /*
+    **	A theater doesn't have the artwork of every template.
+    */
     IconsetClass const* iconset = (IconsetClass const*)Get_Image_Data();
+    if (iconset == NULL) {
+        *ptr = REFRESH_EOL;
+        return ((short const*)&_occupy[0]);
+    }
     unsigned char const* map = iconset->Map_Data();
 
-    ptr = &_occupy[0];
     for (int index = 0; index < Width * Height; index++) {
         if (*map++ != 0xFF) {
             *ptr++ = (index % Width) + ((index / Width) * MAP_CELL_W);
@@ -1131,14 +1139,11 @@ void TemplateTypeClass::Init(TheaterType theater)
     for (TemplateType index = TEMPLATE_FIRST; index < TEMPLATE_COUNT; index++) {
         TemplateTypeClass const& tplate = As_Reference(index);
 
-        ((void const*&)tplate.ImageData) = NULL;
-        if (tplate.Theater & (1 << theater)) {
-            _makepath(fullname, NULL, NULL, tplate.IniName, Theaters[theater].Suffix);
-            ptr = MFCD::Retrieve(fullname);
-            ((void const*&)tplate.ImageData) = ptr;
-            ((unsigned char&)tplate.Width) = Get_IconSet_MapWidth(ptr);
-            ((unsigned char&)tplate.Height) = Get_IconSet_MapHeight(ptr);
-        }
+        _makepath(fullname, NULL, NULL, tplate.IniName, Theaters[theater].Suffix);
+        ptr = MFCD::Retrieve(fullname);
+        ((void const*&)tplate.ImageData) = ptr;
+        ((unsigned char&)tplate.Width) = Get_IconSet_MapWidth(ptr);
+        ((unsigned char&)tplate.Height) = Get_IconSet_MapHeight(ptr);
     }
 }
 

@@ -2279,6 +2279,20 @@ bool Read_Scenario_INI(char* fname, bool)
     GlyphX_Debug_Print(file);
 
     /*
+    ** The files of the theaters from the CnCNet patches don't come with the game, so the map can need one
+    ** that isn't there.
+    */
+    TheaterType theater = ini.Get_TheaterType("Map", "Theater", THEATER_TEMPERATE);
+    if (theater != THEATER_NONE) {
+        char mixname[_MAX_FNAME + _MAX_EXT];
+        sprintf(mixname, "%s.MIX", Theaters[theater].Root);
+        if (!CCFileClass(mixname).Is_Available()) {
+            DBG_ERROR("The map %s needs %s, which is missing", fname, mixname);
+            return (false);
+        }
+    }
+
+    /*
     ** If the scenario digest is wrong then the return code will be a 2.
     */
     if (result == 2) {

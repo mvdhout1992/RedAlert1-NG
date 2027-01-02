@@ -416,13 +416,13 @@ void DisplayClass::Init_Theater(TheaterType theater)
 
     Conquer_Build_Translucent_Table(GamePalette, &UShadowColsAir[0], USHADOW_COL_COUNT, UnitShadowAir);
     memcpy(&UnitShadowAir[256], ColorRemaps[PCOLOR_GOLD].RemapTable, sizeof(ColorRemaps[PCOLOR_GOLD].RemapTable));
-    if (theater == THEATER_SNOW) {
+    if (Theaters[theater].IsLightShadow) {
         Conquer_Build_Translucent_Table(GamePalette, &UShadowColsSnow[0], USHADOW_COL_COUNT, UnitShadow);
     } else {
         Conquer_Build_Translucent_Table(GamePalette, &UShadowCols[0], USHADOW_COL_COUNT, UnitShadow);
     }
 
-    if (theater == THEATER_SNOW) {
+    if (Theaters[theater].IsLightShadow) {
         Conquer_Build_Fading_Table(GamePalette, FadingShade, BLACK, 75);
     } else {
         Conquer_Build_Fading_Table(GamePalette, FadingShade, BLACK, 130);

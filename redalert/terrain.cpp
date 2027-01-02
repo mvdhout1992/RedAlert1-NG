@@ -552,17 +552,13 @@ void TerrainClass::Debug_Dump(MonoClass* mono) const
  *                                                                                             *
  * HISTORY:                                                                                    *
  *   11/02/1994 JLB : Created.                                                                 *
- *   11/16/1994 JLB : Checks for theater legality.                                             *
  *=============================================================================================*/
 bool TerrainClass::Unlimbo(COORDINATE coord, DirType dir)
 {
     assert(Terrains.ID(this) == ID);
     assert(IsActive);
 
-    if (Class->Theater & (1 << Scen.Theater)) {
-        return (ObjectClass::Unlimbo(coord, dir));
-    }
-    return (false);
+    return (ObjectClass::Unlimbo(coord, dir));
 }
 
 /***********************************************************************************************

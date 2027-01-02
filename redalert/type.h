@@ -1613,9 +1613,8 @@ public:
     COORDINATE CenterBase;
 
     /*
-    **	This is the bitfield control that tells which theater this terrain object is
-    **	valid for. If the bit (1 << TheaterType) is true, then this terrain object
-    **	is allowed.
+    **	This is the bitfield control that tells which of the original theaters this terrain
+    **	object was made for. The game doesn't check it: a terrain object can be in any theater.
     */
     int Theater;
 
@@ -1681,9 +1680,9 @@ public:
     TemplateType Type;
 
     /*
-    **	A bitfield container that indicates which theaters this template is allowed
-    **	in. A bit set in the (1<<TheaterType) position indicates the template is legal
-    **	in that particular theater.
+    **	A bitfield container that indicates which of the original theaters this template was
+    **	made for. The game doesn't check it: a template can be used in every theater that has
+    **	artwork for it.
     */
     unsigned char Theater;
 

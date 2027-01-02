@@ -50,6 +50,20 @@ public:
         bool FastAftermathBuild; // Red Alert: full multiple factory bonus with Aftermath units, offline only?
         int LagWarningTime;      // Red Alert: how soon to name the player who causes lag, 120 is at once.
         int LagWarningDuration;  // Red Alert: shortest time to show that name in milliseconds, 0 to turn it off.
+        bool PlayEnglishIntro;   // Red Alert: play the startup movie?
+        bool ShowAllMusic;       // Red Alert: play all songs, whatever the side or the mission?
+        int GameLanguage;        // Red Alert: number of the language pack to load, 1 for none.
+
+        /*
+        ** Red Alert: replace artwork with that of an optional data file.
+        */
+        bool UseSmallInfantry;
+        bool UseBetaTeslaTank;
+        bool UseBetaDestroyer;
+        bool UseBetaCruiser;
+        bool UseBetaSubmarine;
+        bool UseBetaGunboat;
+        bool UseDOSInterfaceMod;
     } Options;
 
     /*

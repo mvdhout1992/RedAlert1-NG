@@ -167,7 +167,7 @@ int CellClass::Cell_Color(bool override) const
     if (override) {
         return (TBLACK);
     }
-    if (LastTheater == THEATER_SNOW) {
+    if (LastTheater != THEATER_NONE && Theaters[LastTheater].IsSnowRadar) {
         return (::SnowColor[Land_Type()]);
     } else {
         return (::GroundColor[Land_Type()]);
@@ -545,10 +545,10 @@ void CellClass::Recalc_Attributes(void)
     assert((unsigned)Cell_Number() <= MAP_CELL_TOTAL);
 
     /*
-    **	Special override for interior terrain set so that a non-template or a clear template
+    **	Special override for theaters such as the interior one, so that a non-template or a clear template
     **	is equivalent to impassable rock.
     */
-    if (LastTheater == THEATER_INTERIOR) {
+    if (LastTheater != THEATER_NONE && Theaters[LastTheater].IsClearRock) {
         if (TType == TEMPLATE_NONE || TType == TEMPLATE_CLEAR1) {
             Land = LAND_ROCK;
             return;

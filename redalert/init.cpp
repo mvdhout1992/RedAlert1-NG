@@ -312,7 +312,7 @@ bool Init_Game(int, char*[])
     if (!Special.IsFromInstall) {
         VisiblePage.Clear();
         //		Mono_Printf("Playing Intro\n");
-        if (!Spawner.IsActive && !Settings.Startup.NoIntro) {
+        if (!Spawner.IsActive && !Settings.Startup.NoIntro && Settings.Options.PlayEnglishIntro) {
             Play_Intro();
         }
         memset(CurrentPalette, 0x01, 768);
@@ -2552,6 +2552,21 @@ static void Init_CDROM_Access(void)
     RequiredCD = Force_CD_Available(-1) ? -1 : -2;
 }
 
+#ifndef REMASTER_BUILD
+/*
+**	Loads a data file that doesn't have to exist.
+*/
+static void Load_Extra_Mixfile(char const* name, bool is_cached = true)
+{
+    if (CCFileClass(name).Is_Available()) {
+        new MFCD(name, &FastKey);
+        if (is_cached) {
+            MFCD::Cache(name);
+        }
+    }
+}
+#endif
+
 /***********************************************************************************************
  * Init_Bootstrap_Mixfiles -- Registers and caches any mixfiles needed for bootstrapping.      *
  *                                                                                             *
@@ -2581,6 +2596,20 @@ static void Init_Bootstrap_Mixfiles(void)
 
 #ifndef REMASTER_BUILD
     /*
+    **	The language pack replaces files of all others.
+    */
+    static char const* const _languagepacks[] = {"GERMANLANGUAGEPACK.MIX",
+                                                 "GERMANCENSOREDLANGUAGEPACK.MIX",
+                                                 "GERMANUNCENSOREDLANGUAGEPACK.MIX",
+                                                 "FRENCHLANGUAGEPACK.MIX",
+                                                 "SPANISHLANGUAGEPACK.MIX",
+                                                 "RUSSIANLANGUAGEPACK.MIX"};
+    int language = Settings.Options.GameLanguage - 2;
+    if (language >= 0 && language < ARRAY_SIZE(_languagepacks)) {
+        Load_Extra_Mixfile(_languagepacks[language]);
+    }
+
+    /*
     **	Extra data files used by the CnCNet version of the game, in the same order. The first file that
     **	has some data takes precedence over later ones, so these come before the original files.
     */
@@ -2589,20 +2618,15 @@ static void Init_Bootstrap_Mixfiles(void)
         char const* Name;
         bool IsCached;
     } const _extrafiles[] = {
-        {"CAMPAIGN.MIX", true},   {"AFTERMATH.MIX", true}, {"COUNTERSTRIKE.MIX", true}, {"MOVIES-TLF.MIX", false},
-        {"MOVIES-10.MIX", false}, {"MOVIES-9.MIX", false}, {"MOVIES-8.MIX", false},     {"MOVIES-7.MIX", false},
-        {"MOVIES-6.MIX", false},  {"MOVIES-5.MIX", false}, {"MOVIES-4.MIX", false},     {"MOVIES-3.MIX", false},
-        {"MOVIES-2.MIX", false},  {"MOVIES-1.MIX", false}, {"EXPAND9.MIX", true},       {"EXPAND8.MIX", true},
-        {"EXPAND7.MIX", true},    {"EXPAND6.MIX", true},   {"EXPAND5.MIX", true},       {"EXPAND4.MIX", true},
-        {"EXPAND3.MIX", true},
+        {"CAMPAIGN.MIX", true},  {"AFTERMATH.MIX", true},  {"COUNTERSTRIKE.MIX", true}, {"MOVIES-TLF.MIX", false},
+        {"OOS-FIX.MIX", true},   {"MOVIES-10.MIX", false}, {"MOVIES-9.MIX", false},     {"MOVIES-8.MIX", false},
+        {"MOVIES-7.MIX", false}, {"MOVIES-6.MIX", false},  {"MOVIES-5.MIX", false},     {"MOVIES-4.MIX", false},
+        {"MOVIES-3.MIX", false}, {"MOVIES-2.MIX", false},  {"MOVIES-1.MIX", false},     {"EXPAND9.MIX", true},
+        {"EXPAND8.MIX", true},   {"EXPAND7.MIX", true},    {"EXPAND6.MIX", true},       {"EXPAND5.MIX", true},
+        {"EXPAND4.MIX", true},   {"EXPAND3.MIX", true},
     };
     for (auto const& extra : _extrafiles) {
-        if (CCFileClass(extra.Name).Is_Available()) {
-            new MFCD(extra.Name, &FastKey);
-            if (extra.IsCached) {
-                MFCD::Cache(extra.Name);
-            }
-        }
+        Load_Extra_Mixfile(extra.Name, extra.IsCached);
     }
 #endif
 
@@ -2649,6 +2673,31 @@ static void Init_Bootstrap_Mixfiles(void)
 #endif
 
     new MFCD("REDALERT.MIX", &FastKey);
+
+#ifndef REMASTER_BUILD
+    /*
+    **	Optional artwork, and the data that only a game started by a client uses.
+    */
+    struct
+    {
+        char const* Name;
+        bool IsUsed;
+    } const _optionalfiles[] = {
+        {"DOSINTERFACEMOD.MIX", Settings.Options.UseDOSInterfaceMod},
+        {"BETACRUISER.MIX", Settings.Options.UseBetaCruiser},
+        {"BETAGUNBOAT.MIX", Settings.Options.UseBetaGunboat},
+        {"BETASUBMARINE.MIX", Settings.Options.UseBetaSubmarine},
+        {"BETADESTROYER.MIX", Settings.Options.UseBetaDestroyer},
+        {"BETATESLATANK.MIX", Settings.Options.UseBetaTeslaTank},
+        {"SMALLINFANTRY.MIX", Settings.Options.UseSmallInfantry},
+        {"SPAWN1.MIX", Spawner.IsRequested},
+    };
+    for (auto const& optional : _optionalfiles) {
+        if (optional.IsUsed) {
+            Load_Extra_Mixfile(optional.Name);
+        }
+    }
+#endif
 
     /*
     **	Bootstrap enough of the system so that the error dialog box can successfully
@@ -2717,13 +2766,16 @@ static void Init_Secondary_Mixfiles(void)
     */
     ScoresPresent = true;
     ScoreMix = new MFCD("SCORES.MIX", &FastKey);
+#ifndef REMASTER_BUILD
+    ThemeClass::Read_Music_INI();
+#endif
     ThemeClass::Scan();
 
     /*
     **	These are sound card specific, but the install program would have
     **	copied the correct versions to the hard drive.
     */
-    new MFCD("SPEECH.MIX", &FastKey);  // Never cached.
+    new MFCD("SPEECH.MIX", &FastKey);  // Cached.
     new MFCD("SOUNDS.MIX", &FastKey);  // Cached.
     new MFCD("RUSSIAN.MIX", &FastKey); // Cached.
     new MFCD("ALLIES.MIX", &FastKey);  // Cached.
@@ -3010,6 +3062,13 @@ static void Init_Bulk_Data(void)
         MFCD::Cache("SOUNDS.MIX");
         MFCD::Cache("RUSSIAN.MIX");
         MFCD::Cache("ALLIES.MIX");
+#ifndef REMASTER_BUILD
+        /*
+        **	Reading these from the disk during the game can make it stutter.
+        */
+        MFCD::Cache("SPEECH.MIX");
+        MFCD::Cache("SCORES.MIX");
+#endif
     }
     Call_Back();
 

@@ -37,6 +37,12 @@
 
 class ThemeClass
 {
+public:
+    enum
+    {
+        MAX_THEMES = 100
+    };
+
 private:
     static char const* Theme_File_Name(ThemeType theme);
 
@@ -46,22 +52,27 @@ private:
 
     typedef struct
     {
-        char const* Name; // Filename of score.
-        int Fullname;     // Text number for full score name.
-        int Scenario;     // Scenario when it first becomes available.
-        int Duration;     // Duration of theme in seconds.
-        bool Normal;      // Allowed in normal game play?
-        bool Repeat;      // Always repeat this score?
-        bool Available;   // Is the score available?
-        int Owner;        // What houses are allowed to play this theme (bit field)?
+        char const* Name;  // Filename of score.
+        int Fullname;      // Text number for full score name.
+        int Scenario;      // Scenario when it first becomes available.
+        int Duration;      // Duration of theme in seconds.
+        bool Normal;       // Allowed in normal game play?
+        bool Repeat;       // Always repeat this score?
+        bool Available;    // Is the score available?
+        int Owner;         // What houses are allowed to play this theme (bit field)?
+        char const* Title; // Full score name of a song from MUSIC.INI, used instead of the text number.
     } ThemeControl;
-
-    static ThemeControl _themes[THEME_COUNT];
 
     enum
     {
         THEME_DELAY = TIMER_SECOND
     };
+
+    /*
+    **	The original themes, followed by the songs from MUSIC.INI.
+    */
+    static ThemeControl _themes[MAX_THEMES];
+    static int Count;
 
 public:
     /*
@@ -91,12 +102,13 @@ public:
     char const* Full_Name(ThemeType index) const;
     int Max_Themes(void) const
     {
-        return THEME_COUNT;
+        return Count;
     }
     int Play_Song(ThemeType index);
     int Still_Playing(void) const;
     int Track_Length(ThemeType index) const;
     static void Scan(void);
+    static void Read_Music_INI(void);
     void AI(void);
     void Fade_Out(void)
     {

@@ -38,6 +38,7 @@
  *   ThemeClass::Next_Song -- Calculates the next song number to play.                         *
  *   ThemeClass::Play_Song -- Starts the specified song play NOW.                              *
  *   ThemeClass::Queue_Song -- Queues the song to the play queue.                              *
+ *   ThemeClass::Read_Music_INI -- Adds the songs of MUSIC.INI.                                *
  *   ThemeClass::Scan -- Scans all scores for availability.                                    *
  *   ThemeClass::Set_Theme_Data -- Set the theme data for scenario and owner.                  *
  *   ThemeClass::Still_Playing -- Determines if music is still playing.                        *
@@ -49,11 +50,12 @@
 
 #include "function.h"
 #include "theme.h"
+#include "common/settings.h"
 
 /*
 **	These are the actual filename list for the theme sample files.
 */
-ThemeClass::ThemeControl ThemeClass::_themes[THEME_COUNT] = {
+ThemeClass::ThemeControl ThemeClass::_themes[MAX_THEMES] = {
     /*
     ** Retail
     */
@@ -105,6 +107,8 @@ ThemeClass::ThemeControl ThemeClass::_themes[THEME_COUNT] = {
     {"TRACTION", TXT_THEME_TRACTION, 0, 237, true, false, true, HOUSEF_ALLIES | HOUSEF_SPAIN},
     {"WASTELND", TXT_THEME_WASTELND, 0, 242, true, false, true, HOUSEF_SOVIET | HOUSEF_SPAIN},
 };
+
+int ThemeClass::Count = THEME_COUNT;
 
 /***********************************************************************************************
  * ThemeClass::Base_Name -- Fetches the base filename for the theme specified.                 *
@@ -169,7 +173,10 @@ ThemeClass::ThemeClass(void)
  *=============================================================================================*/
 char const* ThemeClass::Full_Name(ThemeType theme) const
 {
-    if (theme >= THEME_FIRST && theme < THEME_COUNT) {
+    if (theme >= THEME_FIRST && theme < Count) {
+        if (_themes[theme].Title != NULL) {
+            return (_themes[theme].Title);
+        }
         return (Text_String(_themes[theme].Fullname));
     }
     return (NULL);
@@ -249,7 +256,7 @@ ThemeType ThemeClass::Next_Song(ThemeType theme) const
         **	Don't search forever if there are no songs to pick from.
         */
         int allowed = 0;
-        for (ThemeType index = THEME_FIRST; index < THEME_COUNT; index++) {
+        for (ThemeType index = THEME_FIRST; index < Count; index++) {
             if (index != theme && Is_Allowed(index)) {
                 allowed++;
             }
@@ -266,7 +273,7 @@ ThemeType ThemeClass::Next_Song(ThemeType theme) const
             */
             ThemeType newtheme;
             do {
-                newtheme = Sim_Random_Pick(THEME_FIRST, THEME_LAST);
+                newtheme = Sim_Random_Pick(THEME_FIRST, ThemeType(Count - 1));
             } while (newtheme == theme || !Is_Allowed(newtheme));
             theme = newtheme;
 
@@ -277,7 +284,7 @@ ThemeType ThemeClass::Next_Song(ThemeType theme) const
             */
             do {
                 theme++;
-                if (theme > THEME_LAST) {
+                if (theme >= Count) {
                     theme = THEME_FIRST;
                 }
             } while (!Is_Allowed(theme));
@@ -387,7 +394,7 @@ char const* ThemeClass::Theme_File_Name(ThemeType theme)
 {
     static char name[_MAX_FNAME + _MAX_EXT];
 
-    if (theme >= THEME_FIRST && theme < THEME_COUNT) {
+    if (theme >= THEME_FIRST && theme < Count) {
         _makepath(name, NULL, NULL, _themes[theme].Name, ".AUD");
 
         /*
@@ -420,7 +427,7 @@ char const* ThemeClass::Theme_File_Name(ThemeType theme)
  *=============================================================================================*/
 int ThemeClass::Track_Length(ThemeType theme) const
 {
-    if ((unsigned)theme < THEME_COUNT) {
+    if (theme >= THEME_FIRST && theme < Count) {
         return (_themes[theme].Duration);
     }
     return (0);
@@ -502,7 +509,7 @@ int ThemeClass::Still_Playing(void) const
  *=============================================================================================*/
 bool ThemeClass::Is_Allowed(ThemeType index) const
 {
-    if ((unsigned)index >= THEME_COUNT)
+    if (index < THEME_FIRST || index >= Count)
         return (true);
 
     /*
@@ -510,6 +517,14 @@ bool ThemeClass::Is_Allowed(ThemeType index) const
     */
     if (!_themes[index].Available)
         return (false);
+
+#ifndef REMASTER_BUILD
+    /*
+    **	All songs can be allowed, but not the music of the menus and the score screen.
+    */
+    if (Settings.Options.ShowAllMusic && (index < THEME_MAP || index > THEME_CREDITS))
+        return (true);
+#endif
 
     /*
     **	Only normal themes (playable during battle) are considered allowed.
@@ -564,7 +579,7 @@ ThemeType ThemeClass::From_Name(char const* name) const
         **	First search for an exact name match with the filename
         **	of the theme. This is guaranteed to be unique.
         */
-        for (ThemeType theme = THEME_FIRST; theme < THEME_COUNT; theme++) {
+        for (ThemeType theme = THEME_FIRST; theme < Count; theme++) {
             if (stricmp(_themes[theme].Name, name) == 0) {
                 return (theme);
             }
@@ -575,8 +590,8 @@ ThemeType ThemeClass::From_Name(char const* name) const
         **	a substring within the full name of the score. This might
         **	yield a match, but is not guaranteed to be unique.
         */
-        for (ThemeType theme = THEME_FIRST; theme < THEME_COUNT; theme++) {
-            const char* fullname = Text_String(_themes[theme].Fullname);
+        for (ThemeType theme = THEME_FIRST; theme < Count; theme++) {
+            const char* fullname = Full_Name(theme);
             if (fullname != nullptr && strstr(fullname, name) != NULL) {
                 return (theme);
             }
@@ -584,6 +599,63 @@ ThemeType ThemeClass::From_Name(char const* name) const
     }
 
     return (THEME_NONE);
+}
+
+/***********************************************************************************************
+ * ThemeClass::Read_Music_INI -- Adds the songs of MUSIC.INI.                                  *
+ *                                                                                             *
+ *    The songs are numbered from 1 in the sections Filenames, Fullnames and Tracklength. They *
+ *    come after the original themes, and every house can play them.                           *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   Call this before Scan.                                                          *
+ *=============================================================================================*/
+void ThemeClass::Read_Music_INI(void)
+{
+    static char const* const FILENAMES = "Filenames";
+
+    CCFileClass file("MUSIC.INI");
+    if (!file.Is_Available()) {
+        return;
+    }
+
+    INIClass ini;
+    ini.Load(file);
+
+    int songs = ini.Entry_Count(FILENAMES);
+    for (int number = 1; number <= songs && Count < MAX_THEMES; number++) {
+        char entry[12];
+        char name[64];
+        snprintf(entry, sizeof(entry), "%d", number);
+        if (!ini.Get_String(FILENAMES, entry, "", name, sizeof(name))) {
+            continue;
+        }
+
+        /*
+        **	The extension is added again when the song is played.
+        */
+        char* extension = strrchr(name, '.');
+        if (extension != NULL && stricmp(extension, ".AUD") == 0) {
+            *extension = '\0';
+        }
+
+        char title[64];
+        ini.Get_String("Fullnames", entry, name, title, sizeof(title));
+
+        ThemeControl& theme = _themes[Count++];
+        theme.Name = strdup(name);
+        theme.Title = strdup(title);
+        theme.Fullname = TXT_NONE;
+        theme.Scenario = 0;
+        theme.Duration = ini.Get_Int("Tracklength", entry, 0);
+        theme.Normal = true;
+        theme.Repeat = false;
+        theme.Available = false;
+        theme.Owner = -1;
+    }
 }
 
 /***********************************************************************************************
@@ -605,7 +677,7 @@ ThemeType ThemeClass::From_Name(char const* name) const
  *=============================================================================================*/
 void ThemeClass::Scan(void)
 {
-    for (ThemeType theme = THEME_FIRST; theme < THEME_COUNT; theme++) {
+    for (ThemeType theme = THEME_FIRST; theme < Count; theme++) {
         _themes[theme].Available = CCFileClass(Theme_File_Name(theme)).Is_Available();
     }
 }
@@ -639,7 +711,7 @@ void ThemeClass::Set_Theme_Data(ThemeType theme, int scenario, int owners)
     }
 }
 
-static ThemeClass::ThemeDefault _defaults[THEME_COUNT];
+static ThemeClass::ThemeDefault _defaults[ThemeClass::MAX_THEMES];
 
 /***********************************************************************************************
  * ThemeClass::Save_Theme_Data -- Remember the theme data for Restore_Theme_Data.              *
@@ -654,7 +726,7 @@ static ThemeClass::ThemeDefault _defaults[THEME_COUNT];
  *=============================================================================================*/
 void ThemeClass::Save_Theme_Data(void)
 {
-    for (ThemeType theme = THEME_FIRST; theme < THEME_COUNT; theme++) {
+    for (ThemeType theme = THEME_FIRST; theme < Count; theme++) {
         _defaults[theme].Normal = _themes[theme].Normal;
         _defaults[theme].Scenario = _themes[theme].Scenario;
         _defaults[theme].Owner = _themes[theme].Owner;
@@ -674,7 +746,7 @@ void ThemeClass::Save_Theme_Data(void)
  *=============================================================================================*/
 void ThemeClass::Restore_Theme_Data(void)
 {
-    for (ThemeType theme = THEME_FIRST; theme < THEME_COUNT; theme++) {
+    for (ThemeType theme = THEME_FIRST; theme < Count; theme++) {
         _themes[theme].Normal = _defaults[theme].Normal;
         _themes[theme].Scenario = _defaults[theme].Scenario;
         _themes[theme].Owner = _defaults[theme].Owner;

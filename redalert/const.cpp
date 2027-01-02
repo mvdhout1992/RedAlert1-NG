@@ -565,9 +565,14 @@ GroundType Ground[LAND_COUNT];
 **	These are the names of the theaters.
 */
 TheaterDataType const Theaters[THEATER_COUNT] = {
-    {"TEMPERATE", "TEMPERAT", "TEM"},
-    {"SNOW", "SNOW", "SNO"},
-    {"INTERIOR", "INTERIOR", "INT"},
+    {"TEMPERATE", "TEMPERAT", "TEM", false, false, false},
+    {"SNOW", "SNOW", "SNO", true, true, false},
+    {"INTERIOR", "INTERIOR", "INT", false, false, true},
+    {"WINTER", "WINTER", "WIN", false, false, false},
+    {"DESERT", "DESERT", "DES", false, false, false},
+    {"JUNGLE", "JUNGLE", "JUN", false, false, false},
+    {"BARREN", "BARREN", "BAR", false, false, false},
+    {"CAVE", "CAVE", "CAV", false, false, false},
 };
 
 unsigned char const RemapCiv2[256] = {
