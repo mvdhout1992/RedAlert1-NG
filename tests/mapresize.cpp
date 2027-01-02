@@ -1,7 +1,33 @@
 #include "../redalert/mapresize.h"
+#include "../redalert/mapresize-save.h"
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
+#include <vector>
+
+struct MapResizeFakePipe
+{
+    std::vector<unsigned char> Bytes;
+    template <typename T> void Put(T const& value)
+    {
+        unsigned char const* p = (unsigned char const*)&value;
+        Bytes.insert(Bytes.end(), p, p + sizeof(value));
+    }
+};
+
+struct MapResizeFakeStraw
+{
+    std::vector<unsigned char> Bytes;
+    size_t Pos;
+    explicit MapResizeFakeStraw(std::vector<unsigned char> const& bytes) : Bytes(bytes), Pos(0) {}
+    template <typename T> bool Get(T& value)
+    {
+        if (Pos + sizeof(value) > Bytes.size()) return false;
+        std::memcpy(&value, &Bytes[Pos], sizeof(value));
+        Pos += sizeof(value);
+        return true;
+    }
+};
 
 static int failures = 0;
 
@@ -55,6 +81,40 @@ int main(void)
     check(!MapResize_AttackShouldDrop(false, false, false), "inactive never drops");
     check(MapResize_AcquireAllowed(true, 11, 6, 10, 5, 4, 3), "inside target allowed");
     check(MapResize_CanLook(false, false) && MapResize_CanLook(true, true) && !MapResize_CanLook(true, false), "outside look blocked");
+    MapResizeFakePipe emptyPipe;
+    check(!MapResize_SaveExtension(emptyPipe, false), "inactive save writes nothing");
+    check(emptyPipe.Bytes.empty(), "inactive byte stream empty");
+
+    MapResizeFakePipe activePipe;
+    check(MapResize_SaveExtension(activePipe, true), "active save writes block");
+    check(activePipe.Bytes.size() == 16, "active block size");
+    bool loadedActive = false;
+    MapResizeFakeStraw activeStraw(activePipe.Bytes);
+    check(MapResize_LoadExtension(activeStraw, loadedActive) && loadedActive, "active roundtrip");
+    check(activeStraw.Pos == activePipe.Bytes.size(), "active block fully consumed");
+
+    bool oldActive = false;
+    std::vector<unsigned char> emptyBytes;
+    MapResizeFakeStraw emptyStraw(emptyBytes);
+    check(!MapResize_LoadExtension(emptyStraw, oldActive) && !oldActive, "old save stays inactive");
+
+    std::vector<unsigned char> truncated(activePipe.Bytes.begin(), activePipe.Bytes.begin() + 8);
+    bool truncActive = false;
+    MapResizeFakeStraw truncStraw(truncated);
+    check(!MapResize_LoadExtension(truncStraw, truncActive) && !truncActive, "truncated rejected");
+
+    std::vector<unsigned char> badMagic = activePipe.Bytes;
+    badMagic[0] ^= 0xFF;
+    bool magicActive = false;
+    MapResizeFakeStraw magicStraw(badMagic);
+    check(!MapResize_LoadExtension(magicStraw, magicActive) && !magicActive, "bad magic rejected");
+
+    std::vector<unsigned char> badFlag = activePipe.Bytes;
+    badFlag[12] = 2;
+    bool flagActive = true;
+    MapResizeFakeStraw flagStraw(badFlag);
+    check(!MapResize_LoadExtension(flagStraw, flagActive) && flagActive, "invalid flag rejected without change");
+
     if (failures != 0) {
         std::printf("test_mapresize: %d failures\n", failures);
         return 1;

@@ -59,6 +59,8 @@
 #ifndef REMASTER_BUILD
 #include "beacon.h"
 #include "planning.h"
+#include "mapresize.h"
+#include "mapresize-save.h"
 #include "trigger.h"
 #include "trigger-persistence.h"
 #include "classic-autosave-memory.h"
@@ -425,6 +427,12 @@ static void Put_All(Pipe& pipe, int save_net)
     */
     Beacon_Save(pipe);
     Plan_Save(pipe);
+
+    /*
+    ** Map resize state is runtime-only and optional: it is written only when a
+    ** resize has been applied, so classic and non-resized saves stay unchanged.
+    */
+    MapResize_SaveExtension(pipe, MapResize_Active);
 #endif
 
     pipe.Flush();
@@ -937,6 +945,19 @@ static void Get_All(Straw& straw, int& load_net)
         Plan_Load(straw);
     } else {
         Plan_Clear();
+    }
+
+    /*
+    ** Older saves end here, so a missing or malformed resize block leaves the
+    ** runtime state inactive. It is the last optional block, after beacons
+    ** and waypoint routes, so no earlier reader consumes it.
+    */
+    bool resize_active = false;
+    if (MapResize_LoadExtension(straw, resize_active) && resize_active) {
+        MapResize_Reset();
+        MapResize_NotifyResize();
+    } else {
+        MapResize_Reset();
     }
 #endif
 }

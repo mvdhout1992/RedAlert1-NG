@@ -139,3 +139,21 @@ Findings (cells = leptons / 256):
   (22400,21376). The probe also lists `POWR` owner 13 at (254,254) with house
   13 `activeb=2`, but `IsActive` includes limbo objects, so this does not
   prove a power plant was placed.
+
+## Save-game persistence
+
+`redalert/mapresize-save.h` adds an optional save-game extension block written
+after the beacon and waypoint route blocks. It is written only when
+`MapResize_Active` is set, so classic saves and saves without a resize are
+byte-for-byte unchanged. The block is 16 bytes (magic `MRSZ`, size 8, version
+1, active flag). Loading is best effort: an older save that ends before the
+block, or a truncated, wrong-magic, wrong-version or invalid-flag block, leaves
+`MapResize_Active` reset to inactive. The runtime flag is set again after load
+so the outside-map guards, targeting drops and acquisition restrictions stay
+in force; the raw bounds are already part of the saved map. The
+`[Basic] ResizePlayableMap=yes` opt-in is not stored in the save: `Load_Game`
+re-reads the scenario map and calls the rule readers again.
+
+Focused coverage in `tests/mapresize.cpp` uses a fake pipe/straw to check that
+an inactive save writes nothing, an active block round-trips and is fully
+consumed, and old, truncated, bad-magic and invalid-flag inputs are rejected.
