@@ -11,7 +11,7 @@ their current behaviour.
 All "current" statements below were read from `redalert/` at commit `dfd6a58`
 and are cited by file and symbol. The proposed sections are labelled
 **Proposed**. Nine reference projects and the specific lesson taken from each are
-listed in [References and lessons](#references-and-lessons).
+listed in [References and lessons](#3-references-and-lessons).
 
 ## 1. Current state at dfd6a58
 
@@ -1173,6 +1173,22 @@ The order is deliberate: validation and compatibility first, then a small
 runtime with save/multiplayer proof, then breadth, then tooling. No phase
 requires a scripting language, and every phase has a test that proves a legacy
 map without `[MS2]` is unaffected.
+
+### 2.15 Follow-on design documents (MS2 v2, proposed)
+
+The seven sibling documents below specify the proposed MS2 v2 follow-on. They
+are design proposals, not implemented behaviour, and use the v1 foundation in
+this document unchanged; a map uses v2 only with `[MS2] Version=2`.
+
+| Document | Scope |
+| --- | --- |
+| [map-trigger-logic.md](map-trigger-logic.md) | Nested AND/OR/NOT condition groups, priorities, fixed and random delays, cooldowns, finite and infinite repetition, `ForceRule` with loop guards, rule groups and folders, difficulty, per-player rules, success and failure actions, determinism. |
+| [map-events-and-conditions.md](map-events-and-conditions.md) | Extended edge and level condition catalogue: regions, teams, dwell, proximity, discovery, damage, ownership, production, statistics, transport, session and object state. |
+| [map-actions.md](map-actions.md) | Extended action catalogue: spawning, transfer and sale, production and technology, house transfer, playable area, area effects, chronoshift, bridges, statuses, superweapons and multipliers. |
+| [map-team-and-ai.md](map-team-and-ai.md) | Team origins, loaded transport spawns, team groups, AI profiles and delays, team-versus-team orders, member transfer, random reinforcement and retasking. |
+| [map-variables-and-campaigns.md](map-variables-and-campaigns.md) | Variable operations and comparisons, random streams, clocks, campaign variables, next mission, save and co-op semantics. |
+| [map-objectives-and-presentation.md](map-objectives-and-presentation.md) | Objectives, markers, HUD items, message substitution, flash, animation, lighting, cameras, controls and safe cinematics. |
+| [map-mission-examples.md](map-mission-examples.md) | Five worked scenarios with typed INI fragments, behaviour and expected tests. |
 
 ## 3. References and lessons
 
