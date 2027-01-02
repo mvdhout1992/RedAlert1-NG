@@ -39,10 +39,8 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "cellpack.h"
 #include "overlay.h"
-#include "lcwpipe.h"
-#include "lcwstraw.h"
-#include "xpipe.h"
 
 HousesType OverlayClass::ToOwn = HOUSE_NONE;
 
@@ -239,6 +237,8 @@ bool OverlayClass::Mark(MarkType mark)
     return (false);
 }
 
+static char const* const OVERLAY_PACK = "OverlayPack";
+
 /***********************************************************************************************
  * OverlayClass::Read_INI -- Reads the overlay data from an INI file.                          *
  *                                                                                             *
@@ -258,19 +258,17 @@ bool OverlayClass::Mark(MarkType mark)
 void OverlayClass::Read_INI(CCINIClass& ini)
 {
     if (NewINIFormat > 1) {
-        int len = ini.Get_UUBlock("OverlayPack", _staging_buffer, sizeof(_staging_buffer));
+        CellPackClass pack;
 
-        if (len > 0) {
-            BufferStraw bpipe(_staging_buffer, len);
-            LCWStraw uncomp(LCWStraw::DECOMPRESS);
-            uncomp.Get_From(&bpipe);
-
+        if (pack.Read(ini, OVERLAY_PACK, NewINIFormat >= CELL_PACK_FORMAT, false)) {
             for (CELL cell = 0; cell < MAP_CELL_TOTAL; cell++) {
-                OverlayType classid;
+                int number = pack.Types[cell];
 
-                uncomp.Get(&classid, sizeof(classid));
-
-                if (classid != OVERLAY_NONE) {
+                /*
+                **	Skip overlays that don't exist.
+                */
+                if (number != -1 && number < OverlayTypes.Count()) {
+                    OverlayType classid = OverlayType(number);
 
                     if (Session.Type == GAME_NORMAL || !OverlayTypeClass::As_Reference(classid).IsCrate) {
 
@@ -348,22 +346,13 @@ void OverlayClass::Write_INI(CCINIClass& ini)
     **	First, clear out all existing unit data from the ini file.
     */
     ini.Clear(INI_Name());
-    ini.Clear("OverlayPack");
+    ini.Clear(OVERLAY_PACK);
 
-    BufferPipe bpipe(_staging_buffer, sizeof(_staging_buffer));
-    LCWPipe comppipe(LCWPipe::COMPRESS);
-
-    comppipe.Put_To(&bpipe);
-
-    int total = 0;
-    CellClass* cellptr = &Map[(CELL)0];
-    for (CELL index = 0; index < MAP_CELL_TOTAL; index++) {
-        total += comppipe.Put(&cellptr->Overlay, sizeof(cellptr->Overlay));
-        cellptr++;
+    CellPackClass pack;
+    for (CELL cell = 0; cell < MAP_CELL_TOTAL; cell++) {
+        pack.Types[cell] = Map[cell].Overlay;
     }
-    if (total) {
-        ini.Put_UUBlock("OverlayPack", _staging_buffer, total);
-    }
+    pack.Write(ini, OVERLAY_PACK, Written_Map_Format(ini) >= CELL_PACK_FORMAT, false);
 
     //	for (CELL index = 0; index < MAP_CELL_TOTAL; index++) {
     //		CellClass * cellptr = &Map[index];

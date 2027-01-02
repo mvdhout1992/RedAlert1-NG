@@ -139,7 +139,7 @@ bool FormMove;
 SpeedType FormSpeed;
 MPHType FormMaxSpeed;
 
-char _staging_buffer[32000];
+char _staging_buffer[65536];
 
 /*
 ** Global flag for the life of Tanya.  If this flag is set, she is

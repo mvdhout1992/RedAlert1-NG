@@ -386,6 +386,7 @@ typedef struct GlobalPacketType
             unsigned int MinVersion; // game's min supported version
             unsigned int MaxVersion; // game's max supported version
             int CheatCheck;          // Unique ID of "rules.ini" file.
+            int AftermathCheck;      // Unique ID of the Aftermath rules, or 0 without Aftermath.
         } PlayerInfo;
         struct BITFIELD_STRUCT
         {
@@ -484,6 +485,7 @@ inline void SwapGlobalPacketType(GlobalPacketType* gpt, bool sending)
         gpt->PlayerInfo.MinVersion = le32toh(gpt->PlayerInfo.MinVersion);
         gpt->PlayerInfo.MaxVersion = le32toh(gpt->PlayerInfo.MaxVersion);
         gpt->PlayerInfo.CheatCheck = le32toh(gpt->PlayerInfo.CheatCheck);
+        gpt->PlayerInfo.AftermathCheck = le32toh(gpt->PlayerInfo.AftermathCheck);
         break;
 
     case NET_CHAT_ANNOUNCE:

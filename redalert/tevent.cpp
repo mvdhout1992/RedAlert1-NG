@@ -480,6 +480,31 @@ void TEventClass::Read_INI(void)
         strtok(NULL, ",");
         break;
     }
+
+    /*
+    **	The original editor only set the lowest byte of a type number, so some maps have garbage in the rest.
+    */
+    int count = 0;
+    switch (Event) {
+    case TEVENT_BUILD:
+    case TEVENT_BUILDING_EXISTS:
+        count = BuildingTypes.Count();
+        break;
+    case TEVENT_BUILD_UNIT:
+        count = UnitTypes.Count();
+        break;
+    case TEVENT_BUILD_INFANTRY:
+        count = InfantryTypes.Count();
+        break;
+    case TEVENT_BUILD_AIRCRAFT:
+        count = AircraftTypes.Count();
+        break;
+    default:
+        return;
+    }
+    if (Data.Value < -1 || Data.Value >= count) {
+        Data.Value = (signed char)Data.Value;
+    }
 }
 
 /***********************************************************************************************
