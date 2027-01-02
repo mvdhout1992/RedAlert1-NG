@@ -41,6 +41,8 @@ SettingsClass::SettingsClass()
     Options.ReplayChat = false;
     Options.TriggerPersistence = false;
     Options.ExtraMapColors = false;
+    Options.TrueGrayHouse = -1;
+    Options.DirtyGreenHouse = -1;
     Options.ExtendedControls = false;
     Options.ExtendedDisplay = false;
     Options.ShowHealthBarOnHover = false;
@@ -124,6 +126,8 @@ void SettingsClass::Load(INIClass& ini)
     Options.TriggerPersistence =
         ini.Get_Bool("Options", "TriggerPersistence", Options.TriggerPersistence) || TriggerPersistence_Switch;
     Options.ExtraMapColors = ini.Get_Bool("Options", "ExtraMapColors", Options.ExtraMapColors);
+    Options.TrueGrayHouse = ini.Get_Int("Options", "TrueGrayHouse", Options.TrueGrayHouse);
+    Options.DirtyGreenHouse = ini.Get_Int("Options", "DirtyGreenHouse", Options.DirtyGreenHouse);
     Options.ExtendedControls = ini.Get_Bool("Options", "ExtendedControls", Options.ExtendedControls);
     Options.ExtendedDisplay = ini.Get_Bool("Options", "ExtendedDisplay", Options.ExtendedDisplay);
     Options.ShowHealthBarOnHover = ini.Get_Bool("Options", "ShowHealthBarOnHover", Options.ShowHealthBarOnHover);

@@ -74,6 +74,8 @@ public:
         bool ReplayChat;         // Red Alert: record public multiplayer chat in replays? Off by default.
         bool TriggerPersistence; // Red Alert: save/load disabled triggers in a .TGD sidecar, normal single player? Off by default.
         bool ExtraMapColors;     // Red Alert: replace two extra player colors with True Gray and Dirty Green? Off by default.
+        int TrueGrayHouse;       // Red Alert: local house ID shown in True Gray, -1 for none.
+        int DirtyGreenHouse;     // Red Alert: local house ID shown in Dirty Green, -1 for none.
 
         /* RedAlert1-NG port controls: local input extensions, off by default. */
         bool ExtendedControls;

@@ -2131,6 +2131,37 @@ static unsigned char const DirtyGreenRamp[16] = {
 };
 
 /*
+** Local remaps for the two houses chosen by the local options TrueGrayHouse and
+** DirtyGreenHouse. They are built from the same ramps regardless of ExtraMapColors.
+*/
+static unsigned char LocalExtraColorRemaps[2][256];
+
+static void Build_Local_Extra_Color_Ramps(GraphicViewPortClass& page)
+{
+    for (int i = 0; i < 256; i++) {
+        LocalExtraColorRemaps[0][i] = i;
+        LocalExtraColorRemaps[1][i] = i;
+    }
+    for (int x = 0; x < 16; x++) {
+        int const source = page.Get_Pixel(x, 0);
+        LocalExtraColorRemaps[0][source] = TrueGrayRamp[x];
+        LocalExtraColorRemaps[1][source] = DirtyGreenRamp[x];
+    }
+}
+
+unsigned char const* Local_Extra_Color_Remap(int house_id)
+{
+    switch (Classic_Extra_Color_House(house_id, Settings.Options.TrueGrayHouse, Settings.Options.DirtyGreenHouse)) {
+        case 1:
+            return LocalExtraColorRemaps[0];
+        case 2:
+            return LocalExtraColorRemaps[1];
+        default:
+            return NULL;
+    }
+}
+
+/*
 ** Text in these colors needs lighter shades than the units, or it can't be read on the dark background.
 */
 static struct
@@ -2407,6 +2438,7 @@ static void Init_Color_Remaps(void)
     temp_page.Blit(HidPage);
 #ifndef REMASTER_BUILD
     Add_Extra_Color_Ramps(HidPage);
+    Build_Local_Extra_Color_Ramps(HidPage);
 #endif
     for (PlayerColorType pcolor = PCOLOR_FIRST; pcolor < PCOLOR_COUNT; pcolor++) {
 

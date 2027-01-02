@@ -2561,6 +2561,12 @@ unsigned char const* HouseClass::Remap_Table(bool blushing, RemapType remap) con
     if (remap == REMAP_NONE)
         return (0);
 
+#ifndef REMASTER_BUILD
+    if (unsigned char const* local = Local_Extra_Color_Remap(ID)) {
+        return local;
+    }
+#endif
+
     return (ColorRemaps[RemapColor].RemapTable);
 }
 

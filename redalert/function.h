@@ -388,6 +388,7 @@ void Load_Title_Page(bool visible = false);
 #ifndef REMASTER_BUILD
 void Fit_Extra_Colors(PaletteClass& palette, GraphicViewPortClass& page);
 void Restore_Extra_Colors(void);
+unsigned char const* Local_Extra_Color_Remap(int house_id);
 #endif
 unsigned Obfuscate(char const* string);
 void Anim_Init(void);

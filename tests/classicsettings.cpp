@@ -57,6 +57,14 @@ static void TestSpectatorAndColors()
     CheckInt(Classic_Extra_Color_Name(white, bright_green, true, "DirtyGreen"), bright_green, "name DirtyGreen");
     CheckInt(Classic_Extra_Color_Name(white, bright_green, true, "Dirty Green"), bright_green, "name Dirty Green");
     CheckInt(Classic_Extra_Color_Name(white, bright_green, true, "Red"), -1, "name unknown");
+    // P084 local house remaps: disabled until configured, conflict resolves to True Gray.
+    CheckInt(Classic_Extra_Color_House(0, -1, -1), 0, "house remap disabled");
+    CheckInt(Classic_Extra_Color_House(0, 1, 2), 0, "house remap other");
+    CheckInt(Classic_Extra_Color_House(1, 1, 2), 1, "house remap true gray");
+    CheckInt(Classic_Extra_Color_House(2, 1, 2), 2, "house remap dirty green");
+    CheckInt(Classic_Extra_Color_House(-1, -1, -1), 0, "house remap negative disabled");
+    CheckInt(Classic_Extra_Color_House(-1, -1, 2), 0, "house remap negative never dirty green");
+    CheckInt(Classic_Extra_Color_House(2, 2, 2), 1, "house remap conflict true gray wins");
 }
 
 static void TestNewBuildingAI()

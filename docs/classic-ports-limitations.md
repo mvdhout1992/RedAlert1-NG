@@ -232,18 +232,32 @@ missing work from a testing gap; where the reason is not recorded it is marked u
 ### P084 - Extra colors (partial)
 
 - **Support and defaults:** local `[Options] ExtraMapColors=yes` (default no) replaces the
-  White and Bright Green ramps with True Gray and Dirty Green locally.
+  White and Bright Green ramps with True Gray and Dirty Green locally. Local numeric
+  `[Options] TrueGrayHouse=<house ID>` and `[Options] DirtyGreenHouse=<house ID>` in
+  `conquer.ini` (default `-1`, off) give those remaps to the chosen house ID even with
+  `ExtraMapColors` off; negative IDs never match and if both name the same house True Gray
+  wins. House IDs are the scenario house numbers (0-based, as stored in `HouseClass::ID`).
 - **Remaining limitation:** these are not two additional independent colors. Color numbers,
   `PCOLOR_COUNT`, remap fields, lobby player messages and replay player blocks all assume
   the existing eight-color numbering and 16-player wire format, so 18 simultaneous colors
   were not implemented. Reason: avoid breaking compatibility.
+- **Render paths that change:** only `HouseClass::Remap_Table` for the matching local
+  house returns the replacement table (`Local_Extra_Color_Remap` in `init.cpp`, built from
+  the same `PALETTE.CPS` row-0 source pixels and `TrueGrayRamp`/`DirtyGreenRamp` tables as
+  the `ExtraMapColors` remaps). That covers world drawing of that house's units, infantry,
+  aircraft, buildings and house-owned animations (`techno.cpp`, `building.cpp`,
+  `anim.cpp`), its sidebar cameo (`sidebar.cpp`), minimap pixels (`planview.cpp`) and
+  beacons (`beacon.cpp`). Text colors, dialog UI, `ColorRemaps`, `RemapColor`, save
+  layouts, replay player blocks, lobby messages and network packets are unchanged.
 - **Test coverage and gaps:** `tests/classicsettings.cpp` (`TestSpectatorAndColors`) now
   exercises the production helpers: with `ExtraMapColors` off every color keeps its
   classic ramp and `TrueGray`/`DirtyGreen` names are ignored; with it on only the White
   and Bright Green rows switch to True Gray and Dirty Green, the name spellings map to
   those two existing colors, and unknown names fall through to the normal `Color`
-  number. Not covered: rendered ramps, minimap, lobby and replay playback with the
-  option on; independent colors would need a versioned save/wire design first. See
+  number. `Classic_Extra_Color_House` is covered disabled (`-1`), matching True Gray or
+  Dirty Green, other/negative houses and the both-options conflict. Not covered: rendered
+  ramps, live minimap/sidebar and replay playback with the local house options on;
+  independent colors would need a versioned save/wire design first. See
   [ports-visual.md](ports-visual.md) and [classic-ports.md](classic-ports.md).
 
 ## AI and combat

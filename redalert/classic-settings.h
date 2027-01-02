@@ -114,6 +114,23 @@ inline int Classic_Extra_Color_Ramp(int row, bool extra, int white_row, int brig
     return 0;
 }
 
+// P084 local house remaps: select the True Gray or Dirty Green table by house ID.
+// Returns 1 for True Gray, 2 for Dirty Green and 0 for the classic remap. Negative house
+// IDs never match; if both options name the same house, True Gray wins.
+inline int Classic_Extra_Color_House(int house_id, int true_gray_house, int dirty_green_house)
+{
+    if (house_id < 0) {
+        return 0;
+    }
+    if (house_id == true_gray_house) {
+        return 1;
+    }
+    if (house_id == dirty_green_house) {
+        return 2;
+    }
+    return 0;
+}
+
 // Returns the replacement color number for a named extra color, or -1 when the option is
 // off or the name is unknown.
 inline int Classic_Extra_Color_Name(int white_color, int bright_green_color, bool extra, char const* name)
