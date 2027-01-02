@@ -2541,6 +2541,40 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
         }
 
         /*
+        **	Apply any self-healing given to the house by tech buildings it owns.
+        */
+        if (Strength > 0 && Strength < Techno_Type_Class()->MaxStrength) {
+            RTTIType what = What_Am_I();
+            if (what == RTTI_UNIT || what == RTTI_VESSEL) {
+                if (Rule.SelfHealUnitFrames > 0 && (Frame % Rule.SelfHealUnitFrames) == 0
+                    && House->Has_Unit_Self_Heal()) {
+                    int step = House->GetUnitSelfHealStep();
+                    int maxstep = Techno_Type_Class()->MaxStrength - Strength;
+                    if (step > maxstep) {
+                        step = maxstep;
+                    }
+                    if (step > 0) {
+                        Strength += step;
+                        Mark(MARK_CHANGE);
+                    }
+                }
+            } else if (what == RTTI_INFANTRY) {
+                if (Rule.SelfHealInfantryFrames > 0 && (Frame % Rule.SelfHealInfantryFrames) == 0
+                    && House->Has_Infantry_Self_Heal()) {
+                    int step = House->GetInfSelfHealStep();
+                    int maxstep = Techno_Type_Class()->MaxStrength - Strength;
+                    if (step > maxstep) {
+                        step = maxstep;
+                    }
+                    if (step > 0) {
+                        Strength += step;
+                        Mark(MARK_CHANGE);
+                    }
+                }
+            }
+        }
+
+        /*
         **	Cloaking device processing.
         */
         Cloaking_AI();

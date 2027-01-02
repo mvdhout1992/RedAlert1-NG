@@ -641,26 +641,32 @@ void InfantryClass::Per_Cell_Process(PCPType why)
                     **	An engineer will either mega-repair a friendly or allied
                     **	building or it will damage/capture an enemy building. Whether
                     **	it damages or captures depends on how badly damaged the
-                    **	enemy building is.
+                    **	enemy building is. Tech buildings owned by a passive house
+                    **	can be captured even though that house is allied.
                     */
+                    bool iscapturable = false;
+                    bool is_tech = false;
+                    bool capture_tech = false;
+                    if (tech->What_Am_I() == RTTI_BUILDING) {
+                        BuildingClass const* bldg = (BuildingClass const*)tech;
+                        iscapturable = tech->Can_Capture();
+                        is_tech = bldg->Class->NeedsEngineer;
+                        capture_tech = iscapturable && bldg->House->Is_Passive();
+                    }
 #ifdef FIXIT_ENGINEER_CAPTURE
-                    if (House->Is_Ally(tech)) {
+                    if (House->Is_Ally(tech) && !capture_tech) {
 #else
-                    if (tech->House->Is_Ally(House)) {
+                    if (tech->House->Is_Ally(House) && !capture_tech) {
 #endif
                         if (tech->Trigger.Is_Valid()) {
                             tech->Trigger->Spring(TEVENT_PLAYER_ENTERED, this);
                         }
                         tech->Renovate();
                     } else {
-                        bool iscapturable = false;
-                        if (tech->What_Am_I() == RTTI_BUILDING) {
-                            iscapturable = tech->Can_Capture();
-                        }
 #ifdef FIXIT_ENGINEER //	checked - ajw 9/28/98
-                        if (tech->Health_Ratio() <= EngineerCaptureLevel && iscapturable) {
+                        if (iscapturable && (is_tech || capture_tech || tech->Health_Ratio() <= EngineerCaptureLevel)) {
 #else
-                        if (tech->Health_Ratio() <= Rule.ConditionRed && iscapturable) {
+                        if (iscapturable && (is_tech || capture_tech || tech->Health_Ratio() <= Rule.ConditionRed)) {
 #endif
                             if (tech->Trigger.Is_Valid()) {
                                 tech->Trigger->Spring(TEVENT_PLAYER_ENTERED, this);
@@ -2954,8 +2960,10 @@ ActionType InfantryClass::What_Action(ObjectClass const* object) const
     */
     if (*this == INFANTRY_RENOVATOR && object->What_Am_I() == RTTI_BUILDING && House->IsPlayerControl) {
         BuildingClass const* bldg = (BuildingClass*)object;
-        if (bldg->Class->IsRepairable) {
-            if (House->Is_Ally(bldg)) {
+        bool const captures_passive_tech = bldg->Class->IsCaptureable && bldg->House->Is_Passive();
+        if (bldg->Class->IsRepairable
+            || (bldg->Class->IsCaptureable && (bldg->Class->NeedsEngineer || captures_passive_tech))) {
+            if (House->Is_Ally(bldg) && !captures_passive_tech) {
                 if (bldg->Health_Ratio() == 1) {
                     return (ACTION_NO_GREPAIR);
                 }
@@ -2964,9 +2972,9 @@ ActionType InfantryClass::What_Action(ObjectClass const* object) const
 
                 if (bldg->Can_Capture()) {
 #ifdef FIXIT_ENGINEER //	checked - ajw 9/28/98
-                    if (bldg->Health_Ratio() <= EngineerCaptureLevel) {
+                    if (bldg->Class->NeedsEngineer || bldg->Health_Ratio() <= EngineerCaptureLevel) {
 #else
-                    if (bldg->Health_Ratio() <= Rule.ConditionRed) {
+                    if (bldg->Class->NeedsEngineer || bldg->Health_Ratio() <= Rule.ConditionRed) {
 #endif
                         return (ACTION_CAPTURE);
                     }
@@ -3094,7 +3102,10 @@ ActionType InfantryClass::What_Action(ObjectClass const* object) const
     }
 
     if (Class->IsCapture && action == ACTION_ATTACK) {
-        if (!House->Is_Ally(object)
+        bool const captures_passive_tech = object->What_Am_I() == RTTI_BUILDING
+                                           && ((BuildingClass const*)object)->Class->IsCaptureable
+                                           && ((BuildingClass const*)object)->House->Is_Passive();
+        if ((!House->Is_Ally(object) || captures_passive_tech)
             && (
                 // Disable capturing of helicopters			 (object->What_Am_I() == RTTI_AIRCRAFT && ((AircraftClass
                 // *)object)->Pip_Count() == 0 && *((AircraftClass *)object) == AIRCRAFT_TRANSPORT) ||

@@ -631,6 +631,8 @@ HouseClass::HouseClass(HousesType house)
     , CurInfantry(0)
     , CurVessels(0)
     , CurAircraft(0)
+    , InfantrySelfHeal(0)
+    , UnitsSelfHeal(0)
     , Tiberium(0)
     , Credits(0)
     , Capacity(0)
@@ -2247,6 +2249,26 @@ bool HouseClass::Is_Ally(HouseClass const* house) const
         return (Is_Ally(house->Class->House));
     }
     return (false);
+}
+
+bool HouseClass::Has_Infantry_Self_Heal(void) const
+{
+    return (InfantrySelfHeal > 0);
+}
+
+bool HouseClass::Has_Unit_Self_Heal(void) const
+{
+    return (UnitsSelfHeal > 0);
+}
+
+int HouseClass::GetInfSelfHealStep(void) const
+{
+    return (Rule.SelfHealInfantryAmount * InfantrySelfHeal);
+}
+
+int HouseClass::GetUnitSelfHealStep(void) const
+{
+    return (Rule.SelfHealUnitAmount * UnitsSelfHeal);
 }
 
 /***********************************************************************************************

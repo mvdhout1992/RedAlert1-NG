@@ -863,6 +863,14 @@ void BuildingClass::AI(void)
     assert(IsActive);
 
     /*
+    **	Buildings that produce cash pay out when their timer expires.
+    */
+    if (CashProductionTimer == 1) {
+        CashProductionTimer = 0;
+        Produce_Cash();
+    }
+
+    /*
     **	Process building animation state changes. Transition to a following state
     **	if there is one specified and the current animation sequence has expired.
     **	This process must occur before mission AI since the mission AI relies on
@@ -1680,6 +1688,7 @@ BuildingClass::BuildingClass(StructType type, HousesType house)
     , HasFired(false)
     , HasOpened(false)
     , CountDown(0)
+    , CashProductionTimer(0)
     , BState(BSTATE_NONE)
     , QueueBState(BSTATE_NONE)
     , WhoLastHurtMe(house)
@@ -2519,6 +2528,18 @@ bool BuildingClass::Limbo(void)
         if (HasOpened) {
             House->Adjust_Drain(-Class->Drain);
             House->Adjust_Capacity(-Class->Capacity, true);
+            if (Class->InfantryGainSelfHeal) {
+                House->InfantrySelfHeal -= Class->InfantryGainSelfHeal;
+                if (House->InfantrySelfHeal < 0) {
+                    House->InfantrySelfHeal = 0;
+                }
+            }
+            if (Class->UnitsGainSelfHeal) {
+                House->UnitsSelfHeal -= Class->UnitsGainSelfHeal;
+                if (House->UnitsSelfHeal < 0) {
+                    House->UnitsSelfHeal = 0;
+                }
+            }
         }
         if (House == PlayerPtr) {
             Map.PowerClass::IsToRedraw = true;
@@ -2631,6 +2652,11 @@ void BuildingClass::Grand_Opening(bool captured)
     assert(IsActive);
 
     if (!HasOpened || captured) {
+        if (Class->ProduceCashDelay) {
+            CashProductionTimer = Class->ProduceCashDelay;
+        }
+
+        bool const was_opened = HasOpened;
         HasOpened = true;
 
         /*
@@ -2640,6 +2666,15 @@ void BuildingClass::Grand_Opening(bool captured)
         House->Adjust_Drain(Class->Drain);
         House->Adjust_Capacity(Class->Capacity);
         House->IsRecalcNeeded = true;
+
+        if (!was_opened) {
+            if (Class->InfantryGainSelfHeal) {
+                House->InfantrySelfHeal += Class->InfantryGainSelfHeal;
+            }
+            if (Class->UnitsGainSelfHeal) {
+                House->UnitsSelfHeal += Class->UnitsGainSelfHeal;
+            }
+        }
 
         /*	SPECIAL CASE:
         **	Tiberium Refineries get a free harvester. Add a harvester to the
@@ -3290,6 +3325,17 @@ bool BuildingClass::Captured(HouseClass* newowner)
             newowner->CapturedBuildings.Increment_Unit_Total(Class->Type);
         }
 
+        /*
+        **	A tech building captured from a passive house gives its startup bonus.
+        */
+        if (House->Is_Passive()) {
+            int startup_cash = Class->ProduceCashStartup;
+            if (startup_cash > 0) {
+                newowner->Refund_Money(startup_cash);
+                CashProductionTimer = Class->ProduceCashDelay;
+            }
+        }
+
         House->Adjust_Power(-Power_Output());
         LastStrength = 0;
 
@@ -3385,6 +3431,22 @@ bool BuildingClass::Captured(HouseClass* newowner)
         House->Active_Add(this);
 
         IsRepairing = false;
+        if (HasOpened) {
+            if (Class->InfantryGainSelfHeal) {
+                oldowner->InfantrySelfHeal -= Class->InfantryGainSelfHeal;
+                if (oldowner->InfantrySelfHeal < 0) {
+                    oldowner->InfantrySelfHeal = 0;
+                }
+                newowner->InfantrySelfHeal += Class->InfantryGainSelfHeal;
+            }
+            if (Class->UnitsGainSelfHeal) {
+                oldowner->UnitsSelfHeal -= Class->UnitsGainSelfHeal;
+                if (oldowner->UnitsSelfHeal < 0) {
+                    oldowner->UnitsSelfHeal = 0;
+                }
+                newowner->UnitsSelfHeal += Class->UnitsGainSelfHeal;
+            }
+        }
         Grand_Opening(true);
         House->Harvested(booty);
 
@@ -3554,7 +3616,8 @@ bool BuildingClass::Can_Capture(void) const
 
     // Only allow capturing of multiplayer-owned structures
     if (Session.Type != GAME_NORMAL) {
-        if (*this == STRUCT_V01) { // Check to fix exploit in specific map 'Tournament Ore Rift'
+        if (*this == STRUCT_V01
+            && !Class->NeedsEngineer) { // Check to fix exploit in specific map 'Tournament Ore Rift'
             can_capture = false;
         }
     }
@@ -5831,6 +5894,29 @@ void BuildingClass::Charging_AI(void)
                 Set_Stage(0);
                 Set_Rate(0);
             }
+        }
+    }
+}
+
+/***********************************************************************************************
+ * BuildingClass::Produce_Cash -- Pays out cash from a building that produces income.         *
+ *                                                                                             *
+ *    This is called when the cash production timer expires. The timer is restarted and the   *
+ *    owning house is paid if the building belongs to an active house and is online.           *
+ *=============================================================================================*/
+void BuildingClass::Produce_Cash(void)
+{
+    assert(Buildings.ID(this) == ID);
+    assert(IsActive);
+
+    CashProductionTimer = Class->ProduceCashDelay;
+    if (!House->Is_Passive() && Strength > 0 && Mission != MISSION_CONSTRUCTION && Mission != MISSION_DECONSTRUCTION
+        && (!Class->IsPowered || House->Power_Fraction() >= 1)) {
+        int amount = Class->ProduceCashAmount;
+        if (amount > 0) {
+            House->Refund_Money(amount);
+        } else if (amount < 0) {
+            House->Spend_Money(-amount);
         }
     }
 }

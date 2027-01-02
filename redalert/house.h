@@ -433,6 +433,14 @@ public:
     unsigned CurAircraft;
 
     /*
+    **	How many tech buildings of each type this house owns. Every unit of
+    **	SelfHealInfantryAmount gained heals infantry once per
+    **	SelfHealInfantryFrames frames, and UnitsSelfHeal does the same for units.
+    */
+    int InfantrySelfHeal;
+    int UnitsSelfHeal;
+
+    /*
     **	This is the running total of the number of credits this house has accumulated.
     */
     int Tiberium;
@@ -773,6 +781,19 @@ public:
 
     bool Is_Ally(HouseClass const* house) const;
     bool Is_Ally(ObjectClass const* object) const;
+
+    /*
+    **	Is this one of the passive houses that owns neutral structures and
+    **	civilians? Tech buildings start out owned by one of these houses.
+    */
+    bool Is_Passive(void) const
+    {
+        return (Class->House == HOUSE_NEUTRAL || Class->House == HOUSE_JP);
+    }
+    bool Has_Infantry_Self_Heal(void) const;
+    bool Has_Unit_Self_Heal(void) const;
+    int GetInfSelfHealStep(void) const;
+    int GetUnitSelfHealStep(void) const;
     unsigned int Get_Allies(void) const
     {
         return Allies;

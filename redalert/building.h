@@ -169,6 +169,12 @@ public:
     CDTimerClass<FrameTimerClass> CountDown;
 
     /*
+    **	The amount of time until the next payout from a building that produces
+    **	credits, such as a captured oil pump.
+    */
+    CDTimerClass<FrameTimerClass> CashProductionTimer;
+
+    /*
     **	This is the current animation processing state that the building is
     **	in.
     */
@@ -226,12 +232,14 @@ public:
         , Class(x)
         , Factory(x)
         , CountDown(x)
+        , CashProductionTimer(x)
         , PlacementDelay(x){};
 #else
     BuildingClass(NoInitClass const& x)
         : TechnoClass(x)
         , Class(x)
         , CountDown(x)
+        , CashProductionTimer(x)
         , PlacementDelay(x){};
 #endif
     virtual ~BuildingClass(void);
@@ -333,6 +341,7 @@ public:
     void Rotation_AI(void);
     void Factory_AI(void);
     void Repair_AI(void);
+    void Produce_Cash(void);
     void Animation_AI(void);
     virtual bool Revealed(HouseClass* house);
     virtual void Repair(int control);

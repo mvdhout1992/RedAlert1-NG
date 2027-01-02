@@ -759,6 +759,15 @@ public:
     fixed RepairRate;
 
     /*
+    **	How often and how much infantry and units heal when a tech hospital or
+    **	machine shop gives self healing to their owner's house.
+    */
+    int SelfHealInfantryFrames;
+    int SelfHealInfantryAmount;
+    int SelfHealUnitFrames;
+    int SelfHealUnitAmount;
+
+    /*
     **	These fixed point values are used to determine the status (health bar
     **	color) of the game objects. Objects in the 'yellow' are in a cautionary
     **	state. Object in the 'red' are in a danger state.

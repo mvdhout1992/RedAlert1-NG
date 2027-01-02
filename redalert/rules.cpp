@@ -231,6 +231,10 @@ RulesClass::RulesClass(void)
     , URepairStep(5)
     , URepairPercent(1, 4)
     , RepairRate(".016")
+    , SelfHealInfantryFrames(50)
+    , SelfHealInfantryAmount(20)
+    , SelfHealUnitFrames(75)
+    , SelfHealUnitAmount(5)
     , ConditionGreen(1)
     , ConditionYellow(1, 2)
     , ConditionRed(1, 4)
@@ -510,6 +514,10 @@ bool RulesClass::General(CCINIClass& ini)
         URepairPercent = ini.Get_Fixed(GENERAL, "URepairPercent", URepairPercent);
         URepairStep = ini.Get_Int(GENERAL, "URepairStep", URepairStep);
         RepairRate = ini.Get_Fixed(GENERAL, "RepairRate", RepairRate);
+        SelfHealInfantryFrames = ini.Get_Int(GENERAL, "SelfHealInfantryFrames", SelfHealInfantryFrames);
+        SelfHealInfantryAmount = ini.Get_Int(GENERAL, "SelfHealInfantryAmount", SelfHealInfantryAmount);
+        SelfHealUnitFrames = ini.Get_Int(GENERAL, "SelfHealUnitFrames", SelfHealUnitFrames);
+        SelfHealUnitAmount = ini.Get_Int(GENERAL, "SelfHealUnitAmount", SelfHealUnitAmount);
         ShroudRate = ini.Get_Fixed(GENERAL, "ShroudRate", ShroudRate);
         SpeakDelay = ini.Get_Fixed(GENERAL, "SpeakDelay", SpeakDelay);
         StrayDistance = ini.Get_Lepton(GENERAL, "Stray", StrayDistance);

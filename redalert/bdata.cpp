@@ -2741,10 +2741,20 @@ BuildingTypeClass::BuildingTypeClass(StructType type,
     , IsBibbed(false)
     , IsWall(is_wall)
     , IsSimpleDamage(is_simpledamage)
-    , IsCaptureable(false)
+    /*
+    **	The Oil Pump and the Church stand in for the Tech Oil Derrick and Tech
+    **	Hospital from Yuri's Revenge while those buildings are being tested.
+    */
+    , IsCaptureable(type == STRUCT_PUMP || type == STRUCT_V01)
     , IsRegulated(is_regulated)
     , IsPowered(false)
-    , IsUnsellable(false)
+    , IsUnsellable(type == STRUCT_PUMP || type == STRUCT_V01)
+    , NeedsEngineer(type == STRUCT_PUMP || type == STRUCT_V01)
+    , ProduceCashStartup(type == STRUCT_PUMP ? 1000 : 0)
+    , ProduceCashAmount(type == STRUCT_PUMP ? 20 : 0)
+    , ProduceCashDelay(type == STRUCT_PUMP ? 100 : 0)
+    , InfantryGainSelfHeal(type == STRUCT_V01 ? 1 : 0)
+    , UnitsGainSelfHeal(0)
     , FoundationFace(foundation)
     , Adjacent(1)
     , ToBuild(tobuild)
@@ -3588,6 +3598,12 @@ bool BuildingTypeClass::Read_INI(CCINIClass& ini)
         IsBibbed = ini.Get_Bool(Name(), "Bib", IsBibbed);
         IsUnsellable = ini.Get_Bool(Name(), "Unsellable", IsUnsellable);
         IsBase = ini.Get_Bool(Name(), "BaseNormal", IsBase);
+        NeedsEngineer = ini.Get_Bool(Name(), "NeedsEngineer", NeedsEngineer);
+        ProduceCashStartup = ini.Get_Int(Name(), "ProduceCashStartup", ProduceCashStartup);
+        ProduceCashAmount = ini.Get_Int(Name(), "ProduceCashAmount", ProduceCashAmount);
+        ProduceCashDelay = ini.Get_Int(Name(), "ProduceCashDelay", ProduceCashDelay);
+        InfantryGainSelfHeal = ini.Get_Int(Name(), "InfantryGainSelfHeal", InfantryGainSelfHeal);
+        UnitsGainSelfHeal = ini.Get_Int(Name(), "UnitsGainSelfHeal", UnitsGainSelfHeal);
         Power = ini.Get_Int(Name(), "Power", (Power > 0) ? Power : -Drain);
 
         /*

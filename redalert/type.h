@@ -691,6 +691,28 @@ public:
     unsigned IsUnsellable : 1;
 
     /*
+    **	Tech buildings require an engineer to capture them. This also allows an
+    **	engineer to capture the building regardless of how much damage it has.
+    */
+    unsigned NeedsEngineer : 1;
+
+    /*
+    **	Some buildings produce a steady income. These values control how much
+    **	cash is granted when the building is captured from a passive house, and
+    **	how often it pays out afterwards.
+    */
+    int ProduceCashStartup;
+    int ProduceCashAmount;
+    int ProduceCashDelay;
+
+    /*
+    **	A building with either of these values gives all units of its owner the
+    **	ability to heal over time. Tech hospitals and machine shops use this.
+    */
+    int InfantryGainSelfHeal;
+    int UnitsGainSelfHeal;
+
+    /*
     **	This is the direction (from the center cell) of the building in order to find a
     **	legitimate foundation square. This location will be used for targeting and capture
     **	move destination purposes.
