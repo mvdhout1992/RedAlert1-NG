@@ -241,17 +241,67 @@ void Main_Game(int argc, char* argv[])
 #endif
 
         /*
-        **	Scripted MS2 run: execute exactly the requested number of real simulation ticks.
+        **	Scripted MS2 run: execute real simulation ticks through the same
+        **	LogicClass::AI path as the game loop. Multiplayer peers also run the
+        **	real lockstep queue every frame; the frame-0 queue runs before the
+        **	first tick so a map digest mismatch rejects the map before start.
+        **	Optional MS2 save at a tick boundary and optional reload before the loop.
         */
         if (MS2RunTicks > 0) {
-            for (int tick = 0; tick < MS2RunTicks; ++tick) {
-                Logic.AI();
-                Frame++;
-                if (!GameActive || MS2_Result_State() != 0) {
-                    break;
+            if (MS2LoadPath != NULL && MS2LoadPath[0] != '\0') {
+                if (!Load_Game(MS2LoadPath)) {
+                    printf("error: failed to load MS2 save: %s\n", MS2LoadPath);
+                    fflush(stdout);
+                    MS2_Finish_Scripted_Run(1);
                 }
             }
-            MS2_Finish_Scripted_Run(0);
+            bool const multiplayer = Session.Type == GAME_MODEM || Session.Type == GAME_NULL_MODEM
+                || Session.Type == GAME_IPX || Session.Type == GAME_INTERNET;
+            if (multiplayer) {
+                Queue_AI();
+                if (!GameActive) {
+                    MS2_Finish_Scripted_Run(MS2RunExitCode != 0 ? MS2RunExitCode : 1);
+                }
+            }
+            bool saved = false;
+            while (Frame < MS2RunTicks && MS2_Result_State() == 0) {
+                Logic.AI();
+                if (multiplayer) {
+                    Queue_AI();
+                }
+                Frame++;
+                if (!GameActive) {
+                    if (MS2RunExitCode == 0) {
+                        MS2RunExitCode = 1;
+                    }
+                    break;
+                }
+                if (!saved && MS2SavePath != NULL && MS2SavePath[0] != '\0' && MS2SaveAtTick > 0
+                    && Frame >= MS2SaveAtTick) {
+                    if (!Save_Game(MS2SavePath, "MS2 scripted save")) {
+                        printf("error: could not write MS2 save: %s\n", MS2SavePath);
+                        fflush(stdout);
+                        MS2_Finish_Scripted_Run(1);
+                    }
+                    saved = true;
+                    printf("ms2: saved %s at tick %d ms2chunk=%s\n", MS2SavePath, Frame,
+                           MS2_Active() ? "yes" : "no");
+                    fflush(stdout);
+                }
+            }
+            if (!saved && MS2SavePath != NULL && MS2SavePath[0] != '\0' && GameActive && MS2RunExitCode == 0
+                && (MS2SaveAtTick <= 0 || Frame >= MS2SaveAtTick)) {
+                if (!Save_Game(MS2SavePath, "MS2 scripted save")) {
+                    printf("error: could not write MS2 save: %s\n", MS2SavePath);
+                    fflush(stdout);
+                    MS2_Finish_Scripted_Run(1);
+                }
+                saved = true;
+                printf("ms2: saved %s at tick %d ms2chunk=%s\n", MS2SavePath, Frame,
+                       MS2_Active() ? "yes" : "no");
+                fflush(stdout);
+            }
+            MS2_Finish_Scripted_Run(MS2RunExitCode);
         }
 
         /*

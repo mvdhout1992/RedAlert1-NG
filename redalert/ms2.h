@@ -33,6 +33,43 @@ extern int MS2RunTicks;
 extern bool MS2LoadFailed;
 
 /*
+**  Scripted save/reload switches (gate R3): --MS2-SAVE=<file> writes a save
+**  at --MS2-SAVE-AT=<tick> (or at the end of the run), --MS2-LOAD=<file> loads
+**  that save before the scripted loop starts. MS2RunExitCode carries a
+**  non-zero exit status back to the scripted loop (map digest mismatch,
+**  rejected MS2 save, failed load).
+*/
+extern char const* MS2SavePath;
+extern int MS2SaveAtTick;
+extern char const* MS2LoadPath;
+extern int MS2RunExitCode;
+
+/*
+**  MS2 save chunk (gate R3). The chunk is written after Scen only when the
+**  scenario has an active MS2 script; legacy saves have no chunk and keep the
+**  legacy layout. The map digest covers the whole map INI file bytes,
+**  including [MS2].
+*/
+#define MS2_SAVE_MAGIC "MS2SAVE1"
+#define MS2_SAVE_MAGIC_SIZE 8
+#define MS2_SAVE_CHUNK_VERSION 1
+#define MS2_CATALOGUE_VERSION 1
+
+class Pipe;
+class Straw;
+
+int MS2_Compute_Map_Digest(char const* path, unsigned char digest[20]);
+bool MS2_Resolve_Map_Path(char const* name, char* out, int outSize);
+void MS2_Digest_Hex(unsigned char const digest[20], char out[41]);
+bool MS2_Active(void);
+bool MS2_Chunk_Loaded(void);
+int MS2_Tick_Count(void);
+unsigned long long MS2_Action_Hash(void);
+void MS2_Save_Chunk(Pipe& pipe);
+bool MS2_Load_Chunk(Straw& straw);
+void MS2_Load_Chunk_Apply(void);
+
+/*
 **  Statically validate the map file at path. Prints one diagnostic per line:
 **      <path>: error|warning: <Section>/<Key>: <reason>
 **  and a final summary line. Returns 0 when the map is clean or has warnings

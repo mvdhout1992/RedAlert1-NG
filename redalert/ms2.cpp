@@ -12,6 +12,7 @@
 #include "ms2.h"
 #include "ms2_runtime.h"
 #include "ms2_catalogue_generated.h"
+#include "sha.h"
 
 #include <algorithm>
 #include <map>
@@ -23,6 +24,10 @@ char const* MS2ValidateMapPath = NULL;
 char const* MS2TracePath = NULL;
 int MS2RunTicks = 0;
 bool MS2LoadFailed = false;
+char const* MS2SavePath = NULL;
+int MS2SaveAtTick = -1;
+char const* MS2LoadPath = NULL;
+int MS2RunExitCode = 0;
 
 namespace
 {
@@ -2936,6 +2941,89 @@ void Validator::BuildCompiled(MS2CompiledMap& out) const
 }
 
 } // namespace
+
+
+/***********************************************************************************************
+ * Map digest and map path helpers (gate R3).                                                  *
+ *                                                                                             *
+ * The digest is the SHA-1 of the whole map INI file as stored on disk, including every        *
+ * legacy section and every [MS2] section. It is independent of parse order and of the        *
+ * engine's INI database, so any peer with a different script (or any other INI change)        *
+ * computes a different digest before the match starts.                                        *
+ *=============================================================================================*/
+void MS2_Digest_Hex(unsigned char const digest[20], char out[41])
+{
+    static char const hex[] = "0123456789abcdef";
+    for (int i = 0; i < 20; ++i) {
+        out[i * 2] = hex[(digest[i] >> 4) & 0xF];
+        out[i * 2 + 1] = hex[digest[i] & 0xF];
+    }
+    out[40] = '\0';
+}
+
+bool MS2_Resolve_Map_Path(char const* name, char* out, int outSize)
+{
+    if (name == NULL || name[0] == '\0' || out == NULL || outSize <= 0) {
+        return false;
+    }
+    FILE* file = fopen(name, "rb");
+    if (file != NULL) {
+        fclose(file);
+        strncpy(out, name, (size_t)outSize - 1);
+        out[outSize - 1] = '\0';
+        return true;
+    }
+    for (int index = 0;; ++index) {
+        char const* search = CDFileClass::Get_Search_Path(index);
+        if (search == NULL) {
+            break;
+        }
+        if (search[0] == '\0') {
+            continue;
+        }
+        char candidate[1024];
+        size_t length = strlen(search);
+        char const* separator = (search[length - 1] == '/' || search[length - 1] == '\\') ? "" : "/";
+        snprintf(candidate, sizeof(candidate), "%s%s%s", search, separator, name);
+        file = fopen(candidate, "rb");
+        if (file != NULL) {
+            fclose(file);
+            strncpy(out, candidate, (size_t)outSize - 1);
+            out[outSize - 1] = '\0';
+            return true;
+        }
+    }
+    return false;
+}
+
+int MS2_Compute_Map_Digest(char const* path, unsigned char digest[20])
+{
+    if (path == NULL || path[0] == '\0') {
+        return 1;
+    }
+    char resolved[1024];
+    char const* use = path;
+    FILE* file = fopen(path, "rb");
+    if (file == NULL) {
+        if (!MS2_Resolve_Map_Path(path, resolved, sizeof(resolved))) {
+            return 1;
+        }
+        use = resolved;
+        file = fopen(use, "rb");
+    }
+    if (file == NULL) {
+        return 1;
+    }
+    SHAEngine sha;
+    unsigned char buffer[4096];
+    size_t got;
+    while ((got = fread(buffer, 1, sizeof(buffer), file)) > 0) {
+        sha.Hash(buffer, (int32_t)got);
+    }
+    fclose(file);
+    sha.Result(digest);
+    return 0;
+}
 
 int MS2_Compile_Map_File(char const* path, MS2CompiledMap& out, bool printDiagnostics)
 {

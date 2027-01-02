@@ -1406,6 +1406,21 @@ bool Parse_Command_Line(int argc, char* argv[])
             }
             continue;
         }
+        if (strncmp(string, "--MS2-SAVE=", 11) == 0) {
+            MS2SavePath = argv[index] + 11;
+            continue;
+        }
+        if (strncmp(string, "--MS2-SAVE-AT=", 14) == 0) {
+            MS2SaveAtTick = atoi(argv[index] + 14);
+            if (MS2SaveAtTick < 0) {
+                MS2SaveAtTick = 0;
+            }
+            continue;
+        }
+        if (strncmp(string, "--MS2-LOAD=", 11) == 0) {
+            MS2LoadPath = argv[index] + 11;
+            continue;
+        }
 
         bool processed = true;
         unsigned ob = unsigned(Obfuscate(string));

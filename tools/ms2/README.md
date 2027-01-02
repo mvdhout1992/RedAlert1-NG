@@ -156,3 +156,67 @@ asserts that the manifest covers the required error and warning class lists.
 manifest's `legacyWarningBaseline` list (empty at M2) and fails on any new one.
 `--data DIR` sets the executable's working directory; the static switch needs
 no game data.
+
+## Deterministic saves, lockstep and map digest (R3)
+
+Gate R3 of [design/map-scripting-milestones.md](../../design/map-scripting-milestones.md):
+the versioned MS2-only save chunk in `redalert/saveload.cpp` (after `Scen`,
+before the legacy heap blocks), whole-INI map digest validation, deterministic
+action hashing and the two-peer localhost runner. Legacy saves have no chunk
+and keep the legacy layout; `ioobj.cpp` is unchanged.
+
+### Engine behaviour
+
+- **Map digest.** SHA-1 over every byte of the map file, including all legacy
+  sections and `[MS2]`. `ScenarioCRC` is the CRC of that digest, so the existing
+  frame-0 `FRAMESYNC` check rejects a peer with a different map before the
+  match. In scripted runs (`--MS2-RUN`) the mismatch prints
+  `error: map digest mismatch: local=<40 hex> (crc=<8 hex>) peer-crc=<8 hex>`
+  and exits 1; both scripted peers resend their `FRAMESYNC` briefly so both
+  see the diagnostic.
+- **MS2 save chunk.** Written only when the map has `[MS2]` (`MS2SAVE1` magic,
+  chunk version, catalogue version, map digest, tick, result state, action
+  hash, rule armed/disabled/fired/cooldown/latch state, variables, timers,
+  objective states, team instances and order cursors, tags; no transient
+  notification buffer, no pointer values). Loading validates the magic,
+  chunk/catalogue version, map digest and compiled counts; a mismatch prints
+  `error: MS2 save rejected: ...` and fails the load before any heap is
+  loaded. Legacy saves without the magic load through the unchanged legacy
+  path (the peeked bytes are pushed back).
+- **Action hash.** 64-bit FNV-1a over simulation trace lines (presentation
+  queue lines and presentation action lines excluded, action numbers
+  normalised to the action type). The rolling hash is saved in the MS2 chunk
+  and printed at the end of a scripted run as
+  `MS2 actionhash=<16 hex> tick=<n> exit=<n>` (and as a `ms2 actionhash=` trace
+  summary line). `run_scripted.py` recomputes the same hash in Python and
+  compares it with the engine value.
+- **Determinism.** MS2 evaluation is integer-only and iterates declaration
+  order; `PlayerPtr` is only used for the local win/lose display projection
+  and presentation. `Win`/`Lose` store a synchronized result kind and target
+  houses, and an MS2 save skips the legacy `Overpass` load fixup (which
+  consumes RNG) so reload continues identically.
+- **Scripted switches.** `--MS2-SAVE=<file>`, `--MS2-SAVE-AT=<tick>`,
+  `--MS2-LOAD=<file>`; `--MS2-RUN=<ticks>` is the total tick target, so a
+  reload continues from the saved tick. `run_scripted.py` writes a
+  deterministic `Seed=<n>` (default 1, `--seed`) into `spawn.ini`; the R2 APC
+  completion variation was the wall-clock random seed shifting legacy mission
+  delays.
+
+### Runner checks
+
+```sh
+python tools/ms2/run_scripted.py --map tests/ms2/fixtures/r2/bridgehead_win.ini --save-at 300 --reload
+python tools/ms2/run_scripted.py --map tests/ms2/fixtures/r3/peers.ini --peers 2
+python tools/ms2/run_scripted.py --map tests/ms2/fixtures/r3/peers.ini --peers 2 \
+    --peer2-map tests/ms2/fixtures/r3/peers_mismatch.ini
+python tools/ms2/run_scripted.py --map tests/ms2/legacy/baseline.ini \
+    --baseline tests/ms2/legacy/baseline.json --save-at 50 --reload
+```
+
+`--save-at N --reload` runs the map uninterrupted, then saves at tick N and
+reloads in a second real process; both the engine and Python action hashes and
+the simulation hash must match, and the combined trace must satisfy the
+fixture expectations. `--reload-map <other map>` requires the save to be
+rejected with a digest diagnostic. `--peers 2` starts two real `-LOCALHOST`
+peers with separate spawn files and ports; `--peer2-map` requires both to
+reject before start. See `tests/ms2/fixtures/r3/README.md`.

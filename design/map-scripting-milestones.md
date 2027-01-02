@@ -32,7 +32,7 @@ reviewed.
 | M2 | Map compiler, validation and `--validate-map` | Phase 0, slice B | M1 | Awaiting review |
 | R1 | Core state, P0 conditions, lifecycle, opt-in | Phase 1, slice A | M2 | Ready for review |
 | R2 | P0 world actions, teams and P0 orders | Phase 1, slice B | R1 | Ready for review |
-| R3 | Deterministic saves, lockstep and map digest | Phase 1, slice C | R2 | Not started |
+| R3 | Deterministic saves, lockstep and map digest | Phase 1, slice C | R2 | Ready for review |
 | R4 | Co-op houses and `Players` | Phase 1, slice D | R3 | Not started |
 | R5 | Catalogue depth: P1/P2 entries and P1 orders | Phase 2 | R4 | Not started |
 | R6 | Editor, migration and scale | Phase 3 | R5 | Not started |

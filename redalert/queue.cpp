@@ -84,6 +84,7 @@
 #include "common/settings.h"
 #include "msgbox.h"
 #include "common/paths.h"
+#include "ms2.h"
 #include "common/framelimit.h"
 
 #ifdef WOLAPI_INTEGRATION
@@ -107,6 +108,7 @@ static char LaggingPlayer[MPLAYER_NAME_MAX]; // The player who holds up the game
 // ColorNames is for debug output in Print_CRCs
 //---------------------------------------------------------------------------
 static unsigned int GameCRC;
+static unsigned int ScenarioMismatchPeerCRC = 0;
 static unsigned int CRC[32] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 static const char* ColorNames[] = {"Yellow",
@@ -773,7 +775,23 @@ static void Queue_AI_Multiplayer(void)
             } else if (rc == RC_NOT_RESPONDING) {
                 WWMessageBox().Process(TXT_SYSTEM_NOT_RESPONDING);
             } else if (rc == RC_SCENARIO_MISMATCH) {
-                WWMessageBox().Process(TXT_SCENARIOS_DO_NOT_MATCH);
+                if (MS2RunTicks > 0) {
+                    printf("error: map digest mismatch: local=%s (crc=%08x) peer-crc=%08x\n", ScenarioMapDigest,
+                           ScenarioCRC, ScenarioMismatchPeerCRC);
+                    fflush(stdout);
+                    /*
+                    **  Resend our FRAMESYNC briefly so the other peer also receives
+                    **  the mismatch instead of waiting for a timeout.
+                    */
+                    for (int resend = 0; resend < 8; ++resend) {
+                        Send_FrameSync(net, my_sent);
+                        Ipx.Service();
+                        Sleep(50);
+                    }
+                    MS2RunExitCode = 1;
+                } else {
+                    WWMessageBox().Process(TXT_SCENARIOS_DO_NOT_MATCH);
+                }
             } else if (rc == RC_DOLIST_FULL) {
                 WWMessageBox().Process(TXT_QUEUE_FULL);
             }
@@ -929,7 +947,19 @@ static void Queue_AI_Multiplayer(void)
         if (rc == RC_NOT_RESPONDING) {
             WWMessageBox().Process(TXT_SYSTEM_NOT_RESPONDING);
         } else if (rc == RC_SCENARIO_MISMATCH) {
-            WWMessageBox().Process(TXT_SCENARIOS_DO_NOT_MATCH);
+            if (MS2RunTicks > 0) {
+                printf("error: map digest mismatch: local=%s (crc=%08x) peer-crc=%08x\n", ScenarioMapDigest,
+                       ScenarioCRC, ScenarioMismatchPeerCRC);
+                fflush(stdout);
+                for (int resend = 0; resend < 8; ++resend) {
+                    Send_FrameSync(net, my_sent);
+                    Ipx.Service();
+                    Sleep(50);
+                }
+                MS2RunExitCode = 1;
+            } else {
+                WWMessageBox().Process(TXT_SCENARIOS_DO_NOT_MATCH);
+            }
         } else if (rc == RC_DOLIST_FULL) {
             WWMessageBox().Process(TXT_QUEUE_FULL);
         }
@@ -2066,6 +2096,7 @@ static RetcodeType Process_Receive_Packet(ConnManClass* net,
     //	but we must check the ScenarioCRC value.
     //------------------------------------------------------------------------
     else if (event->Data.FrameInfo.CRC != ScenarioCRC) {
+        ScenarioMismatchPeerCRC = event->Data.FrameInfo.CRC;
         return (RC_SCENARIO_MISMATCH);
     }
 

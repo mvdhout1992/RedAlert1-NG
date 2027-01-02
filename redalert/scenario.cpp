@@ -71,6 +71,7 @@
 #include "common/framelimit.h"
 #include "common/xstraw.h"
 #include "ms2.h"
+#include "sha.h"
 
 extern int PreserveVQAScreen;
 
@@ -2386,16 +2387,27 @@ bool Read_Scenario_INI(char* fname, bool)
 #endif
 
     /*
-    ** Init the Scenario CRC value
+    ** Init the Scenario CRC value from the whole map INI digest (gate R3).
+    ** The digest is the SHA-1 of every byte of the map file, including all
+    ** legacy sections and [MS2]. Peers with a different script therefore fail
+    ** the frame-0 ScenarioCRC check before the match starts.
     */
     ScenarioCRC = 0;
-#ifdef TOFIX
-    len = strlen(buffer);
-    for (int i = 0; i < len; i++) {
-        val = (unsigned char)buffer[i];
-        Add_CRC(&ScenarioCRC, (unsigned int)val);
+    {
+        unsigned char mapDigest[20];
+        memset(mapDigest, 0, sizeof(mapDigest));
+        if (Get_Playback_Map(fname, map_data, map_size)) {
+            SHAEngine sha;
+            sha.Hash(map_data, map_size);
+            sha.Result(mapDigest);
+        } else if (MS2_Compute_Map_Digest(fname, mapDigest) != 0) {
+            memset(mapDigest, 0, sizeof(mapDigest));
+        }
+        for (int digestIndex = 0; digestIndex < 20; ++digestIndex) {
+            Add_CRC(&ScenarioCRC, (unsigned int)mapDigest[digestIndex]);
+        }
+        MS2_Digest_Hex(mapDigest, ScenarioMapDigest);
     }
-#endif
 
     /*
     **	Fetch the appropriate movie names from the INI file.

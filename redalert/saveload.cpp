@@ -56,6 +56,7 @@
 #include "vortex.h"
 #include "carry.h"
 #include "spawner.h"
+#include "ms2.h"
 #ifndef REMASTER_BUILD
 #include "beacon.h"
 #include "planning.h"
@@ -85,6 +86,45 @@ extern bool DLLLoad(Straw& file);
         + sizeof(TriggerTypeClass) + sizeof(UnitClass) + sizeof(UnitTypeClass) + sizeof(VesselClass)                   \
         + sizeof(ScenarioClass) + sizeof(ChronalVortexClass)))
 //										sizeof(Waypoint)))
+
+/*
+**  Pushback straw: serves a small prefix before passing reads to the next straw.
+**  Used to peek for the optional MS2 save chunk without disturbing legacy saves.
+*/
+class PrefixStraw : public Straw
+{
+public:
+    PrefixStraw(unsigned char const* prefix, int length, Straw* next)
+        : Position(0)
+        , Length(length)
+    {
+        if (Length > (int)sizeof(Buffer)) {
+            Length = (int)sizeof(Buffer);
+        }
+        if (Length > 0) {
+            memcpy(Buffer, prefix, (size_t)Length);
+        }
+        Get_From(next);
+    }
+
+    virtual int Get(void* output, int length)
+    {
+        unsigned char* out = (unsigned char*)output;
+        int total = 0;
+        while (total < length && Position < Length) {
+            out[total++] = Buffer[Position++];
+        }
+        if (total < length) {
+            total += Straw::Get(out + total, length - total);
+        }
+        return total;
+    }
+
+private:
+    unsigned char Buffer[MS2_SAVE_MAGIC_SIZE];
+    int Position;
+    int Length;
+};
 
 static int Reconcile_Players(void);
 extern bool Is_Mission_Counterstrike(char* file_name);
@@ -190,6 +230,13 @@ static void Put_All(Pipe& pipe, int save_net)
     **	Save the scenario global information.
     */
     pipe.Put(&Scen, sizeof(Scen));
+
+    /*
+    **	Optional versioned MS2 save chunk (gate R3). Written only for MS2 maps,
+    **	right after Scen and before the legacy heap blocks; legacy saves are
+    **	unchanged and ioobj.cpp pointer coding stays legacy-only.
+    */
+    MS2_Save_Chunk(pipe);
 
     /*
     **	Save the map.  The map must be saved first, since it saves the Theater.
@@ -559,12 +606,31 @@ bool Save_Game(const char* file_name, const char* descr)
  *                                                                                             *
  * WARNINGS:   The scenario must have been cleared. The pointers must be decoded afterwards.   *
  *=============================================================================================*/
-static void Get_All(Straw& straw, int& load_net)
+static bool Get_All(Straw& straw, int& load_net)
 {
     /*
     **	Load the scenario global information.
     */
     straw.Get(&Scen, sizeof(Scen));
+
+    /*
+    **	Peek for the optional MS2 save chunk that follows Scen. Legacy saves have
+    **	no chunk, so the bytes read here are pushed back and Map.Load sees the
+    **	original legacy layout byte for byte.
+    */
+    unsigned char ms2Magic[MS2_SAVE_MAGIC_SIZE];
+    int ms2MagicGot = straw.Get(ms2Magic, MS2_SAVE_MAGIC_SIZE);
+    PrefixStraw prefixStraw(ms2Magic, ms2MagicGot, &straw);
+    Straw* body = &straw;
+    bool ms2Pending = false;
+    if (ms2MagicGot == MS2_SAVE_MAGIC_SIZE && memcmp(ms2Magic, MS2_SAVE_MAGIC, MS2_SAVE_MAGIC_SIZE) == 0) {
+        if (!MS2_Load_Chunk(straw)) {
+            return false;
+        }
+        ms2Pending = true;
+    } else {
+        body = &prefixStraw;
+    }
 
     /*
     **	Fixup the Sessionclass scenario info so we can work out which
@@ -617,69 +683,69 @@ static void Get_All(Straw& straw, int& load_net)
     **	what the Theater is; this must be done before any objects are created, so
     **	they'll be properly created.
     */
-    Map.Load(straw);
+    Map.Load(*body);
 
     Call_Back();
 
     /*
     **	Load the object data.
     */
-    Houses.Load(straw);
-    TeamTypes.Load(straw);
-    Teams.Load(straw);
-    TriggerTypes.Load(straw);
-    Triggers.Load(straw);
-    Aircraft.Load(straw);
-    Anims.Load(straw);
-    Buildings.Load(straw);
-    Bullets.Load(straw);
+    Houses.Load(*body);
+    TeamTypes.Load(*body);
+    Teams.Load(*body);
+    TriggerTypes.Load(*body);
+    Triggers.Load(*body);
+    Aircraft.Load(*body);
+    Anims.Load(*body);
+    Buildings.Load(*body);
+    Bullets.Load(*body);
 
     Call_Back();
 
-    Infantry.Load(straw);
-    Overlays.Load(straw);
-    Smudges.Load(straw);
-    Templates.Load(straw);
-    Terrains.Load(straw);
-    Units.Load(straw);
-    Factories.Load(straw);
-    Vessels.Load(straw);
+    Infantry.Load(*body);
+    Overlays.Load(*body);
+    Smudges.Load(*body);
+    Templates.Load(*body);
+    Terrains.Load(*body);
+    Units.Load(*body);
+    Factories.Load(*body);
+    Vessels.Load(*body);
 
     /*
     **	Load the Logic & Map Layers
     */
-    Logic.Load(straw);
+    Logic.Load(*body);
 
     int count;
-    straw.Get(&count, sizeof(count));
+    body->Get(&count, sizeof(count));
     MapTriggers.Clear();
     int index;
     for (index = 0; index < count; index++) {
         TARGET target;
-        straw.Get(&target, sizeof(target));
+        body->Get(&target, sizeof(target));
         MapTriggers.Add(As_Trigger(target));
     }
 
-    straw.Get(&count, sizeof(count));
+    body->Get(&count, sizeof(count));
     LogicTriggers.Clear();
     for (index = 0; index < count; index++) {
         TARGET target;
-        straw.Get(&target, sizeof(target));
+        body->Get(&target, sizeof(target));
         LogicTriggers.Add(As_Trigger(target));
     }
 
     for (HousesType h = HOUSE_FIRST; h < HOUSE_COUNT; h++) {
-        straw.Get(&count, sizeof(count));
+        body->Get(&count, sizeof(count));
         HouseTriggers[h].Clear();
         for (index = 0; index < count; index++) {
             TARGET target;
-            straw.Get(&target, sizeof(target));
+            body->Get(&target, sizeof(target));
             HouseTriggers[h].Add(As_Trigger(target));
         }
     }
 
     for (int i = 0; i < LAYER_COUNT; i++) {
-        Map.Layer[i].Load(straw);
+        Map.Layer[i].Load(*body);
     }
 
     Call_Back();
@@ -687,13 +753,13 @@ static void Get_All(Straw& straw, int& load_net)
     /*
     **	Load the Score
     */
-    straw.Get(&Score, sizeof(Score));
+    body->Get(&Score, sizeof(Score));
     new (&Score) ScoreClass(NoInitClass());
 
     /*
     **	Load the AI Base
     */
-    Base.Load(straw);
+    Base.Load(*body);
 
     /*
     **	Delete any carryover pseudo-saved game list.
@@ -709,12 +775,12 @@ static void Get_All(Straw& straw, int& load_net)
     **	Load any carryover pseudo-saved game list.
     */
     int carry_count = 0;
-    straw.Get(&carry_count, sizeof(carry_count));
+    body->Get(&carry_count, sizeof(carry_count));
     while (carry_count) {
         CarryoverClass* cptr = new CarryoverClass;
         assert(cptr != NULL);
 
-        straw.Get(cptr, sizeof(CarryoverClass));
+        body->Get(cptr, sizeof(CarryoverClass));
         new (cptr) CarryoverClass(NoInitClass());
         cptr->Zap();
 
@@ -731,14 +797,14 @@ static void Get_All(Straw& straw, int& load_net)
     /*
     **	Load miscellaneous variables, including the map size & the Theater
     */
-    Load_Misc_Values(straw);
+    Load_Misc_Values(*body);
 
     /*
     **	Load multiplayer values
     */
-    straw.Get(&load_net, sizeof(load_net));
+    body->Get(&load_net, sizeof(load_net));
     if (load_net) {
-        Load_MPlayer_Values(straw);
+        Load_MPlayer_Values(*body);
     }
 
 #ifndef REMASTER_BUILD
@@ -746,14 +812,16 @@ static void Get_All(Straw& straw, int& load_net)
     ** Beacons come last, and the waypoint routes after them. Older saves end before both
     ** blocks, and a save without a beacon block has no route block either.
     */
-    if (Beacon_Load(straw)) {
-        Plan_Load(straw);
+    if (Beacon_Load(*body)) {
+        Plan_Load(*body);
     } else {
         Plan_Clear();
     }
 #endif
-}
 
+    (void)ms2Pending;
+    return true;
+}
 /***********************************************************************************************
  * Save_Snapshot -- Stores the game, to continue exactly from there with Load_Snapshot.        *
  *                                                                                             *
@@ -778,8 +846,11 @@ void Load_Snapshot(Straw& source)
     int load_net = 0;
 
     Clear_Scenario();
-    Get_All(source, load_net);
+    if (!Get_All(source, load_net)) {
+        return;
+    }
     Decode_All_Pointers();
+    MS2_Load_Chunk_Apply();
     Map.Init_IO();
     Map.Flag_To_Redraw(true);
     ScenarioInit = 0;
@@ -980,10 +1051,14 @@ bool Load_Game(const char* file_name)
 
     Clear_Scenario();
 
-    Get_All(straw, load_net);
+    if (!Get_All(straw, load_net)) {
+        file.Close();
+        return (false);
+    }
 
     file.Close();
     Decode_All_Pointers();
+    MS2_Load_Chunk_Apply();
 #ifndef REMASTER_BUILD
     int view_x = Coord_X(Map.TacticalCoord) + Map.TacLeptonWidth / 2;
     int view_y = Coord_Y(Map.TacticalCoord) + Map.TacLeptonHeight / 2;
@@ -1002,7 +1077,12 @@ bool Load_Game(const char* file_name)
     **	Fixup any expediency data that can be inferred from the physical
     **	data loaded.
     */
-    Post_Load_Game(load_net);
+    /*
+    **  An MS2 save restores the exact saved simulation state; skip the legacy
+    **  Overpass fixup (which consumes RNG, as for a multiplayer load) so a
+    **  reloaded MS2 run continues deterministically. Legacy saves are unchanged.
+    */
+    Post_Load_Game(load_net || MS2_Chunk_Loaded());
 
     /*
     ** Re-init unit trackers. A skirmish keeps them for the statistics.

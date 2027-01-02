@@ -1,0 +1,25 @@
+{
+  "runTicks": 120,
+  "exit": 0,
+  "expectResult": "win",
+  "resultTick": 45,
+  "firesExact": [
+    {"tick": 1, "rule": "Grow"},
+    {"tick": 2, "rule": "Grow"},
+    {"tick": 3, "rule": "Grow"},
+    {"tick": 4, "rule": "Grow"},
+    {"tick": 5, "rule": "Grow"},
+    {"tick": 15, "rule": "Start"},
+    {"tick": 16, "rule": "Grow"},
+    {"tick": 17, "rule": "Grow"},
+    {"tick": 18, "rule": "Grow"},
+    {"tick": 19, "rule": "Grow"},
+    {"tick": 45, "rule": "Finish"}
+  ],
+  "commands": [
+    {"tick": 45, "kind": "Win", "target": "Greece", "result": "ok"}
+  ],
+  "results": [
+    {"tick": 45, "result": "win"}
+  ]
+}

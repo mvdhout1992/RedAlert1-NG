@@ -12,6 +12,7 @@
 #include "function.h"
 #include "ms2.h"
 #include "ms2_runtime.h"
+#include "sha.h"
 
 #include <algorithm>
 #include <map>
@@ -315,28 +316,77 @@ struct RuntimeState {
     std::vector<WorldCommand> commandQueue;
     std::vector<PresentationItem> presentation;
     bool resultReported;
+    int result; /*  0 none, 1 win, 2 lose; synchronized result state */
+    std::vector<int> resultHouses;
+    unsigned char mapDigest[20];
+    unsigned long long actionHash;
 
     RuntimeState()
         : active(false)
         , tick(0)
         , resultReported(false)
+        , result(0)
+        , actionHash(14695981039346656037ULL)
     {
+        memset(mapDigest, 0, sizeof(mapDigest));
     }
 };
 
 RuntimeState State;
 FILE* TraceFile = NULL;
+bool ChunkLoaded = false;
+
+/*  FNV-1a 64-bit action hash; integer-only and incremental across save/load. */
+static unsigned long long const kActionHashOffset = 14695981039346656037ULL;
+static unsigned long long const kActionHashPrime = 1099511628211ULL;
+
+void WriteTraceLine(char const* line)
+{
+    if (TraceFile == NULL) {
+        return;
+    }
+    fputs(line, TraceFile);
+    fputc('\n', TraceFile);
+}
 
 void Trace(char const* fmt, ...)
 {
     if (TraceFile == NULL) {
         return;
     }
+    char buffer[1024];
     va_list args;
     va_start(args, fmt);
-    vfprintf(TraceFile, fmt, args);
+    vsnprintf(buffer, sizeof(buffer), fmt, args);
     va_end(args);
-    fputc('\n', TraceFile);
+    buffer[sizeof(buffer) - 1] = '\0';
+    WriteTraceLine(buffer);
+}
+
+/*  Fold one canonical simulation line into the rolling action hash. */
+void HashActionLine(char const* line)
+{
+    unsigned long long hash = State.actionHash;
+    for (unsigned char const* p = (unsigned char const*)line; *p != 0; ++p) {
+        hash ^= (unsigned long long)*p;
+        hash *= kActionHashPrime;
+    }
+    hash ^= (unsigned long long)'\n';
+    hash *= kActionHashPrime;
+    State.actionHash = hash;
+}
+
+/*  Simulation trace line: written to the trace and folded into the action hash. */
+void TraceSim(char const* fmt, ...)
+{
+    char buffer[1024];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(buffer, sizeof(buffer), fmt, args);
+    va_end(args);
+    buffer[sizeof(buffer) - 1] = '\0';
+    HashActionLine(buffer);
+    WriteTraceLine(buffer);
 }
 
 void CloseTrace(void)
@@ -1250,7 +1300,7 @@ void StartTeamInstance(RuntimeTeamInstance const& source, int typeIndex)
     inst.leg = 0;
     inst.serial = (int)State.teamInstances.size();
     State.teamInstances.push_back(inst);
-    Trace("tick=%d team=%s instance=%d members=%d started", State.tick,
+    TraceSim("tick=%d team=%s instance=%d members=%d started", State.tick,
           State.teamTypes[typeIndex].name.c_str(), inst.serial, (int)inst.members.size());
 }
 
@@ -1264,7 +1314,7 @@ void TraceOrder(RuntimeTeamInstance const& inst, MS2CompiledTeam const& team, MS
                 char const* result, char const* reason = NULL, char const* detail = NULL)
 {
     (void)inst;
-    Trace("tick=%d team=%s step=%d order=%d:%s result=%s%s%s%s%s", State.tick, team.name.c_str(), order.step, order.sub,
+    TraceSim("tick=%d team=%s step=%d order=%d:%s result=%s%s%s%s%s", State.tick, team.name.c_str(), order.step, order.sub,
           order.def != NULL ? order.def->name : "?", result, reason != NULL ? " reason=" : "",
           reason != NULL ? reason : "", detail != NULL ? " " : "", detail != NULL ? detail : "");
 }
@@ -2016,32 +2066,28 @@ void ExecuteWorldCommands(void)
         }
         case WorldCommand::WIN:
         case WorldCommand::LOSE: {
-            bool any = false;
-            bool playerWins = false;
-            int playerHouse = PlayerPtr != NULL ? (int)PlayerPtr->Class->House : HOUSE_NONE;
-            for (size_t h = 0; h < cmd.houses.size(); ++h) {
-                if (cmd.houses[h] == playerHouse) {
-                    playerWins = (cmd.kind == WorldCommand::WIN);
-                } else {
-                    playerWins = (cmd.kind == WorldCommand::LOSE);
-                }
-                any = true;
-            }
-            if (!any) {
+            if (cmd.houses.empty()) {
                 reason = "no-house";
                 break;
             }
-            PlayerWins = playerWins;
-            PlayerLoses = !playerWins;
+            /*
+            **  The result is synchronized simulation state: the action kind and
+            **  its target houses, never the local PlayerPtr. The local win/lose
+            **  flags are a display projection applied at the end of the tick.
+            */
+            if (State.result == 0) {
+                State.result = (cmd.kind == WorldCommand::WIN) ? 1 : 2;
+                State.resultHouses = cmd.houses;
+            }
             break;
         }
         }
         if (reason == NULL) {
-            Trace("tick=%d command kind=%s target=%s result=ok", State.tick, CommandKindName(cmd.kind),
-                  cmd.target.c_str());
+            TraceSim("tick=%d command kind=%s target=%s result=ok", State.tick, CommandKindName(cmd.kind),
+                     cmd.target.c_str());
         } else {
-            Trace("tick=%d command kind=%s target=%s result=skipped reason=%s", State.tick, CommandKindName(cmd.kind),
-                  cmd.target.c_str(), reason);
+            TraceSim("tick=%d command kind=%s target=%s result=skipped reason=%s", State.tick, CommandKindName(cmd.kind),
+                     cmd.target.c_str(), reason);
         }
     }
 }
@@ -2425,6 +2471,19 @@ bool IsSupportedAction(String const& type)
     return false;
 }
 
+void ApplyResultLocal(void)
+{
+    if (State.result == 0) {
+        return;
+    }
+    int localHouse = PlayerPtr != NULL ? (int)PlayerPtr->Class->House : HOUSE_NONE;
+    bool targeted = InHouses(State.resultHouses, localHouse);
+    bool coop = In_Coop_Mode();
+    bool win = (State.result == 1) ? (coop || targeted) : (!coop && !targeted);
+    PlayerWins = win;
+    PlayerLoses = !win;
+}
+
 void FlushPresentation(void)
 {
     if (State.presentation.empty()) {
@@ -2501,41 +2560,108 @@ void FlushPresentation(void)
     }
 }
 
-} // namespace
 
 /*******************************************************************************
- * Public runtime API.
+ * Save chunk state (gate R3).
  */
-void MS2_Scenario_Reset(void)
+struct PendingChunk {
+    bool valid;
+    MS2CompiledMap compiled;
+    int tick;
+    int result;
+    bool resultReported;
+    std::vector<int> resultHouses;
+    unsigned long long actionHash;
+    struct RuleState {
+        bool enabled;
+        bool armed;
+        bool firedEver;
+        int cooldownRemaining;
+        std::vector<unsigned char> latch;
+        RuleState() : enabled(true), armed(true), firedEver(false), cooldownRemaining(0) {}
+    };
+    std::vector<RuleState> rules;
+    struct VariableState {
+        int globalValue;
+        std::vector<int> houseValue;
+        VariableState() : globalValue(0) {}
+    };
+    std::vector<VariableState> variables;
+    struct TimerState {
+        int remaining;
+        bool active;
+        bool startScenario;
+        bool expiredPending;
+        TimerState() : remaining(0), active(false), startScenario(false), expiredPending(false) {}
+    };
+    std::vector<TimerState> timers;
+    std::vector<int> objectives;
+    std::vector<RuntimeTeamInstance> teams;
+    struct TagState {
+        bool bound;
+        bool dead;
+        TARGET target;
+        TagState() : bound(false), dead(false), target(TARGET_NONE) {}
+    };
+    std::vector<TagState> tags;
+
+    PendingChunk()
+        : valid(false)
+        , tick(0)
+        , result(0)
+        , resultReported(false)
+        , actionHash(14695981039346656037ULL)
+    {
+    }
+};
+
+PendingChunk Pending;
+
+void PutU8(Pipe& pipe, uint8_t value)
 {
-    CloseTrace();
-    State = RuntimeState();
+    pipe.Put(&value, sizeof(value));
+}
+void PutU32(Pipe& pipe, uint32_t value)
+{
+    pipe.Put(&value, sizeof(value));
+}
+void PutI32(Pipe& pipe, int32_t value)
+{
+    pipe.Put(&value, sizeof(value));
+}
+void PutU64(Pipe& pipe, uint64_t value)
+{
+    pipe.Put(&value, sizeof(value));
+}
+bool GetU8(Straw& straw, uint8_t& value)
+{
+    return straw.Get(&value, sizeof(value)) == (int)sizeof(value);
+}
+bool GetU32(Straw& straw, uint32_t& value)
+{
+    return straw.Get(&value, sizeof(value)) == (int)sizeof(value);
+}
+bool GetI32(Straw& straw, int32_t& value)
+{
+    return straw.Get(&value, sizeof(value)) == (int)sizeof(value);
+}
+bool GetU64(Straw& straw, uint64_t& value)
+{
+    return straw.Get(&value, sizeof(value)) == (int)sizeof(value);
 }
 
-int MS2_Scenario_Load(char const* mapPath)
+/*
+**  Build the base runtime state from a compiled map. No scenario-start team
+**  instantiation and no trace file: the fresh-load path and the save-load path
+**  add those themselves.
+*/
+bool InitializeState(MS2CompiledMap const& compiled, char const* mapPath)
 {
-    MS2_Scenario_Reset();
-    MS2LoadFailed = false;
-
-    /*
-    **  The engine type tables are already built and filled from rules.ini and the
-    **  map overrides when the scenario reaches this point (Init_Game, then
-    **  Read_Scenario_INI). MS2_Compile_Map_File validates the map without touching
-    **  them, so no rule data is reloaded here.
-    */
-    MS2CompiledMap compiled;
-    int result = MS2_Compile_Map_File(mapPath, compiled, true);
-    if (result != 0) {
-        MS2LoadFailed = true;
-        return 1;
-    }
-    if (!compiled.enabled) {
-        return 0; /*  legacy map: no MS2 state and no trace file */
-    }
-
+    State = RuntimeState();
     State.active = true;
     State.map = compiled;
     State.tick = 0;
+    State.actionHash = kActionHashOffset;
 
     for (size_t i = 0; i < compiled.regions.size(); ++i) {
         RuntimeRegion region;
@@ -2599,22 +2725,20 @@ int MS2_Scenario_Load(char const* mapPath)
         MS2CompiledRule const& src = compiled.rules[i];
         for (size_t c = 0; c < src.conditions.size(); ++c) {
             if (src.conditions[c].def == NULL || !IsSupportedCondition(src.conditions[c].def->name)) {
-                printf("%s: error: MS2.Rule.%s/Condition.%d.Type: unsupported in MS2 runtime: %s\n", mapPath,
-                       src.name.c_str(), src.conditions[c].number,
+                printf("%s: error: MS2.Rule.%s/Condition.%d.Type: unsupported in MS2 runtime: %s\n",
+                       mapPath != NULL ? mapPath : "map", src.name.c_str(), src.conditions[c].number,
                        src.conditions[c].def != NULL ? src.conditions[c].def->name : "?");
-                MS2LoadFailed = true;
                 State = RuntimeState();
-                return 1;
+                return false;
             }
         }
         for (size_t a = 0; a < src.actions.size(); ++a) {
             if (src.actions[a].def == NULL || !IsSupportedAction(src.actions[a].def->name)) {
-                printf("%s: error: MS2.Rule.%s/Action.%d.Type: unsupported in MS2 runtime: %s\n", mapPath,
-                       src.name.c_str(), src.actions[a].number,
+                printf("%s: error: MS2.Rule.%s/Action.%d.Type: unsupported in MS2 runtime: %s\n",
+                       mapPath != NULL ? mapPath : "map", src.name.c_str(), src.actions[a].number,
                        src.actions[a].def != NULL ? src.actions[a].def->name : "?");
-                MS2LoadFailed = true;
                 State = RuntimeState();
-                return 1;
+                return false;
             }
         }
         RuntimeRule rule;
@@ -2654,6 +2778,101 @@ int MS2_Scenario_Load(char const* mapPath)
             }
         }
     }
+    return true;
+}
+
+void RefreshLastCells(void)
+{
+    State.lastCell.clear();
+    for (int i = 0; i < Logic.Count(); ++i) {
+        ObjectClass* obj = Logic[i];
+        if (IsLiveObject(obj)) {
+            State.lastCell[obj->As_Target()] = ObjectCenterCell(obj);
+        }
+    }
+}
+
+void OpenTraceFresh(void)
+{
+    if (MS2TracePath != NULL && MS2TracePath[0] != '\0') {
+        TraceFile = fopen(MS2TracePath, "w");
+    }
+}
+
+} // namespace
+
+/*******************************************************************************
+ * Public runtime API.
+ */
+
+void MS2_Scenario_Reset(void)
+{
+    CloseTrace();
+    State = RuntimeState();
+    Pending = PendingChunk();
+    ChunkLoaded = false;
+}
+
+bool MS2_Active(void)
+{
+    return State.active;
+}
+
+bool MS2_Chunk_Loaded(void)
+{
+    return ChunkLoaded;
+}
+
+int MS2_Tick_Count(void)
+{
+    return State.active ? State.tick : 0;
+}
+
+unsigned long long MS2_Action_Hash(void)
+{
+    return State.active ? State.actionHash : 0;
+}
+
+int MS2_Scenario_Load(char const* mapPath)
+{
+    MS2_Scenario_Reset();
+    MS2LoadFailed = false;
+
+    /*
+    **  The engine type tables are already built and filled from rules.ini and the
+    **  map overrides when the scenario reaches this point (Init_Game, then
+    **  Read_Scenario_INI). MS2_Compile_Map_File validates the map without touching
+    **  them, so no rule data is reloaded here.
+    */
+    char resolved[1024];
+    char const* compilePath = mapPath;
+    if (mapPath != NULL && MS2_Resolve_Map_Path(mapPath, resolved, sizeof(resolved))) {
+        FILE* direct = fopen(mapPath, "rb");
+        if (direct != NULL) {
+            fclose(direct);
+        } else {
+            compilePath = resolved;
+        }
+    }
+    MS2CompiledMap compiled;
+    int result = MS2_Compile_Map_File(compilePath, compiled, true);
+    if (result != 0) {
+        MS2LoadFailed = true;
+        return 1;
+    }
+    if (!compiled.enabled) {
+        return 0; /*  legacy map: no MS2 state and no trace file */
+    }
+
+    if (!InitializeState(compiled, mapPath)) {
+        MS2LoadFailed = true;
+        return 1;
+    }
+
+    unsigned char digest[20];
+    if (mapPath != NULL && MS2_Compute_Map_Digest(mapPath, digest) == 0) {
+        memcpy(State.mapDigest, digest, sizeof(State.mapDigest));
+    }
 
     /*  Bind tags to the single pre-placed object at their anchor cell. */
     for (size_t t = 0; t < State.tags.size(); ++t) {
@@ -2681,12 +2900,7 @@ int MS2_Scenario_Load(char const* mapPath)
     }
 
     /*  Remember every live object's current cell for region-entry edges. */
-    for (int i = 0; i < Logic.Count(); ++i) {
-        ObjectClass* obj = Logic[i];
-        if (IsLiveObject(obj)) {
-            State.lastCell[obj->As_Target()] = ObjectCenterCell(obj);
-        }
-    }
+    RefreshLastCells();
 
     /*  Scenario-start instantiation: Prebuilt teams recruit free matching map units, Max enforced. */
     for (size_t t = 0; t < State.teamTypes.size(); ++t) {
@@ -2694,8 +2908,8 @@ int MS2_Scenario_Load(char const* mapPath)
             continue;
         }
         if (TeamLiveCount((int)t) >= State.teamTypes[t].maxCount) {
-            Trace("tick=0 command kind=CreateTeam target=%s result=skipped reason=team-max",
-                  State.teamTypes[t].name.c_str());
+            TraceSim("tick=0 command kind=CreateTeam target=%s result=skipped reason=team-max",
+                     State.teamTypes[t].name.c_str());
             continue;
         }
         RuntimeTeamInstance inst;
@@ -2704,14 +2918,475 @@ int MS2_Scenario_Load(char const* mapPath)
             continue;
         }
         StartTeamInstance(inst, (int)t);
-        Trace("tick=0 command kind=CreateTeam target=%s result=ok members=%d", State.teamTypes[t].name.c_str(),
-              recruited);
+        TraceSim("tick=0 command kind=CreateTeam target=%s result=ok members=%d", State.teamTypes[t].name.c_str(),
+                 recruited);
     }
 
-    if (MS2TracePath != NULL && MS2TracePath[0] != '\0') {
-        TraceFile = fopen(MS2TracePath, "w");
-    }
+    OpenTraceFresh();
     return 0;
+}
+
+void MS2_Save_Chunk(Pipe& pipe)
+{
+    if (!State.active) {
+        return; /*  legacy map: no MS2 chunk, legacy save layout unchanged */
+    }
+    pipe.Put(MS2_SAVE_MAGIC, MS2_SAVE_MAGIC_SIZE);
+    PutU32(pipe, MS2_SAVE_CHUNK_VERSION);
+    PutU32(pipe, MS2_CATALOGUE_VERSION);
+    pipe.Put(State.mapDigest, sizeof(State.mapDigest));
+    PutI32(pipe, State.tick);
+    PutI32(pipe, State.result);
+    PutU8(pipe, State.resultReported ? 1 : 0);
+    PutU32(pipe, (uint32_t)State.resultHouses.size());
+    for (size_t i = 0; i < State.resultHouses.size(); ++i) {
+        PutI32(pipe, State.resultHouses[i]);
+    }
+    PutU64(pipe, (uint64_t)State.actionHash);
+
+    PutU32(pipe, (uint32_t)State.rules.size());
+    for (size_t i = 0; i < State.rules.size(); ++i) {
+        RuntimeRule const& rule = State.rules[i];
+        PutU8(pipe, rule.enabled ? 1 : 0);
+        PutU8(pipe, rule.armed ? 1 : 0);
+        PutU8(pipe, rule.firedEver ? 1 : 0);
+        PutI32(pipe, rule.cooldownRemaining);
+        PutU32(pipe, (uint32_t)rule.initialLatch.size());
+        for (size_t l = 0; l < rule.initialLatch.size(); ++l) {
+            PutU8(pipe, rule.initialLatch[l]);
+        }
+    }
+
+    PutU32(pipe, (uint32_t)State.variables.size());
+    for (size_t i = 0; i < State.variables.size(); ++i) {
+        RuntimeVariable const& var = State.variables[i];
+        PutI32(pipe, var.globalValue);
+        PutU32(pipe, (uint32_t)var.houseValue.size());
+        for (size_t h = 0; h < var.houseValue.size(); ++h) {
+            PutI32(pipe, var.houseValue[h]);
+        }
+    }
+
+    PutU32(pipe, (uint32_t)State.timers.size());
+    for (size_t i = 0; i < State.timers.size(); ++i) {
+        RuntimeTimer const& timer = State.timers[i];
+        PutI32(pipe, timer.remaining);
+        PutU8(pipe, timer.active ? 1 : 0);
+        PutU8(pipe, timer.startScenario ? 1 : 0);
+        PutU8(pipe, timer.expiredPending ? 1 : 0);
+    }
+
+    PutU32(pipe, (uint32_t)State.objectives.size());
+    for (size_t i = 0; i < State.objectives.size(); ++i) {
+        PutI32(pipe, State.objectives[i].state);
+    }
+
+    /*  Core v1 has no MS2 random streams; the legacy Scen RNG state is in Scen. */
+    PutU32(pipe, 0);
+
+    PutU32(pipe, (uint32_t)State.teamInstances.size());
+    for (size_t i = 0; i < State.teamInstances.size(); ++i) {
+        RuntimeTeamInstance const& inst = State.teamInstances[i];
+        PutI32(pipe, inst.typeIndex);
+        PutU8(pipe, inst.active ? 1 : 0);
+        PutU8(pipe, inst.started ? 1 : 0);
+        PutU8(pipe, inst.finished ? 1 : 0);
+        PutI32(pipe, inst.stepIndex);
+        PutI32(pipe, inst.subIndex);
+        PutU8(pipe, inst.begun ? 1 : 0);
+        PutI32(pipe, inst.waitRemaining);
+        PutI32(pipe, inst.stepTicks);
+        PutI32(pipe, inst.leg);
+        PutI32(pipe, inst.serial);
+        PutI32(pipe, inst.argCell);
+        PutI32(pipe, inst.argRegion);
+        PutI32(pipe, inst.argCell2);
+        PutI32(pipe, inst.argRegion2);
+        PutI32(pipe, inst.argTarget);
+        PutU32(pipe, (uint32_t)inst.members.size());
+        for (size_t m = 0; m < inst.members.size(); ++m) {
+            PutI32(pipe, inst.members[m]);
+        }
+    }
+
+    PutU32(pipe, (uint32_t)State.tags.size());
+    for (size_t i = 0; i < State.tags.size(); ++i) {
+        RuntimeTag const& tag = State.tags[i];
+        PutU8(pipe, tag.bound ? 1 : 0);
+        PutU8(pipe, tag.dead ? 1 : 0);
+        PutI32(pipe, tag.target);
+    }
+}
+
+bool MS2_Load_Chunk(Straw& straw)
+{
+    Pending = PendingChunk();
+    uint32_t chunkVersion = 0;
+    uint32_t catalogueVersion = 0;
+    unsigned char savedDigest[20];
+    if (!GetU32(straw, chunkVersion) || !GetU32(straw, catalogueVersion)
+        || straw.Get(savedDigest, sizeof(savedDigest)) != (int)sizeof(savedDigest)) {
+        printf("error: MS2 save rejected: truncated MS2 save chunk header\n");
+        return false;
+    }
+    if (chunkVersion != MS2_SAVE_CHUNK_VERSION) {
+        printf("error: MS2 save rejected: unsupported MS2 save chunk version %u (expected %d)\n", chunkVersion,
+               MS2_SAVE_CHUNK_VERSION);
+        return false;
+    }
+    if (catalogueVersion != MS2_CATALOGUE_VERSION) {
+        printf("error: MS2 save rejected: MS2 catalogue version %u does not match %d\n", catalogueVersion,
+               MS2_CATALOGUE_VERSION);
+        return false;
+    }
+
+    char const* mapName = Scen.ScenarioName;
+    char resolved[1024];
+    if (mapName == NULL || mapName[0] == '\0' || !MS2_Resolve_Map_Path(mapName, resolved, sizeof(resolved))) {
+        printf("error: MS2 save rejected: map file not found: %s\n", mapName != NULL ? mapName : "");
+        return false;
+    }
+    unsigned char mapDigest[20];
+    if (MS2_Compute_Map_Digest(resolved, mapDigest) != 0) {
+        printf("error: MS2 save rejected: cannot read map file: %s\n", mapName);
+        return false;
+    }
+    if (memcmp(savedDigest, mapDigest, sizeof(mapDigest)) != 0) {
+        char savedHex[41];
+        char mapHex[41];
+        MS2_Digest_Hex(savedDigest, savedHex);
+        MS2_Digest_Hex(mapDigest, mapHex);
+        printf("error: MS2 save rejected: map digest mismatch: save=%s map=%s (%s)\n", savedHex, mapHex, mapName);
+        return false;
+    }
+
+    MS2CompiledMap compiled;
+    if (MS2_Compile_Map_File(resolved, compiled, true) != 0 || !compiled.enabled) {
+        printf("error: MS2 save rejected: map script is not a valid MS2 map: %s\n", mapName);
+        return false;
+    }
+    Pending.compiled = compiled;
+
+    uint32_t value32 = 0;
+    uint8_t value8 = 0;
+    int32_t valueI32 = 0;
+    uint64_t value64 = 0;
+
+    if (!GetI32(straw, valueI32)) {
+        printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+        return false;
+    }
+    Pending.tick = valueI32;
+    if (!GetI32(straw, valueI32)) {
+        printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+        return false;
+    }
+    Pending.result = valueI32;
+    if (Pending.result < 0 || Pending.result > 2 || !GetU8(straw, value8)) {
+        printf("error: MS2 save rejected: bad MS2 result state\n");
+        return false;
+    }
+    Pending.resultReported = value8 != 0;
+    if (!GetU32(straw, value32) || value32 > (uint32_t)HOUSE_COUNT) {
+        printf("error: MS2 save rejected: bad MS2 result house count\n");
+        return false;
+    }
+    for (uint32_t i = 0; i < value32; ++i) {
+        if (!GetI32(straw, valueI32)) {
+            printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+            return false;
+        }
+        Pending.resultHouses.push_back(valueI32);
+    }
+    if (!GetU64(straw, value64)) {
+        printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+        return false;
+    }
+    Pending.actionHash = (unsigned long long)value64;
+
+    /*  Rules. */
+    if (!GetU32(straw, value32) || value32 != (uint32_t)compiled.rules.size()) {
+        printf("error: MS2 save rejected: rule count does not match the map script\n");
+        return false;
+    }
+    Pending.rules.resize(value32);
+    for (uint32_t i = 0; i < value32; ++i) {
+        PendingChunk::RuleState& rule = Pending.rules[i];
+        if (!GetU8(straw, value8)) {
+            printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+            return false;
+        }
+        rule.enabled = value8 != 0;
+        if (!GetU8(straw, value8)) {
+            printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+            return false;
+        }
+        rule.armed = value8 != 0;
+        if (!GetU8(straw, value8)) {
+            printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+            return false;
+        }
+        rule.firedEver = value8 != 0;
+        if (!GetI32(straw, valueI32)) {
+            printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+            return false;
+        }
+        rule.cooldownRemaining = valueI32;
+        uint32_t latchCount = 0;
+        if (!GetU32(straw, latchCount) || latchCount != (uint32_t)compiled.rules[i].conditions.size()) {
+            printf("error: MS2 save rejected: rule condition count does not match the map script\n");
+            return false;
+        }
+        rule.latch.resize(latchCount);
+        for (uint32_t l = 0; l < latchCount; ++l) {
+            if (!GetU8(straw, value8)) {
+                printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+                return false;
+            }
+            rule.latch[l] = value8;
+        }
+    }
+
+    /*  Variables. */
+    if (!GetU32(straw, value32) || value32 != (uint32_t)compiled.variables.size()) {
+        printf("error: MS2 save rejected: variable count does not match the map script\n");
+        return false;
+    }
+    Pending.variables.resize(value32);
+    for (uint32_t i = 0; i < value32; ++i) {
+        PendingChunk::VariableState& var = Pending.variables[i];
+        if (!GetI32(straw, valueI32)) {
+            printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+            return false;
+        }
+        var.globalValue = valueI32;
+        uint32_t houseCount = 0;
+        if (!GetU32(straw, houseCount) || houseCount != (uint32_t)HOUSE_COUNT) {
+            printf("error: MS2 save rejected: variable house count does not match\n");
+            return false;
+        }
+        var.houseValue.resize(houseCount);
+        for (uint32_t h = 0; h < houseCount; ++h) {
+            if (!GetI32(straw, valueI32)) {
+                printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+                return false;
+            }
+            var.houseValue[h] = valueI32;
+        }
+    }
+
+    /*  Timers. */
+    if (!GetU32(straw, value32) || value32 != (uint32_t)compiled.timers.size()) {
+        printf("error: MS2 save rejected: timer count does not match the map script\n");
+        return false;
+    }
+    Pending.timers.resize(value32);
+    for (uint32_t i = 0; i < value32; ++i) {
+        PendingChunk::TimerState& timer = Pending.timers[i];
+        if (!GetI32(straw, valueI32)) {
+            printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+            return false;
+        }
+        timer.remaining = valueI32;
+        if (!GetU8(straw, value8)) {
+            printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+            return false;
+        }
+        timer.active = value8 != 0;
+        if (!GetU8(straw, value8)) {
+            printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+            return false;
+        }
+        timer.startScenario = value8 != 0;
+        if (!GetU8(straw, value8)) {
+            printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+            return false;
+        }
+        timer.expiredPending = value8 != 0;
+    }
+
+    /*  Objectives. */
+    if (!GetU32(straw, value32) || value32 != (uint32_t)compiled.objectives.size()) {
+        printf("error: MS2 save rejected: objective count does not match the map script\n");
+        return false;
+    }
+    Pending.objectives.resize(value32);
+    for (uint32_t i = 0; i < value32; ++i) {
+        if (!GetI32(straw, valueI32)) {
+            printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+            return false;
+        }
+        Pending.objectives[i] = valueI32;
+    }
+
+    /*  RNG streams (core v1 has none). */
+    if (!GetU32(straw, value32)) {
+        printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+        return false;
+    }
+    if (value32 != 0) {
+        printf("error: MS2 save rejected: unsupported MS2 RNG stream count %u\n", value32);
+        return false;
+    }
+
+    /*  Team instances and order cursors. */
+    if (!GetU32(straw, value32) || value32 > 4096) {
+        printf("error: MS2 save rejected: bad team instance count\n");
+        return false;
+    }
+    Pending.teams.resize(value32);
+    for (uint32_t i = 0; i < value32; ++i) {
+        RuntimeTeamInstance& inst = Pending.teams[i];
+        if (!GetI32(straw, valueI32)) {
+            printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+            return false;
+        }
+        inst.typeIndex = valueI32;
+        if (inst.typeIndex < 0 || inst.typeIndex >= (int)compiled.teams.size()) {
+            printf("error: MS2 save rejected: team instance type does not match the map script\n");
+            return false;
+        }
+        if (!GetU8(straw, value8)) {
+            printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+            return false;
+        }
+        inst.active = value8 != 0;
+        if (!GetU8(straw, value8)) {
+            printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+            return false;
+        }
+        inst.started = value8 != 0;
+        if (!GetU8(straw, value8)) {
+            printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+            return false;
+        }
+        inst.finished = value8 != 0;
+        if (!GetI32(straw, valueI32)) {
+            printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+            return false;
+        }
+        inst.stepIndex = valueI32;
+        if (!GetI32(straw, valueI32)) {
+            printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+            return false;
+        }
+        inst.subIndex = valueI32;
+        if (!GetU8(straw, value8)) {
+            printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+            return false;
+        }
+        inst.begun = value8 != 0;
+        int32_t* fields[] = {&inst.waitRemaining, &inst.stepTicks, &inst.leg, &inst.serial, &inst.argCell,
+                             &inst.argRegion, &inst.argCell2, &inst.argRegion2, &inst.argTarget};
+        for (size_t f = 0; f < ARRAY_SIZE(fields); ++f) {
+            if (!GetI32(straw, valueI32)) {
+                printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+                return false;
+            }
+            *fields[f] = valueI32;
+        }
+        uint32_t memberCount = 0;
+        if (!GetU32(straw, memberCount) || memberCount > 64) {
+            printf("error: MS2 save rejected: bad team member count\n");
+            return false;
+        }
+        inst.members.resize(memberCount);
+        for (uint32_t m = 0; m < memberCount; ++m) {
+            if (!GetI32(straw, valueI32)) {
+                printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+                return false;
+            }
+            inst.members[m] = valueI32;
+        }
+    }
+
+    /*  Tags. */
+    if (!GetU32(straw, value32) || value32 != (uint32_t)compiled.tags.size()) {
+        printf("error: MS2 save rejected: tag count does not match the map script\n");
+        return false;
+    }
+    Pending.tags.resize(value32);
+    for (uint32_t i = 0; i < value32; ++i) {
+        PendingChunk::TagState& tag = Pending.tags[i];
+        if (!GetU8(straw, value8)) {
+            printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+            return false;
+        }
+        tag.bound = value8 != 0;
+        if (!GetU8(straw, value8)) {
+            printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+            return false;
+        }
+        tag.dead = value8 != 0;
+        if (!GetI32(straw, valueI32)) {
+            printf("error: MS2 save rejected: truncated MS2 save chunk\n");
+            return false;
+        }
+        tag.target = valueI32;
+    }
+
+    Pending.valid = true;
+    return true;
+}
+
+void MS2_Load_Chunk_Apply(void)
+{
+    if (!Pending.valid) {
+        return;
+    }
+    MS2CompiledMap compiled = Pending.compiled;
+    if (!InitializeState(compiled, Scen.ScenarioName)) {
+        Pending = PendingChunk();
+        return;
+    }
+    State.tick = Pending.tick;
+    State.result = Pending.result;
+    State.resultReported = Pending.resultReported;
+    State.resultHouses = Pending.resultHouses;
+    State.actionHash = Pending.actionHash;
+
+    for (size_t i = 0; i < State.rules.size() && i < Pending.rules.size(); ++i) {
+        RuntimeRule& rule = State.rules[i];
+        PendingChunk::RuleState const& saved = Pending.rules[i];
+        rule.enabled = saved.enabled;
+        rule.armed = saved.armed;
+        rule.firedEver = saved.firedEver;
+        rule.cooldownRemaining = saved.cooldownRemaining;
+        rule.initialLatch = saved.latch;
+    }
+    for (size_t i = 0; i < State.variables.size() && i < Pending.variables.size(); ++i) {
+        RuntimeVariable& var = State.variables[i];
+        PendingChunk::VariableState const& saved = Pending.variables[i];
+        var.globalValue = saved.globalValue;
+        if (saved.houseValue.size() == var.houseValue.size()) {
+            var.houseValue = saved.houseValue;
+        }
+    }
+    for (size_t i = 0; i < State.timers.size() && i < Pending.timers.size(); ++i) {
+        RuntimeTimer& timer = State.timers[i];
+        PendingChunk::TimerState const& saved = Pending.timers[i];
+        timer.remaining = saved.remaining;
+        timer.active = saved.active;
+        timer.startScenario = saved.startScenario;
+        timer.expiredPending = saved.expiredPending;
+        timer.expiredThisTick = false;
+    }
+    for (size_t i = 0; i < State.objectives.size() && i < Pending.objectives.size(); ++i) {
+        State.objectives[i].state = Pending.objectives[i];
+    }
+    State.teamInstances = Pending.teams;
+    for (size_t i = 0; i < State.tags.size() && i < Pending.tags.size(); ++i) {
+        RuntimeTag& tag = State.tags[i];
+        tag.bound = Pending.tags[i].bound;
+        tag.dead = Pending.tags[i].dead;
+        tag.target = Pending.tags[i].target;
+    }
+
+    RefreshLastCells();
+    ApplyResultLocal();
+    OpenTraceFresh();
+    Pending = PendingChunk();
+    ChunkLoaded = true;
 }
 
 void MS2_Notify_ObjectDestroyed(ObjectClass* object, HousesType by)
@@ -2820,7 +3495,7 @@ void MS2_Tick(void)
             if (EvaluateRule(rule, false)) {
                 char const* reason = !rule.enabled ? "disabled"
                     : (rule.fireOnce && !rule.armed ? "already-fired" : "cooldown");
-                Trace("tick=%d skip rule=%s reason=%s", State.tick, rule.name.c_str(), reason);
+                TraceSim("tick=%d skip rule=%s reason=%s", State.tick, rule.name.c_str(), reason);
             }
             continue;
         }
@@ -2832,16 +3507,34 @@ void MS2_Tick(void)
     /*  4. Execute collected actions in deterministic rule order. */
     for (size_t d = 0; d < due.size(); ++d) {
         RuntimeRule& rule = State.rules[due[d]];
-        Trace("tick=%d fired rule=%s", State.tick, rule.name.c_str());
+        TraceSim("tick=%d fired rule=%s", State.tick, rule.name.c_str());
         for (size_t a = 0; a < rule.actions.size(); ++a) {
             String skipReason;
             bool ok = ExecuteAction(rule, rule.actions[a], skipReason);
             String entry = ActionEntry(rule.actions[a]);
+            String actionName = rule.actions[a].def != NULL ? String(rule.actions[a].def->name) : String("?");
+            bool presentationAction = rule.actions[a].def != NULL && IsPresentationAction(actionName);
             if (ok) {
                 Trace("tick=%d action rule=%s entry=%s result=ok", State.tick, rule.name.c_str(), entry.c_str());
             } else {
                 Trace("tick=%d action rule=%s entry=%s result=skipped reason=%s", State.tick, rule.name.c_str(),
                       entry.c_str(), skipReason.c_str());
+            }
+            if (!presentationAction) {
+                /*
+                **  Action numbers are normalised to the action type so removing a
+                **  presentation action does not change the simulation action hash.
+                */
+                char hashLine[512];
+                if (ok) {
+                    snprintf(hashLine, sizeof(hashLine), "tick=%d action rule=%s type=%s result=ok", State.tick,
+                             rule.name.c_str(), actionName.c_str());
+                } else {
+                    snprintf(hashLine, sizeof(hashLine),
+                             "tick=%d action rule=%s type=%s result=skipped reason=%s", State.tick,
+                             rule.name.c_str(), actionName.c_str(), skipReason.c_str());
+                }
+                HashActionLine(hashLine);
             }
         }
         rule.firedEver = true;
@@ -2871,10 +3564,11 @@ void MS2_Tick(void)
             State.lastCell[obj->As_Target()] = ObjectCenterCell(obj);
         }
     }
+    ApplyResultLocal();
     FlushPresentation();
-    if (!State.resultReported && (PlayerWins || PlayerLoses)) {
+    if (!State.resultReported && State.result != 0) {
         State.resultReported = true;
-        Trace("tick=%d result=%s", State.tick, PlayerWins ? "win" : "lose");
+        TraceSim("tick=%d result=%s", State.tick, State.result == 1 ? "win" : "lose");
     }
     if (TraceFile != NULL) {
         fflush(TraceFile);
@@ -2883,6 +3577,16 @@ void MS2_Tick(void)
 
 void MS2_Finish_Scripted_Run(int exitCode)
 {
+    if (State.active && exitCode == 0) {
+        char line[128];
+        snprintf(line, sizeof(line), "ms2 actionhash=%016llx tick=%d", State.actionHash, State.tick);
+        if (TraceFile != NULL) {
+            WriteTraceLine(line);
+            fflush(TraceFile);
+        }
+        printf("MS2 actionhash=%016llx tick=%d exit=%d\n", State.actionHash, State.tick, exitCode);
+        fflush(stdout);
+    }
     CloseTrace();
     fflush(NULL);
     exit(exitCode);
@@ -2890,8 +3594,8 @@ void MS2_Finish_Scripted_Run(int exitCode)
 
 int MS2_Result_State(void)
 {
-    if (!State.active || !State.resultReported) {
+    if (!State.active || State.result == 0) {
         return 0;
     }
-    return PlayerWins ? 1 : (PlayerLoses ? 2 : 0);
+    return State.result;
 }

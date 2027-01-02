@@ -104,6 +104,55 @@ class ExpectationTests(unittest.TestCase):
         self.assertEqual(len(problems), 2)
 
 
+class ActionHashTests(unittest.TestCase):
+    def test_raw_action_hash_ignores_presentation_and_numbers(self):
+        main = runner.parse_trace(SAMPLE)
+        self.assertTrue(main["presentations"])
+        with_message = "\n".join(SAMPLE.splitlines())
+        without_message = "\n".join(line for line in SAMPLE.splitlines()
+                                     if "Message" not in line and "presentation" not in line)
+        self.assertEqual(runner.action_hash(with_message), runner.action_hash(without_message))
+        self.assertEqual(runner.action_hash(SAMPLE + "\nms2 actionhash=0000000000000000 tick=1\n"),
+                         runner.action_hash(SAMPLE))
+
+    def test_raw_action_hash_normalises_action_entry_numbers(self):
+        a = "tick=1 action rule=R entry=Action.1.SetVariable result=ok\n"
+        b = "tick=1 action rule=R entry=Action.7.SetVariable result=ok\n"
+        self.assertEqual(runner.action_hash(a), runner.action_hash(b))
+        self.assertNotEqual(runner.action_hash(a), runner.action_hash(
+            "tick=1 action rule=R entry=Action.1.SetObjective result=ok\n"))
+
+    def test_raw_action_hash_detects_simulation_change(self):
+        changed = SAMPLE.replace("tick=3 team=PlayerBridge step=1 order=1:Move result=arrived",
+                                 "tick=4 team=PlayerBridge step=1 order=1:Move result=arrived")
+        self.assertNotEqual(runner.action_hash(SAMPLE), runner.action_hash(changed))
+
+    def test_engine_hash_and_save_report_parsing(self):
+        output = "\n".join([
+            "INFO : noise",
+            "MS2 actionhash=0123456789abcdef tick=300 exit=0",
+            "ms2: saved C:\\tmp\\x.sav at tick 300 ms2chunk=yes",
+        ])
+        self.assertEqual(runner.engine_action_hash(output),
+                         {"hash": "0123456789abcdef", "tick": 300, "exit": 0})
+        self.assertEqual(runner.saved_report(output),
+                         {"path": "C:\\tmp\\x.sav", "tick": 300, "chunk": "yes"})
+        self.assertIsNone(runner.engine_action_hash("INFO : noise"))
+        self.assertEqual(runner.action_hash(""), "%016x" % runner.ACTION_HASH_OFFSET)
+
+    def test_peer_spawn_text(self):
+        text = runner.peer_spawn("Alpha", 0, 0, 12345, True, "Beta", 1, 1, 12346, "m.mpr", 7)
+        self.assertIn("IsSinglePlayer=No", text)
+        self.assertIn("Scenario=m.mpr", text)
+        self.assertIn("Name=Alpha", text)
+        self.assertIn("Port=12345", text)
+        self.assertIn("Host=Yes", text)
+        self.assertIn("Seed=7", text)
+        self.assertIn("[Other1]", text)
+        self.assertIn("Name=Beta", text)
+        self.assertIn("Ip=127.0.0.1", text)
+
+
 class FixtureContractTests(unittest.TestCase):
     def load(self, name):
         return json.load(open(os.path.join(FIXTURES, name), "r", encoding="utf-8"))
@@ -141,6 +190,19 @@ class FixtureContractTests(unittest.TestCase):
         transporter = [o["order"] for o in orders["orders"] if o["team"] == "Transporter"]
         self.assertLess(transporter.index("Load"), transporter.index("Unload"))
         self.assertLess(transporter.index("Unload"), transporter.index("Stop"))
+
+    def test_r3_peer_fixtures(self):
+        r3 = os.path.join(ROOT, "tests", "ms2", "fixtures", "r3")
+        peers = open(os.path.join(r3, "peers.ini"), "r", encoding="latin-1").read()
+        mismatch = open(os.path.join(r3, "peers_mismatch.ini"), "r", encoding="latin-1").read()
+        expect = json.load(open(os.path.join(r3, "peers.expect.json"), "r", encoding="utf-8"))
+        self.assertNotEqual(peers, mismatch)
+        self.assertEqual(peers.count("FinishClock = Seconds=3"), 1)
+        self.assertEqual(mismatch.count("FinishClock = Seconds=4"), 1)
+        self.assertEqual(peers.replace("FinishClock = Seconds=3", "FinishClock = Seconds=4"), mismatch)
+        self.assertEqual(expect["expectResult"], "win")
+        self.assertEqual(expect["resultTick"], 45)
+        self.assertNotIn("Prebuilt", peers)
 
 
 if __name__ == "__main__":

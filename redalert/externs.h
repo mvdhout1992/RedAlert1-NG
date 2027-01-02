@@ -349,6 +349,7 @@ extern PaletteClass OriginalPalette;
 extern PaletteClass ScorePalette;
 extern int BuildLevel;
 extern unsigned int ScenarioCRC;
+extern char ScenarioMapDigest[41];
 
 #ifdef FIXIT_VERSION_3
 extern bool bAftermathMultiplayer; //	Is multiplayer game being played with Aftermath rules?

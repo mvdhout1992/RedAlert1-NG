@@ -541,6 +541,12 @@ CarryoverClass* Carryover;
 */
 unsigned int ScenarioCRC;
 
+/*
+**  Hex SHA-1 digest of the whole map INI file (gate R3), including [MS2].
+**  Used in the peer map mismatch diagnostic.
+*/
+char ScenarioMapDigest[41] = "";
+
 /***************************************************************************
 ** This class manages data specific to multiplayer games.
 */
