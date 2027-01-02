@@ -2359,7 +2359,7 @@ bool SidebarClass::StripClass::Recalc(void)
         if (tech != NULL) {
             BuildingClass* builder = tech->Who_Can_Build_Me(true, false, PlayerPtr->Class->House);
             if (builder != NULL
-                && (Settings.Options.ExtendedDisplay || Settings.Options.FullSidebarCheck)) {
+                && (Rule.AiPorts.UseLiveBuildingPrerequisites || Settings.Options.ExtendedDisplay || Settings.Options.FullSidebarCheck)) {
                 ok = PlayerPtr->Can_Build(tech, builder->ActLike);
             } else {
                 ok = builder != NULL;

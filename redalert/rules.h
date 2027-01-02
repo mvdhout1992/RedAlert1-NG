@@ -106,6 +106,7 @@ public:
         bool AISellUsesIQ;
         bool RetryBlockedBuildingPlacement;
         bool FixAIProductionIQ;
+        bool UseLiveBuildingPrerequisites;
         int PowerExcess;
         int PowerEmergencyMinimum;
         int BuildingReserve;
@@ -127,6 +128,7 @@ public:
             , AISellUsesIQ(false)
             , RetryBlockedBuildingPlacement(false)
             , FixAIProductionIQ(false)
+            , UseLiveBuildingPrerequisites(false)
             , PowerExcess(0)
             , PowerEmergencyMinimum(0)
             , BuildingReserve(0)

@@ -239,3 +239,18 @@ Not all options or paths were exercised. Untested here: gameplay effects and tog
 - P027 autosaves use slots 998 down to 900 in the user folder and the normal save format; quick save 999 and user slots are not overwritten. With local `AutoSaveMemory=yes` (default no) autosaves alone use the memory-first atomic write path; manual saves, replays and network games are unaffected.
 - P035 building income is stored in `RulesClass` and cleared by `RulesClass::Reset()`.
 - P080: defaults keep the original menus and lobby behaviour, with LAN difficulty still fixed at 2.
+
+
+## Live building prerequisites
+
+`UseLiveBuildingPrerequisites=yes` in the `[General]` section of the rules makes
+`HouseClass::Can_Build` derive its prerequisite mask for the current call from the
+house's active owned buildings that are placed (not in limbo), alive and not being sold.
+It does not alter the sticky `BScan`/`ActiveBScan` fields. Losing, selling, capturing or
+reacquiring a building therefore updates build availability immediately, and the sidebar
+recalculates and rechecks `Can_Build` when a building is added or removed. Duplicate
+buildings still count only once in the prerequisite mask. The default is off, so classic
+games, save games, replays and network games keep the original behaviour unless every
+player enables the option. The setting is a rules-file option and is not stored in save
+games or replay streams; changing it during a saved game may not reproduce the original
+build list.

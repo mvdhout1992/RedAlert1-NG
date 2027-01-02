@@ -100,6 +100,14 @@ replay was rerun for it.
 
 ### P007 - spawn.ini options (partial)
 
+- **Live building prerequisites (opt-in):** `[General] UseLiveBuildingPrerequisites=yes`
+  derives prerequisite flags locally in `HouseClass::Can_Build` from active, owned,
+  placed, non-selling buildings; sticky `BScan`/`ActiveBScan` remain classic and the default
+  is off. Sidebar recalculation checks `Can_Build` when a tracked building is added or removed.
+  The key is read from the rules `[General]` section and is not saved in save games or
+  replays, so mixed or mid-game changes can differ from the original build list.
+
+
 - **Support and defaults:** `[Settings] SouthAdvantageFix=yes` in a live `spawn.ini` or the
   replay spawner sets `RangeInEveryDirection` only when the key is present, and the value
   is cleared or restored outside the match. Classic absence leaves ranges unchanged.

@@ -443,6 +443,7 @@ bool RulesClass::General(CCINIClass& ini)
     AiPorts.RetryBlockedBuildingPlacement =
         ini.Get_Bool(GENERAL, "RetryBlockedBuildingPlacement", AiPorts.RetryBlockedBuildingPlacement);
     AiPorts.FixAIProductionIQ = ini.Get_Bool(GENERAL, "FixAIProductionIQ", AiPorts.FixAIProductionIQ);
+    AiPorts.UseLiveBuildingPrerequisites = ini.Get_Bool(GENERAL, "UseLiveBuildingPrerequisites", AiPorts.UseLiveBuildingPrerequisites);
     AiPorts.PowerExcess = ini.Get_Int(GENERAL, "PowerExcess", AiPorts.PowerExcess);
     AiPorts.PowerEmergencyMinimum =
         ini.Get_Int(GENERAL, "PowerEmergencyMinimum", AiPorts.PowerEmergencyMinimum);

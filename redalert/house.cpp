@@ -895,6 +895,24 @@ bool HouseClass::Can_Build(ObjectTypeClass const* type, HousesType house) const
         flags = OldBScan;
     }
 
+    /*
+    ** P007: opt-in live prerequisite mask from active owned non-limbo, non-selling
+    ** buildings. Only this local flags value changes; BScan/ActiveBScan stay classic.
+    */
+    if (Rule.AiPorts.UseLiveBuildingPrerequisites) {
+        flags = 0;
+        for (int index = 0; index < Buildings.Count(); index++) {
+            BuildingClass* bldg = Buildings.Ptr(index);
+            if (bldg != NULL && bldg->House == const_cast<HouseClass*>(this) && !bldg->IsInLimbo
+                && bldg->Strength > 0 && bldg->Mission != MISSION_DECONSTRUCTION) {
+                unsigned int bit = (unsigned int)((BuildingTypeClass const&)bldg->Class_Of()).Type;
+                if (bit < (sizeof(flags) * 8)) {
+                    flags |= (1u << bit);
+                }
+            }
+        }
+    }
+
     int pre = ((TechnoTypeClass const*)type)->Prerequisite;
 
     /*
@@ -6994,6 +7012,9 @@ void HouseClass::Tracking_Remove(TechnoClass const* techno)
     case RTTI_BUILDING:
         CurBuildings--;
         BQuantity[((BuildingTypeClass const&)techno->Class_Of()).Type]--;
+        if (Rule.AiPorts.UseLiveBuildingPrerequisites) {
+            IsRecalcNeeded = true;
+        }
         break;
 
     case RTTI_AIRCRAFT:
@@ -7071,6 +7092,9 @@ void HouseClass::Tracking_Add(TechnoClass const* techno)
         building = ((BuildingTypeClass const&)techno->Class_Of()).Type;
         BQuantity[building]++;
         BScan |= (1L << building);
+        if (Rule.AiPorts.UseLiveBuildingPrerequisites) {
+            IsRecalcNeeded = true;
+        }
         if (Session.Type == GAME_INTERNET || Spawner.Is_Tracking_Statistics()) {
             BuildingTotals.Increment_Unit_Total(techno->Class_Of().ID);
         }
