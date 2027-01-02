@@ -264,7 +264,7 @@ EventClass::EventClass(EventType type, TargetClass src, TargetClass dest)
  * HISTORY:                                                                                    *
  *   05/19/1995 JLB : Created.                                                                 *
  *=============================================================================================*/
-EventClass::EventClass(AnimType anim, HousesType owner, COORDINATE coord, int visible)
+EventClass::EventClass(AnimType anim, HousesType owner, COORDINATE coord, AnimViewType visible)
 {
     ID = PlayerPtr->ID;
     Type = ANIMATION;
@@ -590,7 +590,11 @@ void EventClass::Execute(void)
         anim = new AnimClass(Data.Anim.What, Data.Anim.Where);
         if (anim) {
             anim->Set_Owner(Data.Anim.Owner);
-            anim->Set_Visible_Flags(static_cast<unsigned int>(Data.Anim.Visible));
+            HouseClass const* owner = HouseClass::As_Pointer(Data.Anim.Owner);
+            if (Data.Anim.Visible != ANIM_VIEW_ALL && owner != NULL) {
+                anim->Set_Visible_Flags(Data.Anim.Visible == ANIM_VIEW_ALLIES ? owner->Get_Allies()
+                                                                              : House_Set(owner->Class->House));
+            }
             /*
             **	Beacons have a 30-second kill time.
             */

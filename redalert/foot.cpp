@@ -1351,7 +1351,7 @@ void FootClass::Active_Click_With(ActionType action, CELL cell)
     case ACTION_MOVE:
         if (AllowVoice) {
             COORDINATE coord = Map.Pixel_To_Coord(Get_Mouse_X(), Get_Mouse_Y());
-            OutList.Add(EventClass(ANIM_MOVE_FLASH, PlayerPtr->Class->House, coord, 1 << PlayerPtr->Class->House));
+            OutList.Add(EventClass(ANIM_MOVE_FLASH, PlayerPtr->Class->House, coord, ANIM_VIEW_OWNER));
         }
         // Fall into next case.
 

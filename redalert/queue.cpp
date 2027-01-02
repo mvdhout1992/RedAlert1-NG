@@ -77,6 +77,7 @@
 #include "function.h"
 #include "replay.h"
 #include "spawner.h"
+#include "typetable.h"
 #include "synclog.h"
 #ifndef REMASTER_BUILD
 #include "planning.h"
@@ -225,6 +226,7 @@ static void Queue_Playback(void);
 // Debugging:
 //...........................................................................
 static void Compute_Game_CRC(void);
+static void Report_Mismatch(void);
 void Add_CRC(unsigned int* crc, unsigned int val);
 static void Print_CRCs(EventClass* ev);
 static void Init_Queue_Mono(ConnManClass* net);
@@ -773,7 +775,7 @@ static void Queue_AI_Multiplayer(void)
             } else if (rc == RC_NOT_RESPONDING) {
                 WWMessageBox().Process(TXT_SYSTEM_NOT_RESPONDING);
             } else if (rc == RC_SCENARIO_MISMATCH) {
-                WWMessageBox().Process(TXT_SCENARIOS_DO_NOT_MATCH);
+                Report_Mismatch();
             } else if (rc == RC_DOLIST_FULL) {
                 WWMessageBox().Process(TXT_QUEUE_FULL);
             }
@@ -929,7 +931,7 @@ static void Queue_AI_Multiplayer(void)
         if (rc == RC_NOT_RESPONDING) {
             WWMessageBox().Process(TXT_SYSTEM_NOT_RESPONDING);
         } else if (rc == RC_SCENARIO_MISMATCH) {
-            WWMessageBox().Process(TXT_SCENARIOS_DO_NOT_MATCH);
+            Report_Mismatch();
         } else if (rc == RC_DOLIST_FULL) {
             WWMessageBox().Process(TXT_QUEUE_FULL);
         }
@@ -3820,6 +3822,18 @@ void Set_Queue_State(QueueStateType const& state)
  * HISTORY:                                                                *
  *   05/09/1995 BRR : Created.                                             *
  *=========================================================================*/
+/*
+**	The players have other rules or another map. Write the own rules to a file, so that the players can
+**	compare their files.
+*/
+static void Report_Mismatch(void)
+{
+    if (!Session.LoadGame) {
+        Write_Type_Table(TYPE_TABLE_FILE_NAME);
+    }
+    WWMessageBox().Process(TXT_SCENARIOS_DO_NOT_MATCH);
+}
+
 static void Compute_Game_CRC(void)
 {
     int i, j;

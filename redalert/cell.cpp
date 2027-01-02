@@ -111,7 +111,7 @@ CellClass::CellClass(void)
     , IsRadarCursor(false)
     , IsFlagged(false)
     , IsToShroud(false)
-    , Jammed(0)
+    , Jammed()
     , Trigger(NULL)
     , TType(TEMPLATE_NONE)
     , TIcon(0)
@@ -124,8 +124,8 @@ CellClass::CellClass(void)
     , OccupierPtr(0)
     , Land(LAND_CLEAR)
     , OverrideLand(LAND_NONE)
-    , IsMappedByPlayerMask(0)
-    , IsVisibleByPlayerMask(0)
+    , IsMappedByPlayerMask()
+    , IsVisibleByPlayerMask()
     , CTFFlag(NULL)
 {
     for (int zone = MZONE_FIRST; zone < MZONE_COUNT; zone++) {
@@ -2042,7 +2042,7 @@ bool CellClass::Goodie_Check(FootClass* object)
                 break;
 
                 //				case CRATE_HEAL_BASE:
-                //					if (object->House->BScan == 0) powerup = CRATE_UNIT;
+                //					if (object->House->Tracking().BScan == 0) powerup = CRATE_UNIT;
 
             case CRATE_MONEY:
                 break;
@@ -2082,24 +2082,11 @@ bool CellClass::Goodie_Check(FootClass* object)
                             ucount = 0;
                             HouseClass* hptr = Houses.Ptr(i + HOUSE_MULTI1);
                             if (hptr != NULL && !hptr->IsDefeated) {
-                                int j;
-                                for (j = 0; j < UNIT_COUNT; j++) {
-                                    ucount += hptr->QuantityU(j);
-                                }
-                                for (j = 0; j < INFANTRY_COUNT; j++) {
-                                    ucount += hptr->QuantityI(j);
-                                }
-                                for (j = 0; j < AIRCRAFT_COUNT; j++) {
-                                    ucount += hptr->QuantityA(j);
-                                }
-                                for (j = 0; j < VESSEL_COUNT; j++) {
-                                    ucount += hptr->QuantityV(j);
-                                }
-                                int bcount = 0;
-                                for (j = 0; j < STRUCT_COUNT; j++) {
-                                    bcount += hptr->QuantityB(j);
-                                }
-                                ucount += bcount / 2; // weight buildings less
+                                ucount += hptr->Tracking().UQuantity.Total();
+                                ucount += hptr->Tracking().IQuantity.Total();
+                                ucount += hptr->Tracking().AQuantity.Total();
+                                ucount += hptr->Tracking().VQuantity.Total();
+                                ucount += hptr->Tracking().BQuantity.Total() / 2; // weight buildings less
                                 minunits = min(minunits, ucount);
                             }
                         }
@@ -2118,11 +2105,11 @@ bool CellClass::Goodie_Check(FootClass* object)
             **	Possibly force it to be an MCV if there is
             **	sufficient money and no buildings left.
             */
-            if (object->House->BScan == 0
+            if (!HouseClass::Has_Base(object->House->Tracking().BScan)
                 && object->House->Available_Money() > ((BuildingTypeClass::As_Reference(STRUCT_REFINERY).Cost
                                                         + BuildingTypeClass::As_Reference(STRUCT_POWER).Cost)
                                                        * object->House->CostBias)
-                && Session.Options.Bases && !(object->House->UScan & UNITF_MCV)) {
+                && Session.Options.Bases && !object->House->Tracking().UScan.Has(UNIT_MCV)) {
                 powerup = CRATE_UNIT;
                 force_mcv = true;
             }
@@ -2131,7 +2118,8 @@ bool CellClass::Goodie_Check(FootClass* object)
             **	If the powerup is money but there is insufficient money to build a refinery but there is a construction
             **	yard available, then force the money to be enough to rebuild the refinery.
             */
-            if (powerup == CRATE_MONEY && (object->House->BScan & (STRUCTF_CONST | STRUCTF_REFINERY)) == STRUCTF_CONST
+            if (powerup == CRATE_MONEY && object->House->Tracking().BScan.Has(STRUCT_CONST)
+                && !object->House->Tracking().BScan.Has(STRUCT_REFINERY)
                 && object->House->Available_Money()
                        < BuildingTypeClass::As_Reference(STRUCT_REFINERY).Cost * object->House->CostBias) {
 
@@ -2248,7 +2236,8 @@ bool CellClass::Goodie_Check(FootClass* object)
             **	If the player has a base and a refinery, but no harvester, then give him
             **	a free one.
             */
-            if (utp == NULL && (object->House->BScan & STRUCTF_REFINERY) && !(object->House->UScan & UNITF_HARVESTER)) {
+            if (utp == NULL && object->House->Tracking().BScan.Has(STRUCT_REFINERY)
+                && !object->House->Tracking().UScan.Has(UNIT_HARVESTER)) {
                 utp = &UnitTypeClass::As_Reference(UNIT_HARVESTER);
             }
 
@@ -2274,8 +2263,7 @@ bool CellClass::Goodie_Check(FootClass* object)
 #endif
                 if (utype != UNIT_MCV || Session.Options.Bases) {
                     utp = &UnitTypeClass::As_Reference(utype);
-                    if (utp->IsCrateGoodie
-                        && (utp->Ownable & (1 << HouseClass::As_Pointer(object->Owner())->ActLike))) {
+                    if (utp->IsCrateGoodie && utp->Ownable.Has(HouseClass::As_Pointer(object->Owner())->ActLike)) {
                         break;
                     }
                     utp = NULL;
@@ -2990,12 +2978,7 @@ bool CellClass::Can_Tiberium_Germinate(void) const
  *=============================================================================================*/
 void CellClass::Set_Mapped(HousesType house, bool set)
 {
-    int shift = (int)house;
-    if (set) {
-        IsMappedByPlayerMask |= (1 << shift);
-    } else {
-        IsMappedByPlayerMask &= ~(1 << shift);
-    }
+    IsMappedByPlayerMask.Set(house, set);
 }
 
 /***********************************************************************************************
@@ -3024,8 +3007,7 @@ void CellClass::Set_Mapped(HouseClass* player, bool set)
  *=============================================================================================*/
 bool CellClass::Is_Mapped(HousesType house) const
 {
-    int shift = (int)house;
-    return (IsMappedByPlayerMask & (1 << shift)) ? true : false;
+    return (IsMappedByPlayerMask.Has(house));
 }
 
 /***********************************************************************************************
@@ -3052,12 +3034,7 @@ bool CellClass::Is_Mapped(HouseClass* player) const
  *=============================================================================================*/
 void CellClass::Set_Visible(HousesType house, bool set)
 {
-    int shift = (int)house;
-    if (set) {
-        IsVisibleByPlayerMask |= (1 << shift);
-    } else {
-        IsVisibleByPlayerMask &= ~(1 << shift);
-    }
+    IsVisibleByPlayerMask.Set(house, set);
 }
 
 /***********************************************************************************************
@@ -3086,8 +3063,7 @@ void CellClass::Set_Visible(HouseClass* player, bool set)
  *=============================================================================================*/
 bool CellClass::Is_Visible(HousesType house) const
 {
-    int shift = (int)house;
-    return (IsVisibleByPlayerMask & (1 << shift)) ? true : false;
+    return (IsVisibleByPlayerMask.Has(house));
 }
 
 /***********************************************************************************************
@@ -3107,8 +3083,7 @@ bool CellClass::Is_Visible(HouseClass* player) const
 
 bool CellClass::Is_Jamming(HousesType house) const
 {
-    int shift = (int)house;
-    return (Jammed & (1 << shift)) ? true : false;
+    return (Jammed.Has(house));
 }
 
 bool CellClass::Is_Jamming(HouseClass* player) const

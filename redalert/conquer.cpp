@@ -4569,9 +4569,9 @@ CrateType Crate_From_Name(char const* name)
  * HISTORY:                                                                                    *
  *   08/12/1996 JLB : Created.                                                                 *
  *=============================================================================================*/
-int Owner_From_Name(char const* text)
+HouseSetClass Owner_From_Name(char const* text)
 {
-    int ownable = 0;
+    HouseSetClass ownable = No_Houses();
     if (stricmp(text, "soviet") == 0) {
         ownable |= HOUSEF_SOVIET;
     } else {
@@ -4580,7 +4580,7 @@ int Owner_From_Name(char const* text)
         } else {
             HousesType h = HouseTypeClass::From_Name(text);
             if (h != HOUSE_NONE && (In_Coop_Mode() || h < HOUSE_MULTI1 || h >= HOUSE_MULTI1 + MAX_PLAYERS)) {
-                ownable |= (1 << h);
+                ownable.Set(h, true);
             }
         }
     }
@@ -4609,7 +4609,7 @@ void Shake_The_Screen(int shakes, HousesType house)
     }
 
 #ifdef REMASTER_BUILD
-    for (char h = HOUSE_FIRST; h < HOUSE_COUNT; ++h) {
+    for (int h = HOUSE_FIRST; h < HOUSE_COUNT; ++h) {
         if ((house != HOUSE_NONE) && (h != house)) {
             continue;
         }

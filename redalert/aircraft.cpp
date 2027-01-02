@@ -306,8 +306,8 @@ bool AircraftClass::Unlimbo(COORDINATE coord, DirType dir)
         **	Ensure that the owning house knows about the
         **	new object.
         */
-        House->AScan |= (1L << Class->Type);
-        House->ActiveAScan |= (1L << Class->Type);
+        House->Tracking().AScan.Add(Class->Type);
+        House->Tracking().ActiveAScan.Add(Class->Type);
 
         /*
         **	Hack it so that aircraft that are both passenger and cargo carrying
@@ -4541,9 +4541,9 @@ void AircraftClass::Look(bool incremental)
     }
 }
 
-unsigned AircraftClass::Spied_By() const
+HouseSetClass AircraftClass::Spied_By() const
 {
-    unsigned spiedby = FootClass::Spied_By();
+    HouseSetClass spiedby = FootClass::Spied_By();
 
     /*
     ** Aircraft inherit the spied by flags of the helipad they've landed on

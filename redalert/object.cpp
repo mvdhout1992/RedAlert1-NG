@@ -136,7 +136,7 @@ ObjectClass::ObjectClass(RTTIType rtti, int id)
     , Next(0)
     , Trigger(NULL)
     , Strength(255)
-    , IsSelectedMask(0) // Mask showing who has selected this object
+    , IsSelectedMask() // Mask showing who has selected this object
 {
 }
 
@@ -355,12 +355,12 @@ LayerType ObjectClass::In_Which_Layer(void) const
  * HISTORY:                                                                                    *
  *   08/13/1995 JLB : Created.                                                                 *
  *=============================================================================================*/
-int ObjectClass::Get_Ownable(void) const
+HouseSetClass ObjectClass::Get_Ownable(void) const
 {
     assert(this != 0);
     assert(IsActive);
 
-    return (HOUSEF_ALLIES | HOUSEF_SOVIET | HOUSEF_OTHERS);
+    return (All_Houses());
 }
 
 /***********************************************************************************************
@@ -1103,7 +1103,7 @@ void ObjectClass::Unselect_All_Players(void)
     }
 
     IsSelected = false;
-    IsSelectedMask = 0;
+    IsSelectedMask = No_Houses();
 
     if (In_Which_Layer() == LAYER_GROUND) {
         Mark(MARK_OVERLAP_DOWN);
@@ -1134,13 +1134,12 @@ void ObjectClass::Unselect_All_Players_Except_Owner(void)
         Mark(MARK_OVERLAP_UP);
     }
 
-    int owner_mask = 1 << Owner();
-    if (IsSelectedMask & owner_mask) {
+    if (IsSelectedMask.Has(Owner())) {
         IsSelected = true;
-        IsSelectedMask = owner_mask;
+        IsSelectedMask = House_Set(Owner());
     } else {
         IsSelected = false;
-        IsSelectedMask = 0;
+        IsSelectedMask = No_Houses();
     }
 
     if (In_Which_Layer() == LAYER_GROUND) {
@@ -1904,7 +1903,7 @@ void ObjectClass::Set_Selected_By_Player(HouseClass* player)
     }
 
     int shift = (int)house;
-    IsSelectedMask |= (1 << shift);
+    IsSelectedMask.Set(shift, true);
 
     if (Session.Type == GAME_NORMAL && player == PlayerPtr) {
         IsSelected = true;
@@ -1934,7 +1933,7 @@ void ObjectClass::Set_Unselected_By_Player(HouseClass* player)
     CurrentObject.Delete(house, this);
 
     int shift = (int)house;
-    IsSelectedMask &= ~(1 << shift);
+    IsSelectedMask.Set(shift, false);
 
     if (Session.Type == GAME_NORMAL && player == PlayerPtr) {
         IsSelected = false;
@@ -1957,10 +1956,10 @@ bool ObjectClass::Is_Selected_By_Player(HouseClass* player) const
 {
     if (player && player->Class) {
         int shift = (int)player->Class->House;
-        return (IsSelectedMask & (1 << shift)) ? true : false;
+        return (IsSelectedMask.Has(shift));
     } else {
         int shift = (int)PlayerPtr->Class->House;
-        return (IsSelectedMask & (1 << shift)) ? true : false;
+        return (IsSelectedMask.Has(shift));
     }
     return false;
 }
@@ -2335,7 +2334,7 @@ BuildingClass* ObjectTypeClass::Who_Can_Build_Me(bool intheory, bool legal, Hous
 
             if (!building->IsInLimbo && building->House->Class->House == house && (*building == STRUCT_AIRSTRIP)
                 && building->Mission != MISSION_DECONSTRUCTION && building->MissionQueue != MISSION_DECONSTRUCTION
-                && ((1L << building->ActLike) & Get_Ownable())
+                && Get_Ownable().Has(building->ActLike)
                 && (!legal || building->House->Can_Build(this, building->ActLike))) {
                 num_builders++;
             }
@@ -2359,8 +2358,7 @@ BuildingClass* ObjectTypeClass::Who_Can_Build_Me(bool intheory, bool legal, Hous
 
         if (!building->IsInLimbo && building->House->Class->House == house && building->Class->ToBuild == RTTI
             && building->Mission != MISSION_DECONSTRUCTION && building->MissionQueue != MISSION_DECONSTRUCTION
-            && ((1L << building->ActLike) & Get_Ownable())
-            && (!legal || building->House->Can_Build(this, building->ActLike))
+            && Get_Ownable().Has(building->ActLike) && (!legal || building->House->Can_Build(this, building->ActLike))
             && (intheory || !building->In_Radio_Contact())) {
 
             // BG: Hack so only kennels can build dogs, and no other, and barracks can

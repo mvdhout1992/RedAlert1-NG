@@ -522,7 +522,7 @@ bool ThemeClass::Is_Allowed(ThemeType index) const
     **	it. If the player's house hasn't yet been determined, then presume this test
     **	passes.
     */
-    if (PlayerPtr != NULL && ((1 << PlayerPtr->ActLike) & _themes[index].Owner) == 0)
+    if (PlayerPtr != NULL && !_themes[index].Owner.Has(PlayerPtr->ActLike))
         return (false);
 
     /*
@@ -630,7 +630,7 @@ void ThemeClass::Scan(void)
  * HISTORY:                                                                                    *
  *   08/12/1996 JLB : Created.                                                                 *
  *=============================================================================================*/
-void ThemeClass::Set_Theme_Data(ThemeType theme, int scenario, int owners)
+void ThemeClass::Set_Theme_Data(ThemeType theme, int scenario, HouseSetClass const& owners)
 {
     if (theme != THEME_NONE) {
         _themes[theme].Normal = true;

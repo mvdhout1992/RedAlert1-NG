@@ -687,7 +687,6 @@ void InfantryClass::Per_Cell_Process(PCPType why)
                     }
 
                     if (*this == INFANTRY_SPY) {
-                        int housespy = (1 << (House->Class->House));
                         //						tech->House->IsSpied = true;
 
                         if (tech->Trigger.Is_Valid()) {
@@ -698,12 +697,12 @@ void InfantryClass::Per_Cell_Process(PCPType why)
                             Speak(VOX_BUILDING_INFILTRATED);
 
                         tech->Mark(MARK_OVERLAP_UP);
-                        tech->SpiedBy |= housespy;
+                        tech->SpiedBy.Set(House->Class->House, true);
                         tech->Mark(MARK_OVERLAP_DOWN);
                         if (tech->What_Am_I() == RTTI_BUILDING) {
                             StructType build = *(BuildingClass*)tech;
                             if (build == STRUCT_RADAR /* || build == STRUCT_EYE */) {
-                                tech->House->RadarSpied |= housespy;
+                                tech->House->RadarSpied.Set(House->Class->House, true);
                             }
 #ifdef REMASTER_BUILD
                             if (Session.Type == GAME_NORMAL || !MPSuperWeaponDisable) {
@@ -2428,8 +2427,8 @@ bool InfantryClass::Unlimbo(COORDINATE coord, DirType facing)
         **	Ensure that the owning house knows about the
         **	new object.
         */
-        House->IScan |= (1L << Class->Type);
-        House->ActiveIScan |= (1L << Class->Type);
+        House->Tracking().IScan.Add(Class->Type);
+        House->Tracking().ActiveIScan.Add(Class->Type);
 
         /*
         **	If there is no sight range, then this object isn't discovered by the player unless

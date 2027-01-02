@@ -162,6 +162,13 @@ void TActionClass::Read_INI(void)
         Team.Set_Raw(atoi(strtok(NULL, ",")));
         Trigger.Set_Raw(atoi(strtok(NULL, ",")));
         Data.Value = atoi(strtok(NULL, ","));
+
+        /*
+        **	The original editor only set the lowest byte of a house number, so some maps have garbage in the rest.
+        */
+        if (Action_Needs(Action) == NEED_HOUSE && (Data.Value < -1 || Data.Value >= HouseTypes.Count())) {
+            Data.Value = (signed char)Data.Value;
+        }
         break;
 
     case 1:

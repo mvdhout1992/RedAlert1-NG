@@ -46,14 +46,14 @@ private:
 
     typedef struct
     {
-        char const* Name; // Filename of score.
-        int Fullname;     // Text number for full score name.
-        int Scenario;     // Scenario when it first becomes available.
-        int Duration;     // Duration of theme in seconds.
-        bool Normal;      // Allowed in normal game play?
-        bool Repeat;      // Always repeat this score?
-        bool Available;   // Is the score available?
-        int Owner;        // What houses are allowed to play this theme (bit field)?
+        char const* Name;    // Filename of score.
+        int Fullname;        // Text number for full score name.
+        int Scenario;        // Scenario when it first becomes available.
+        int Duration;        // Duration of theme in seconds.
+        bool Normal;         // Allowed in normal game play?
+        bool Repeat;         // Always repeat this score?
+        bool Available;      // Is the score available?
+        HouseSetClass Owner; // What houses are allowed to play this theme (bit field)?
     } ThemeControl;
 
     static ThemeControl _themes[THEME_COUNT];
@@ -71,7 +71,7 @@ public:
     {
         bool Normal;
         int Scenario;
-        int Owner;
+        HouseSetClass Owner;
     };
 
     ThemeClass(void);
@@ -103,7 +103,7 @@ public:
         Queue_Song(THEME_QUIET);
     }
     void Queue_Song(ThemeType index);
-    void Set_Theme_Data(ThemeType theme, int scenario, int owners);
+    void Set_Theme_Data(ThemeType theme, int scenario, HouseSetClass const& owners);
     void Save_Theme_Data(void);
     void Restore_Theme_Data(void);
     void Stop(void);

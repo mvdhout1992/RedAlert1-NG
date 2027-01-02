@@ -675,7 +675,7 @@ TechnoClass::TechnoClass(RTTIType rtti, int id, HousesType house)
     , FirepowerBias(1)
     , IdleTimer(0)
     , IronCurtainCountDown(0)
-    , SpiedBy(0)
+    , SpiedBy()
     , ArchiveTarget(TARGET_NONE)
     , House(HouseClass::As_Pointer(house))
     , Cloak(UNCLOAKED)
@@ -691,7 +691,7 @@ TechnoClass::TechnoClass(RTTIType rtti, int id, HousesType house)
 {
     // IsOwnedByPlayer = (PlayerPtr == House);
     // Added for multiplayer changes. ST - 4/24/2019 10:40AM
-    IsDiscoveredByPlayerMask = 0;
+    IsDiscoveredByPlayerMask = No_Houses();
 #ifdef REMASTER_BUILD
     if (Session.Type == GAME_NORMAL) {
         IsOwnedByPlayer = (PlayerPtr == House);
@@ -5180,7 +5180,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
         **	defensive structures.
         */
         if (What_Am_I() == RTTI_BUILDING && ((BuildingClass*)this)->Class->Power) {
-            if (House->BScan & (STRUCTF_ATOWER | STRUCTF_OBELISK)) {
+            if (House->Tracking().BScan.Has_Any({STRUCT_ATOWER, STRUCT_OBELISK})) {
                 value += Techno_Type_Class()->Reward;
             }
         }
@@ -5719,7 +5719,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
      * HISTORY:                                                                                    *
      *   07/29/1995 JLB : Created.                                                                 *
      *=============================================================================================*/
-    int TechnoClass::Get_Ownable(void) const
+    HouseSetClass TechnoClass::Get_Ownable(void) const
     {
         assert(IsActive);
 
@@ -6278,7 +6278,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
         ** factory-producing item or whatever.
         */
         if (What_Am_I() == RTTI_BUILDING) {
-            int spiedby = Spied_By() & (1 << (PlayerPtr->Class->House));
+            bool spiedby = Spied_By().Has(PlayerPtr->Class->House);
 
             /*
             ** Print word "Decoy" above buildings that are spied upon or fake
@@ -6698,13 +6698,12 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
         , SightRange(0)
         , Cost(0)
         , Level(-1)
-        , Prerequisite(STRUCTF_NONE)
         , Risk(0)
         , Reward(0)
         , MaxSpeed(MPH_IMMOBILE)
         , Speed(speed)
         , MaxAmmo(-1)
-        , Ownable(0)
+        , Ownable()
         , CameoData(NULL)
         , Rotation(rotation)
         , ROT(0)
@@ -6718,6 +6717,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
         , SecondaryLateral(secondarylateral)
         , Points(0)
     {
+        Prerequisite.Clear();
     }
 
     /***********************************************************************************************
@@ -6757,7 +6757,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
      * HISTORY:                                                                                    *
      *   07/29/1995 JLB : Created.                                                                 *
      *=============================================================================================*/
-    int TechnoTypeClass::Get_Ownable(void) const
+    HouseSetClass TechnoTypeClass::Get_Ownable(void) const
     {
         if (IsDoubleOwned && Session.Type != GAME_NORMAL) {
             return (Ownable | HOUSEF_SOVIET | HOUSEF_ALLIES);
@@ -7172,10 +7172,10 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
     {
         if (player && player->Class) {
             int shift = (int)player->Class->House;
-            return (IsDiscoveredByPlayerMask & (1 << shift)) ? true : false;
+            return (IsDiscoveredByPlayerMask.Has(shift));
         } else {
             int shift = (int)PlayerPtr->Class->House;
-            return (IsDiscoveredByPlayerMask & (1 << shift)) ? true : false;
+            return (IsDiscoveredByPlayerMask.Has(shift));
         }
         return false;
     }
@@ -7200,7 +7200,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
         } else {
             shift = (int)PlayerPtr->Class->House;
         }
-        IsDiscoveredByPlayerMask |= (1 << shift);
+        IsDiscoveredByPlayerMask.Set(shift, true);
 
         if (Session.Type != GAME_GLYPHX_MULTIPLAYER && player == PlayerPtr) {
             IsDiscoveredByPlayer = true;
@@ -7221,7 +7221,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
      *=============================================================================================*/
     void TechnoClass::Clear_Discovered_By_Players()
     {
-        IsDiscoveredByPlayerMask = 0;
+        IsDiscoveredByPlayerMask = No_Houses();
         IsDiscoveredByPlayer = false;
     }
 
@@ -7257,7 +7257,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
      * HISTORY:                                                                                    *
      *   10/31/2019 - SKY                                                                          *
      *=============================================================================================*/
-    unsigned TechnoClass::Spied_By() const
+    HouseSetClass TechnoClass::Spied_By() const
     {
         return SpiedBy;
     }
@@ -7276,5 +7276,5 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
      *=============================================================================================*/
     bool TechnoClass::Is_Info_Visible_To_Player() const
     {
-        return (Spied_By() & (1 << PlayerPtr->Class->House)) != 0 || Spawner.Is_Spectator(PlayerPtr->Class->House);
+        return Spied_By().Has(PlayerPtr->Class->House) || Spawner.Is_Spectator(PlayerPtr->Class->House);
     }

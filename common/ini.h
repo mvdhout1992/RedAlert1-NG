@@ -201,7 +201,7 @@ protected:
 public:
     enum
     {
-        MAX_LINE_LENGTH = 256
+        MAX_LINE_LENGTH = 8192
     };
     const VanillaList<INISection>& Section_List() const
     {

@@ -202,7 +202,7 @@ int AbstractTypeClass::Full_Name(void) const
  * HISTORY:                                                                                    *
  *   09/21/1995 JLB : Created.                                                                 *
  *=============================================================================================*/
-int AbstractTypeClass::Get_Ownable(void) const
+HouseSetClass AbstractTypeClass::Get_Ownable(void) const
 {
-    return (HOUSEF_ALLIES | HOUSEF_SOVIET | HOUSEF_OTHERS);
+    return (All_Houses());
 }

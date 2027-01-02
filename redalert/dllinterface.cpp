@@ -542,7 +542,7 @@ void On_Sound_Effect(int sound_index, int variation, COORDINATE coord, int house
         /*
         **	Change the extension based on the variation and house accent requested.
         */
-        if (((1 << house) & HOUSEF_ALLIES) != 0) {
+        if (HOUSEF_ALLIES.Has(house)) {
 
             /*
             **	For infantry, use a variation on the response. For vehicles, always
@@ -3440,7 +3440,7 @@ void DLLExportClass::DLL_Draw_Intercept(int shape_number,
         new_object.SpiedByFlags = 0U;
 
         new_object.IsSelectable = object->Class_Of().IsSelectable;
-        new_object.IsSelectedMask = object->IsSelectedMask;
+        new_object.IsSelectedMask = object->IsSelectedMask.First_Houses();
         new_object.MaxStrength = object->Class_Of().MaxStrength;
         new_object.Strength = object->Strength;
         new_object.CellX = (CurrentDrawCount > 0) ? root_object.CellX : Cell_X(cell);
@@ -3596,7 +3596,7 @@ void DLLExportClass::DLL_Draw_Intercept(int shape_number,
             const TechnoClass* techno_object = static_cast<const TechnoClass*>(object);
             new_object.FlashingFlags = techno_object->Get_Flashing_Flags();
             new_object.Cloak = techno_object->Cloak;
-            new_object.SpiedByFlags = techno_object->Spied_By();
+            new_object.SpiedByFlags = techno_object->Spied_By().First_Houses();
 
             if (techno_object->Techno_Type_Class()->IsInvisible) {
                 // Hide for enemy players
@@ -3616,7 +3616,7 @@ void DLLExportClass::DLL_Draw_Intercept(int shape_number,
             const AnimClass* anim_object = static_cast<const AnimClass*>(object);
             new_object.Owner = anim_object->OwnerHouse;
             new_object.RemapColor = -1;
-            new_object.VisibleFlags = anim_object->Get_Visible_Flags();
+            new_object.VisibleFlags = anim_object->Get_Visible_Flags().First_Houses();
 
             const AnimTypeClass& anim_type = static_cast<const AnimTypeClass&>(anim_object->Class_Of());
             if (anim_type.VirtualName != NULL) {
@@ -4444,8 +4444,8 @@ bool DLLExportClass::Get_Sidebar_State(uint64 player_id, unsigned char* buffer_i
         sidebar->PowerProduced = PlayerPtr->Power;
         sidebar->PowerDrained = PlayerPtr->Drain;
 
-        sidebar->RepairBtnEnabled = PlayerPtr->BScan > 0;
-        sidebar->SellBtnEnabled = PlayerPtr->BScan > 0;
+        sidebar->RepairBtnEnabled = HouseClass::Has_Base(PlayerPtr->Tracking().BScan);
+        sidebar->SellBtnEnabled = HouseClass::Has_Base(PlayerPtr->Tracking().BScan);
         sidebar->RadarMapActive = PlayerPtr->Radar == RADAR_ON;
 
         // A. Get the DestroyedBuildings and DestroyedInfantry stats if they are available at this point
@@ -6252,7 +6252,7 @@ bool DLLExportClass::Get_Player_Info_State(uint64 player_id, unsigned char* buff
 
     player_info->Name[MPLAYER_NAME_MAX - 1] = 0; // Make sure it's terminated
     player_info->House = PlayerPtr->Class->House;
-    player_info->AllyFlags = PlayerPtr->Get_Ally_Flags();
+    player_info->AllyFlags = PlayerPtr->Get_Ally_Flags().First_Houses();
 
     if (Session.Players.Count() > CurrentLocalPlayerIndex) {
         player_info->ColorIndex = Session.Players[CurrentLocalPlayerIndex]->Player.Color;
@@ -6278,7 +6278,7 @@ bool DLLExportClass::Get_Player_Info_State(uint64 player_id, unsigned char* buff
     }
     for (int i = 0; i < Buildings.Count(); ++i) {
         BuildingClass* building = Buildings.Ptr(i);
-        if ((building != nullptr) && building->IsActive && (building->Spied_By() & (1U << PlayerPtr->Class->House))) {
+        if ((building != nullptr) && building->IsActive && (building->Spied_By().Has(PlayerPtr->Class->House))) {
             if ((*building == STRUCT_POWER) || (*building == STRUCT_ADVANCED_POWER)) {
                 player_info->SpiedPowerFlags |= 1U << building->House->Class->House;
             } else if ((*building == STRUCT_REFINERY) || (*building == STRUCT_STORAGE)) {
@@ -7883,8 +7883,8 @@ extern "C" __declspec(dllexport) void __cdecl CNC_Handle_Beacon_Request(BeaconRe
         }
     }
 
-    OutList.Add(EventClass(
-        ANIM_BEACON, PlayerPtr->Class->House, Map.Pixel_To_Coord(pixel_x, pixel_y), PlayerPtr->Get_Allies()));
+    OutList.Add(
+        EventClass(ANIM_BEACON, PlayerPtr->Class->House, Map.Pixel_To_Coord(pixel_x, pixel_y), ANIM_VIEW_ALLIES));
 
     // Send sound effect to allies
     for (int index = 0; index < Houses.Count(); ++index) {
@@ -7988,7 +7988,7 @@ void DLLExportClass::Debug_Spawn_All(int x, int y)
     for (StructType sindex = STRUCT_FIRST; sindex < STRUCT_COUNT; sindex++) {
         BuildingTypeClass const& building_type = BuildingTypeClass::As_Reference(sindex);
 
-        if (building_type.Get_Ownable() && building_type.Level != -1) {
+        if (!building_type.Get_Ownable().Is_Empty() && building_type.Level != -1) {
 
             BuildingClass* building = new BuildingClass(building_type, house);
             if (building) {
@@ -8011,7 +8011,7 @@ void DLLExportClass::Debug_Spawn_All(int x, int y)
         /*
         **	Fetch the sidebar cameo image for this building.
         */
-        if (unit_type.Get_Ownable() && unit_type.Level != -1) {
+        if (!unit_type.Get_Ownable().Is_Empty() && unit_type.Level != -1) {
 
             UnitClass* unit = (UnitClass*)unit_type.Create_One_Of(PlayerPtr);
             if (unit) {
@@ -8034,7 +8034,7 @@ void DLLExportClass::Debug_Spawn_All(int x, int y)
         /*
         **	Fetch the sidebar cameo image for this building.
         */
-        if (infantry_type.Get_Ownable() && infantry_type.Level != -1) {
+        if (!infantry_type.Get_Ownable().Is_Empty() && infantry_type.Level != -1) {
 
             InfantryClass* inf = (InfantryClass*)infantry_type.Create_One_Of(PlayerPtr);
             if (inf) {
@@ -8057,7 +8057,7 @@ void DLLExportClass::Debug_Spawn_All(int x, int y)
         /*
         **	Fetch the sidebar cameo image for this building.
         */
-        if (aircraft_type.Get_Ownable() && aircraft_type.Level != -1) {
+        if (!aircraft_type.Get_Ownable().Is_Empty() && aircraft_type.Level != -1) {
 
             AircraftClass* air = (AircraftClass*)aircraft_type.Create_One_Of(PlayerPtr);
             if (air) {
@@ -8080,7 +8080,7 @@ void DLLExportClass::Debug_Spawn_All(int x, int y)
         /*
         **	Fetch the sidebar cameo image for this building.
         */
-        if (vessel_type.Get_Ownable() && vessel_type.Level != -1) {
+        if (!vessel_type.Get_Ownable().Is_Empty() && vessel_type.Level != -1) {
 
             VesselClass* boat = (VesselClass*)vessel_type.Create_One_Of(PlayerPtr);
             if (boat) {

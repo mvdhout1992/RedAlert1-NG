@@ -59,10 +59,12 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "cellpack.h"
 #include "hotkeys.h"
 #include <time.h>
 #include "replay.h"
 #include "spawner.h"
+#include "typetable.h"
 #include "spawnhouse.h"
 #include "msgbox.h"
 #include "textbtn.h"
@@ -552,6 +554,9 @@ bool Read_Scenario(char* name)
             }
         }
 #endif
+        if (Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) {
+            ScenarioCRC = Match_Checksum(name);
+        }
         Fill_In_Data();
 #ifdef REMASTER_BUILD
         // Sets view dimensions to whole map for the way the remaster works.
@@ -2384,13 +2389,6 @@ bool Read_Scenario_INI(char* fname, bool)
     ** Init the Scenario CRC value
     */
     ScenarioCRC = 0;
-#ifdef TOFIX
-    len = strlen(buffer);
-    for (int i = 0; i < len; i++) {
-        val = (unsigned char)buffer[i];
-        Add_CRC(&ScenarioCRC, (unsigned int)val);
-    }
-#endif
 
     /*
     **	Fetch the appropriate movie names from the INI file.
@@ -2864,7 +2862,7 @@ bool Write_Map_Snapshot(void)
     time_t now = time(NULL);
     strftime(name, sizeof(name), "Map Snapshot %Y-%m-%d %H:%M", localtime(&now));
     ini.Put_String(BASIC, "Name", name);
-    ini.Put_Int(BASIC, "NewINIFormat", 3);
+    ini.Put_Int(BASIC, "NewINIFormat", Map_Format_To_Write());
 
     Put_Scenario_Objects(ini);
 

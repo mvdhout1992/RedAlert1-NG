@@ -452,7 +452,7 @@ int Sound_Effect(VocType voc, fixed volume, int variation, signed short pan_valu
         /*
 		**	Change the extension based on the variation and house accent requested.
 		*/
-        if (((1 << house) & HOUSEF_ALLIES) != 0) {
+        if (HOUSEF_ALLIES.Has(house)) {
 
             /*
 			**	For infantry, use a variation on the response. For vehicles, always

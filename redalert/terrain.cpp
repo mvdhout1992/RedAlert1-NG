@@ -55,8 +55,11 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "cellpack.h"
 #include "keyframe.h"
 #include "terrain.h"
+
+static char const* const TERRAIN_PACK = "TerrainPack";
 
 /***********************************************************************************************
  * TerrainClass::~TerrainClass -- Default destructor for terrain class objects.                *
@@ -726,6 +729,16 @@ void TerrainClass::Read_INI(CCINIClass& ini)
 {
     TerrainClass* tptr;
 
+    CellPackClass pack;
+    if (NewINIFormat >= CELL_PACK_FORMAT && pack.Read(ini, TERRAIN_PACK, true, false)) {
+        for (CELL cell = 0; cell < MAP_CELL_TOTAL; cell++) {
+            int number = pack.Types[cell];
+            if (number != -1 && number < TerrainTypes.Count()) {
+                new TerrainClass(TerrainType(number), cell);
+            }
+        }
+    }
+
     int len = ini.Entry_Count(INI_Name());
 
     for (int index = 0; index < len; index++) {
@@ -760,6 +773,19 @@ void TerrainClass::Write_INI(CCINIClass& ini)
     **	First, clear out all existing terrain data from the ini file.
     */
     ini.Clear(INI_Name());
+    ini.Clear(TERRAIN_PACK);
+
+    if (Written_Map_Format(ini) >= CELL_PACK_FORMAT) {
+        CellPackClass pack;
+        for (int index = 0; index < Terrains.Count(); index++) {
+            TerrainClass const* terrain = Terrains.Ptr(index);
+            if (terrain != NULL && !terrain->IsInLimbo && terrain->IsActive) {
+                pack.Types[Coord_Cell(terrain->Coord)] = terrain->Class->Type;
+            }
+        }
+        pack.Write(ini, TERRAIN_PACK, true, false);
+        return;
+    }
 
     /*
     **	Write the terrain data out.

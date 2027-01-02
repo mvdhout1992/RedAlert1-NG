@@ -127,7 +127,7 @@ public:
     ** This field controls whether an area is being jammed by a gap
     ** generator.
     */
-    unsigned int Jammed;
+    HouseSetClass Jammed;
 
     /*
     **	This is the trigger ID for any trigger that might be attached to
@@ -189,12 +189,12 @@ public:
     /*
     **	Per-player view of whether a cell is mapped. One bit for each house type. ST - 8/2/2019 3:00PM
     */
-    unsigned int IsMappedByPlayerMask;
+    HouseSetClass IsMappedByPlayerMask;
 
     /*
     **	Per-player view of whether a cell is visible. One bit for each house type. ST - 8/2/2019 3:00PM
     */
-    unsigned int IsVisibleByPlayerMask;
+    HouseSetClass IsVisibleByPlayerMask;
 
     /*
     **	This array of bit flags is used to indicate which sub positions

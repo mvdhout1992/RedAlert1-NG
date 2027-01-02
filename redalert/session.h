@@ -302,7 +302,7 @@ typedef struct
     {
         struct BITFIELD_STRUCT
         {
-            HousesType House;                  // player's House
+            unsigned char House;               // player's House, in one byte so older versions can read the packet
             PlayerColorType Color;             // player's color or SIGNOFF ID
             unsigned int MinVersion;           // min version this game supports
             unsigned int MaxVersion;           // max version this game supports
@@ -380,12 +380,13 @@ typedef struct GlobalPacketType
         } GameInfo;
         struct
         {
-            HousesType House;        // player's House
+            unsigned char House;     // player's House, in one byte so older versions can read the packet
             PlayerColorType Color;   // player's color
             unsigned int NameCRC;    // CRC of player's game's name
             unsigned int MinVersion; // game's min supported version
             unsigned int MaxVersion; // game's max supported version
             int CheatCheck;          // Unique ID of "rules.ini" file.
+            int AftermathCheck;      // Unique ID of the Aftermath rules, or 0 without Aftermath.
         } PlayerInfo;
         struct BITFIELD_STRUCT
         {
@@ -484,6 +485,7 @@ inline void SwapGlobalPacketType(GlobalPacketType* gpt, bool sending)
         gpt->PlayerInfo.MinVersion = le32toh(gpt->PlayerInfo.MinVersion);
         gpt->PlayerInfo.MaxVersion = le32toh(gpt->PlayerInfo.MaxVersion);
         gpt->PlayerInfo.CheatCheck = le32toh(gpt->PlayerInfo.CheatCheck);
+        gpt->PlayerInfo.AftermathCheck = le32toh(gpt->PlayerInfo.AftermathCheck);
         break;
 
     case NET_CHAT_ANNOUNCE:

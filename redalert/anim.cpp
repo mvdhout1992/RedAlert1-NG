@@ -603,7 +603,7 @@ AnimClass::AnimClass(AnimType animnum, COORDINATE coord, unsigned char timedelay
 
     AnimClass::Unlimbo(coord);
 
-    VisibleFlags = static_cast<unsigned int>(-1);
+    VisibleFlags = All_Houses();
 
     /*
     **	Drop zone smoke always reveals the map around itself.
@@ -1316,7 +1316,7 @@ void AnimClass::Set_Owner(HousesType owner)
     }
 }
 
-void AnimClass::Set_Visible_Flags(unsigned flags)
+void AnimClass::Set_Visible_Flags(HouseSetClass const& flags)
 {
     VisibleFlags = flags;
     if (Target_Legal(VirtualAnimTarget)) {

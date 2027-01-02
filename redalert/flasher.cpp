@@ -115,7 +115,7 @@ unsigned int FlasherClass::Get_Flashing_Flags() const
     unsigned flags = 0;
     for (int i = 0; i < HOUSE_COUNT; ++i) {
         if (FlashCountPerPlayer[i] > 0) {
-            flags |= (1 << i);
+            flags |= House_Set(i).First_Houses();
         }
     }
 

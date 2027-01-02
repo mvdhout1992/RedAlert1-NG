@@ -366,7 +366,7 @@ BuildingClass* VesselTypeClass::Who_Can_Build_Me(bool intheory, bool legal, Hous
 
         if (!building->IsInLimbo && building->House->Class->House == house
             && building->Class->ToBuild == RTTI_VESSELTYPE && building->Mission != MISSION_DECONSTRUCTION
-            && ((1L << building->ActLike) & Ownable) && (!legal || building->House->Can_Build(Type, building->ActLike))
+            && Ownable.Has(building->ActLike) && (!legal || building->House->Can_Build(Type, building->ActLike))
             && (intheory || !building->In_Radio_Contact())) {
 
             if (building->IsLeader)

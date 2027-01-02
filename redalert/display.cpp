@@ -1610,7 +1610,7 @@ bool DisplayClass::Map_Cell(CELL cell, HouseClass* house, bool check_radar_spied
     if (Session.Type != GAME_GLYPHX_MULTIPLAYER) {
         // Original code. ST - 8/15/2019 10:26AM
         if (house && house != PlayerPtr
-            && ((house->RadarSpied & (1 << (PlayerPtr->Class->House))) != 0
+            && (house->RadarSpied.Has(PlayerPtr->Class->House)
                 || ((Session.Type == GAME_NORMAL || Spawner.IsAllyReveal) && house->Is_Ally(PlayerPtr)))) {
             /*
             ** Computer players use what they have explored, so it must not depend on who the player of this computer is.
@@ -1629,7 +1629,7 @@ bool DisplayClass::Map_Cell(CELL cell, HouseClass* house, bool check_radar_spied
             for (int i = 0; i < Session.Players.Count(); i++) {
                 HouseClass* player_ptr = HouseClass::As_Pointer(Session.Players[i]->Player.ID);
                 if (player_ptr->IsHuman) {
-                    if (house->RadarSpied & (1 << (player_ptr->Class->House))) {
+                    if (house->RadarSpied.Has(player_ptr->Class->House)) {
                         Map_Cell(cell, player_ptr, false, false);
                     }
                 }
@@ -4563,7 +4563,7 @@ void DisplayClass::Sell_Mode_Control(int control)
 
     if (mode != IsSellMode && !PendingObject) {
         IsRepairMode = false;
-        if (mode && PlayerPtr->BScan) {
+        if (mode && HouseClass::Has_Base(PlayerPtr->Tracking().BScan)) {
             IsSellMode = true;
             Unselect_All();
         } else {
@@ -4609,7 +4609,7 @@ void DisplayClass::Repair_Mode_Control(int control)
 
     if (mode != IsRepairMode && !PendingObject) {
         IsSellMode = false;
-        if (mode && PlayerPtr->BScan) {
+        if (mode && HouseClass::Has_Base(PlayerPtr->Tracking().BScan)) {
             IsRepairMode = true;
             Unselect_All();
         } else {

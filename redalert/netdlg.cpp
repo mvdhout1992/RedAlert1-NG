@@ -93,6 +93,7 @@
 
 #include "function.h"
 #include "spawner.h"
+#include "typetable.h"
 #include "synclog.h"
 #include "common/framelimit.h"
 #include "colrlist.h"
@@ -228,6 +229,7 @@ extern char const* EngMisStr[];
 /*
 ******************************** Prototypes *********************************
 */
+static int Aftermath_Rules_ID(void);
 static int Net_Join_Dialog(void);
 static int Request_To_Join(char* playername, int join_index, HousesType house, PlayerColorType color);
 static void Unjoin_Game(char* namebuf,
@@ -1964,8 +1966,7 @@ static int Net_Join_Dialog(void)
                 if (Find_Local_Scenario(Session.Options.ScenarioDescription,
                                         Session.ScenarioFileName,
                                         Session.ScenarioFileLength,
-                                        Session.ScenarioDigest,
-                                        Session.ScenarioIsOfficial)) {
+                                        Session.ScenarioDigest)) {
 
                     Session.Options.ScenarioIndex = 1; // We dont care what it
                                                        // is as long as it isnt -1
@@ -2424,6 +2425,24 @@ static int Net_Join_Dialog(void)
 
 } /* end of Net_Join_Dialog */
 
+/*
+**	Identifies the rules files that only players with Aftermath have. Returns 0 without Aftermath.
+*/
+static int Aftermath_Rules_ID(void)
+{
+    if (!Is_Aftermath_Installed()) {
+        return (0);
+    }
+
+    unsigned int id = (unsigned int)AftermathINI.Get_Unique_ID();
+    CCINIClass ini;
+    CCFileClass file("MPLAYER.INI");
+    if (file.Is_Available() && ini.Load(file, false)) {
+        Add_CRC(&id, (unsigned int)ini.Get_Unique_ID());
+    }
+    return (id != 0 ? (int)id : 1);
+}
+
 /***************************************************************************
  * Request_To_Join -- Sends a JOIN request packet to game owner            *
  *                                                                         *
@@ -2502,6 +2521,7 @@ static int Request_To_Join(char* playername, int join_index, HousesType house, P
 #endif
     Session.GPacket.PlayerInfo.MaxVersion = VerNum.Max_Version();
     Session.GPacket.PlayerInfo.CheatCheck = RuleINI.Get_Unique_ID();
+    Session.GPacket.PlayerInfo.AftermathCheck = Aftermath_Rules_ID();
 
     Ipx.Send_Global_Message(&Session.GPacket, sizeof(GlobalPacketType), 1, &(Session.Games[join_index]->Address));
 
@@ -2913,7 +2933,7 @@ static JoinEventType Get_Join_Responses(JoinStateType* joinstate,
             //..................................................................
             if (Session.Players[i]->Address == Session.GAddress) {
                 strcpy(Session.Players[i]->Name, Session.GPacket.Name);
-                Session.Players[i]->Player.House = Session.GPacket.PlayerInfo.House;
+                Session.Players[i]->Player.House = (HousesType)Session.GPacket.PlayerInfo.House;
                 Session.Players[i]->Player.Color = Session.GPacket.PlayerInfo.Color;
 
                 playerlist->Colors[i] = &ColorRemaps[Session.GPacket.PlayerInfo.Color];
@@ -2954,7 +2974,7 @@ static JoinEventType Get_Join_Responses(JoinStateType* joinstate,
             who = new NodeNameType;
             strcpy(who->Name, Session.GPacket.Name);
             who->Address = Session.GAddress;
-            who->Player.House = Session.GPacket.PlayerInfo.House;
+            who->Player.House = (HousesType)Session.GPacket.PlayerInfo.House;
             who->Player.Color = Session.GPacket.PlayerInfo.Color;
             Session.Players.Add(who);
 
@@ -2969,10 +2989,11 @@ static JoinEventType Get_Join_Responses(JoinStateType* joinstate,
                 sprintf(item, "%s\t%s", Session.GPacket.Name, Text_String(TXT_SOVIET));
             }
 #else  // OLDWAY
-            sprintf(item,
-                    "%s\t%s",
-                    Session.GPacket.Name,
-                    Text_String(HouseTypeClass::As_Reference(Session.GPacket.PlayerInfo.House).Full_Name()));
+            sprintf(
+                item,
+                "%s\t%s",
+                Session.GPacket.Name,
+                Text_String(HouseTypeClass::As_Reference((HousesType)Session.GPacket.PlayerInfo.House).Full_Name()));
 #endif // OLDWAY
             playerlist->Add_Item(item,
                                  (who->Player.Color == PCOLOR_DIALOG_BLUE) ? &ColorRemaps[PCOLOR_REALLY_BLUE]
@@ -3007,7 +3028,7 @@ static JoinEventType Get_Join_Responses(JoinStateType* joinstate,
     else if (Session.GPacket.Command == NET_CONFIRM_JOIN) {
         if ((*joinstate) != JOIN_CONFIRMED) {
             strcpy(Session.GameName, Session.GPacket.Name);
-            Session.House = Session.GPacket.PlayerInfo.House;
+            Session.House = (HousesType)Session.GPacket.PlayerInfo.House;
             Session.ColorIdx = Session.GPacket.PlayerInfo.Color;
 
             Session.HostAddress = Session.GAddress;
@@ -3099,7 +3120,8 @@ static JoinEventType Get_Join_Responses(JoinStateType* joinstate,
             ...............................................................*/
             strcpy(Session.Options.ScenarioDescription, settings.Description);
             strcpy(Session.ScenarioFileName, settings.Filename);
-            strcpy(Session.ScenarioDigest, settings.Digest);
+            strncpy(Session.ScenarioDigest, settings.Digest, sizeof(Session.ScenarioDigest) - 1);
+            Session.ScenarioDigest[sizeof(Session.ScenarioDigest) - 1] = '\0';
             Session.ScenarioIsOfficial = settings.IsOfficial;
             Session.ScenarioFileLength = settings.FileLength;
 
@@ -4662,9 +4684,13 @@ static JoinEventType Get_NewGame_Responses(ColorListClass* playerlist, int* colo
         }
 
         /*
-        **	Don't allow joining if the rules.ini file doesn't appear to match.
+        **	Don't allow joining if the rules files don't appear to match. The Aftermath rules only matter if
+        **	both players have them.
         */
-        else if (Session.GPacket.PlayerInfo.CheatCheck != RuleINI.Get_Unique_ID() && !resend) {
+        else if ((Session.GPacket.PlayerInfo.CheatCheck != RuleINI.Get_Unique_ID()
+                  || (Session.GPacket.PlayerInfo.AftermathCheck != 0 && Aftermath_Rules_ID() != 0
+                      && Session.GPacket.PlayerInfo.AftermathCheck != Aftermath_Rules_ID()))
+                 && !resend) {
             memset(&Session.GPacket, 0, sizeof(GlobalPacketType));
             Session.GPacket.Command = NET_REJECT_JOIN;
             Session.GPacket.Reject.Why = (int)REJECT_MISMATCH;
@@ -4740,7 +4766,7 @@ static JoinEventType Get_NewGame_Responses(ColorListClass* playerlist, int* colo
             who = new NodeNameType;
             strcpy(who->Name, Session.GPacket.Name);
             who->Address = Session.GAddress;
-            who->Player.House = Session.GPacket.PlayerInfo.House;
+            who->Player.House = (HousesType)Session.GPacket.PlayerInfo.House;
             Session.Players.Add(who);
 
             //..................................................................
@@ -4772,10 +4798,11 @@ static JoinEventType Get_NewGame_Responses(ColorListClass* playerlist, int* colo
                 sprintf(item, "%s\t%s", Session.GPacket.Name, Text_String(TXT_SOVIET));
             }
 #else  // OLDWAY
-            sprintf(item,
-                    "%s\t%s",
-                    Session.GPacket.Name,
-                    Text_String(HouseTypeClass::As_Reference(Session.GPacket.PlayerInfo.House).Full_Name()));
+            sprintf(
+                item,
+                "%s\t%s",
+                Session.GPacket.Name,
+                Text_String(HouseTypeClass::As_Reference((HousesType)Session.GPacket.PlayerInfo.House).Full_Name()));
 #endif // OLDWAY
             playerlist->Add_Item(item,
                                  (who->Player.Color == PCOLOR_DIALOG_BLUE) ? &ColorRemaps[PCOLOR_REALLY_BLUE]
@@ -5841,9 +5868,8 @@ static int Net_Fake_New_Dialog(void)
                         Session.Scenarios[Session.Options.ScenarioIndex]->Get_Filename(),
                         sizeof(Session.GPacket.ScenarioInfo.ShortFileName));
 #endif
-                strncpy((char*)Session.GPacket.ScenarioInfo.FileDigest,
-                        Session.Scenarios[Session.Options.ScenarioIndex]->Get_Digest(),
-                        sizeof(Session.GPacket.ScenarioInfo.FileDigest));
+                File_Fingerprint(Session.Scenarios[Session.Options.ScenarioIndex]->Get_Filename(),
+                                 (char*)Session.GPacket.ScenarioInfo.FileDigest);
                 Session.GPacket.ScenarioInfo.OfficialScenario =
                     Session.Scenarios[Session.Options.ScenarioIndex]->Get_Official();
 
@@ -6619,8 +6645,7 @@ static int Net_Fake_Join_Dialog(void)
                     if (Find_Local_Scenario(Session.Options.ScenarioDescription,
                                             Session.ScenarioFileName,
                                             Session.ScenarioFileLength,
-                                            Session.ScenarioDigest,
-                                            Session.ScenarioIsOfficial)) {
+                                            Session.ScenarioDigest)) {
 
                         Session.Options.ScenarioIndex = 1; // We dont care what it
                                                            // is as long as it isnt -1

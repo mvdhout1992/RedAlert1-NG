@@ -945,8 +945,8 @@ bool UnitClass::Unlimbo(COORDINATE coord, DirType dir)
         **	Ensure that the owning house knows about the
         **	new object.
         */
-        House->UScan |= (1L << Class->Type);
-        House->ActiveUScan |= (1L << Class->Type);
+        House->Tracking().UScan.Add(Class->Type);
+        House->Tracking().ActiveUScan.Add(Class->Type);
 
         /*
         **	If it starts off the edge of the map, then it already starts cloaked.
@@ -2943,7 +2943,7 @@ int UnitClass::Mission_Harvest(void)
     /*
     **	If there are no more refineries, then drop into guard mode.
     */
-    if (!(House->ActiveBScan & STRUCTF_REFINERY)) {
+    if (!House->Tracking().ActiveBScan.Has(STRUCT_REFINERY)) {
         Assign_Mission(MISSION_GUARD);
         return (1);
     }
@@ -3066,7 +3066,8 @@ int UnitClass::Mission_Harvest(void)
             if (nearest != NULL && Transmit_Message(RADIO_HELLO, nearest) == RADIO_ROGER) {
                 Status = HEADINGHOME;
                 if (nearest->House == PlayerPtr && (PlayerPtr->Capacity - PlayerPtr->Tiberium) < 300
-                    && PlayerPtr->Capacity > 500 && (PlayerPtr->ActiveBScan & (STRUCTF_REFINERY | STRUCTF_CONST))) {
+                    && PlayerPtr->Capacity > 500
+                    && PlayerPtr->Tracking().ActiveBScan.Has_Any({STRUCT_REFINERY, STRUCT_CONST})) {
                     Speak(VOX_NEED_MO_CAPACITY);
                 }
             } else {
@@ -3095,7 +3096,7 @@ int UnitClass::Mission_Harvest(void)
     */
     case GOINGTOIDLE:
         if (IsUseless) {
-            if (House->ActiveBScan & STRUCTF_REPAIR) {
+            if (House->Tracking().ActiveBScan.Has(STRUCT_REPAIR)) {
                 Assign_Mission(MISSION_REPAIR);
             } else {
                 Assign_Mission(MISSION_HUNT);
@@ -4248,7 +4249,7 @@ int UnitClass::Mission_Repair(void)
     **	into idle state.
     */
     if (nearest == NULL) {
-        if (!(House->ActiveBScan & STRUCTF_REFINERY)) {
+        if (!House->Tracking().ActiveBScan.Has(STRUCT_REFINERY)) {
             Enter_Idle_Mode();
         }
     } else {

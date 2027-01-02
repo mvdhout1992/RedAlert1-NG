@@ -97,10 +97,10 @@ public:
     ** 2019/09/19 JAS
     ** Added functions for accessing which players can see this anim
     */
-    void Set_Visible_Flags(unsigned flags);
-    unsigned Get_Visible_Flags() const
+    void Set_Visible_Flags(HouseSetClass const& flags);
+    HouseSetClass Get_Visible_Flags() const
     {
-        return (Delay == 0) ? VisibleFlags : 0;
+        return (Delay == 0) ? VisibleFlags : No_Houses();
     }
 
     virtual void Set_Owner(HousesType owner);
@@ -187,7 +187,7 @@ private:
     ** 2019/09/19 JAS
     ** Flags storing which players can see this anim.
     */
-    unsigned VisibleFlags;
+    HouseSetClass VisibleFlags;
 
     /*
     **	Is this animation in a temporary suspended state?  If so, then it won't

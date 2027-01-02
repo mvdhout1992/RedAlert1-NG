@@ -1076,7 +1076,7 @@ void SidebarClass::AI(KeyNumType& input, int x, int y)
         **	If there are any buildings in the payer's inventory, then allow the repair
         **	option.
         */
-        if (PlayerPtr->BScan) {
+        if (HouseClass::Has_Base(PlayerPtr->Tracking().BScan)) {
             Activate_Repair(true);
         } else {
             Activate_Repair(false);

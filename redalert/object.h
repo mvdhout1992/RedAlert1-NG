@@ -95,7 +95,7 @@ public:
     // Added a mask instead of bool for selecting players. This is because we must now support multiplayer.
     // - 6/26/2019
     // Needs more than 16 bits since RA has more than 16 factions. ST - 8/14/2019 12:15PM
-    unsigned int IsSelectedMask;
+    HouseSetClass IsSelectedMask;
 
     /*
     **	If an animation is attached to this object, then this flag will be true.
@@ -182,7 +182,7 @@ public:
         return (RTTI == RTTI_BUILDING || RTTI == RTTI_UNIT || RTTI == RTTI_INFANTRY || RTTI == RTTI_VESSEL
                 || RTTI == RTTI_AIRCRAFT);
     };
-    virtual int Get_Ownable(void) const;
+    virtual HouseSetClass Get_Ownable(void) const;
     virtual ObjectTypeClass const& Class_Of(void) const = 0;
     virtual char const* Name(void) const;
     virtual int Full_Name(void) const;

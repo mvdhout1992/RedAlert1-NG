@@ -34,6 +34,7 @@
 #define DEFINES_H
 
 #include "endianness.h"
+#include "houseset.h"
 
 /**********************************************************************
 **	Language control: define the desired language for this build.
@@ -1145,7 +1146,7 @@ typedef enum MPHType : unsigned char
 **	The houses that can be played are listed here. Each has their own
 **	personality and strengths.
 */
-typedef enum HousesType : char
+typedef enum HousesType : short
 {
     HOUSE_NONE = -1,
     HOUSE_SPAIN,   //	Gold (unremapped)
@@ -1192,40 +1193,18 @@ inline HousesType operator++(HousesType& ht)
 #define HOUSEF_ALLIES                                                                                                  \
     (HOUSEF_ENGLAND | HOUSEF_SPAIN | HOUSEF_GREECE | HOUSEF_GERMANY | HOUSEF_FRANCE | HOUSEF_TURKEY | HOUSEF_GOOD)
 #define HOUSEF_SOVIET (HOUSEF_USSR | HOUSEF_UKRAINE | HOUSEF_BAD)
-#define HOUSEF_OTHERS                                                                                                  \
-    (HOUSEF_NEUTRAL | HOUSEF_JP | HOUSEF_MULTI1 | HOUSEF_MULTI2 | HOUSEF_MULTI3 | HOUSEF_MULTI4 | HOUSEF_MULTI5        \
-     | HOUSEF_MULTI6 | HOUSEF_MULTI7 | HOUSEF_MULTI8 | HOUSEF_MULTI_EXTRA)
-#define HOUSEF_NONE 0
+#define HOUSEF_NONE   No_Houses()
 
-#define HOUSEF_ENGLAND (1L << HOUSE_ENGLAND)
-#define HOUSEF_SPAIN   (1L << HOUSE_SPAIN)
-#define HOUSEF_GREECE  (1L << HOUSE_GREECE)
-#define HOUSEF_USSR    (1L << HOUSE_USSR)
-#define HOUSEF_UKRAINE (1L << HOUSE_UKRAINE)
-#define HOUSEF_GERMANY (1L << HOUSE_GERMANY)
-#define HOUSEF_FRANCE  (1L << HOUSE_FRANCE)
-#define HOUSEF_TURKEY  (1L << HOUSE_TURKEY)
-#define HOUSEF_GOOD    (1L << HOUSE_GOOD)
-#define HOUSEF_BAD     (1L << HOUSE_BAD)
-#define HOUSEF_NEUTRAL (1L << HOUSE_NEUTRAL)
-#define HOUSEF_JP      (1L << HOUSE_JP)
-#define HOUSEF_MULTI1  (1L << HOUSE_MULTI1)
-#define HOUSEF_MULTI2  (1L << HOUSE_MULTI2)
-#define HOUSEF_MULTI3  (1L << HOUSE_MULTI3)
-#define HOUSEF_MULTI4  (1L << HOUSE_MULTI4)
-#define HOUSEF_MULTI5  (1L << HOUSE_MULTI5)
-#define HOUSEF_MULTI6  (1L << HOUSE_MULTI6)
-#define HOUSEF_MULTI7  (1L << HOUSE_MULTI7)
-#define HOUSEF_MULTI8  (1L << HOUSE_MULTI8)
-
-/*
-**	The houses of players 9 to 16. The Remastered client only knows eight players.
-*/
-#ifdef REMASTER_BUILD
-#define HOUSEF_MULTI_EXTRA 0
-#else
-#define HOUSEF_MULTI_EXTRA (0xFFL << HOUSE_MULTI9)
-#endif
+#define HOUSEF_ENGLAND House_Set(HOUSE_ENGLAND)
+#define HOUSEF_SPAIN   House_Set(HOUSE_SPAIN)
+#define HOUSEF_GREECE  House_Set(HOUSE_GREECE)
+#define HOUSEF_USSR    House_Set(HOUSE_USSR)
+#define HOUSEF_UKRAINE House_Set(HOUSE_UKRAINE)
+#define HOUSEF_GERMANY House_Set(HOUSE_GERMANY)
+#define HOUSEF_FRANCE  House_Set(HOUSE_FRANCE)
+#define HOUSEF_TURKEY  House_Set(HOUSE_TURKEY)
+#define HOUSEF_GOOD    House_Set(HOUSE_GOOD)
+#define HOUSEF_BAD     House_Set(HOUSE_BAD)
 
 typedef enum PlayerColorType : char
 {
@@ -1356,11 +1335,16 @@ inline LayerType operator++(LayerType& n)
     return n;
 }
 
+/*
+**	The most types that there can be of each kind. The number 65535 stands for no type in map files.
+*/
+#define MAX_TYPES 65535
+
 /**********************************************************************
 **	This enumerates the various bullet types. These types specify bullet's
 **	visual and explosive characteristics.
 */
-typedef enum BulletType : char
+typedef enum BulletType : int
 {
     BULLET_NONE = -1,
 
@@ -1398,7 +1382,7 @@ inline BulletType operator++(BulletType& n)
 **	All game buildings (structures) are enumerated here. This includes
 **	civilian structures as well.
 */
-typedef enum StructType : char
+typedef enum StructType : int
 {
     STRUCT_NONE = -1,
     STRUCT_ADVANCED_TECH,
@@ -1439,7 +1423,7 @@ typedef enum StructType : char
     **	for construction, follow this point. Typically, this is
     **	limited to civilian structures. Also, the following
     **	buildings are NEVER used in the availability bit field
-    **	record that each house maintains. i.e., STRUCTF_????
+    **	record that each house maintains.
     **	bit checking will never occur with the following
     **	building types.
     */
@@ -1515,46 +1499,12 @@ inline StructType operator++(StructType& n)
     return n;
 }
 
-#define STRUCTF_NONE           0L
-#define STRUCTF_ADVANCED_TECH  (1L << STRUCT_ADVANCED_TECH)
-#define STRUCTF_IRON_CURTAIN   (1L << STRUCT_IRON_CURTAIN)
-#define STRUCTF_WEAP           (1L << STRUCT_WEAP)
-#define STRUCTF_CHRONOSPHERE   (1L << STRUCT_CHRONOSPHERE)
-#define STRUCTF_PILLBOX        (1L << STRUCT_PILLBOX)
-#define STRUCTF_CAMOPILLBOX    (1L << STRUCT_CAMOPILLBOX)
-#define STRUCTF_RADAR          (1L << STRUCT_RADAR)
-#define STRUCTF_GAP            (1L << STRUCT_GAP)
-#define STRUCTF_TURRET         (1L << STRUCT_TURRET)
-#define STRUCTF_AAGUN          (1L << STRUCT_AAGUN)
-#define STRUCTF_FLAME_TURRET   (1L << STRUCT_FLAME_TURRET)
-#define STRUCTF_CONST          (1L << STRUCT_CONST)
-#define STRUCTF_REFINERY       (1L << STRUCT_REFINERY)
-#define STRUCTF_STORAGE        (1L << STRUCT_STORAGE)
-#define STRUCTF_HELIPAD        (1L << STRUCT_HELIPAD)
-#define STRUCTF_SAM            (1L << STRUCT_SAM)
-#define STRUCTF_AIRSTRIP       (1L << STRUCT_AIRSTRIP)
-#define STRUCTF_POWER          (1L << STRUCT_POWER)
-#define STRUCTF_ADVANCED_POWER (1L << STRUCT_ADVANCED_POWER)
-#define STRUCTF_SOVIET_TECH    (1L << STRUCT_SOVIET_TECH)
-#define STRUCTF_HOSPITAL       (1L << STRUCT_HOSPITAL)
-#define STRUCTF_BARRACKS       (1L << STRUCT_BARRACKS)
-#define STRUCTF_TENT           (1L << STRUCT_TENT)
-#define STRUCTF_KENNEL         (1L << STRUCT_KENNEL)
-#define STRUCTF_REPAIR         (1L << STRUCT_REPAIR)
-#define STRUCTF_BIO_LAB        (1L << STRUCT_BIO_LAB)
-#define STRUCTF_MISSION        (1L << STRUCT_MISSION)
-#define STRUCTF_SHIP_YARD      (1L << STRUCT_SHIP_YARD)
-#define STRUCTF_SUB_PEN        (1L << STRUCT_SUB_PEN)
-#define STRUCTF_MSLO           (1L << STRUCT_MSLO)
-#define STRUCTF_FAKECONST      (1L << STRUCT_FAKECONST)
-#define STRUCTF_FAKEWEAP       (1L << STRUCT_FAKEWEAP)
-
 /**********************************************************************
 **	The overlays are enumerated here. An overlay functions similarly to
 **	a transparent icon. It is placed over the terrain but usually falls
 **	"under" buildings, trees, and units.
 */
-typedef enum OverlayType : char
+typedef enum OverlayType : int
 {
     OVERLAY_NONE = -1,
     OVERLAY_SANDBAG_WALL,  // Piled sandbags.
@@ -1593,7 +1543,7 @@ typedef enum OverlayType : char
 **	This specifies the infantry in the game. The "E" designation is
 **	similar to the army classification of enlisted soldiers.
 */
-typedef enum InfantryType : char
+typedef enum InfantryType : int
 {
     INFANTRY_NONE = -1,
     INFANTRY_E1,        // Mini-gun armed.
@@ -1636,15 +1586,13 @@ typedef enum InfantryType : char
 #endif
 } InfantryType;
 
-#define INFANTRYF_DOG (1L << INFANTRY_DOG)
-
 // PG inline InfantryType operator++(InfantryType &, int);
 
 /**********************************************************************
 **	The game units are enumerated here. These include not only traditional
 **	vehicles, but also hovercraft and gunboats.
 */
-typedef enum UnitType : char
+typedef enum UnitType : int
 {
     UNIT_NONE = -1,
     UNIT_HTANK,       // Mammoth tank.
@@ -1689,22 +1637,10 @@ typedef enum UnitType : char
 
 // PG inline UnitType operator++(UnitType &, int);
 
-#define UNITF_HTANK     (1L << UNIT_HTANK)
-#define UNITF_MTANK     (1L << UNIT_MTANK)
-#define UNITF_MTANK2    (1L << UNIT_MTANK2)
-#define UNITF_LTANK     (1L << UNIT_LTANK)
-#define UNITF_STANK     (1L << UNIT_STANK)
-#define UNITF_APC       (1L << UNIT_APC)
-#define UNITF_MLRS      (1L << UNIT_MLRS)
-#define UNITF_JEEP      (1L << UNIT_JEEP)
-#define UNITF_HARVESTER (1L << UNIT_HARVESTER)
-#define UNITF_ARTY      (1L << UNIT_ARTY)
-#define UNITF_MCV       (1L << UNIT_MCV)
-
 /**********************************************************************
 **	The naval vessels are enumerated below.
 */
-typedef enum VesselType : char
+typedef enum VesselType : int
 {
     VESSEL_NONE = -1,
 
@@ -1731,17 +1667,11 @@ typedef enum VesselType : char
 
 // inline VesselType operator++(VesselType &, int);
 
-#define VESSELF_SS        (1L << VESSEL_SS)
-#define VESSELF_DD        (1L << VESSEL_DD)
-#define VESSELF_CA        (1L << VESSEL_CA)
-#define VESSELF_TRANSPORT (1L << VESSEL_TRANSPORT)
-#define VESSELF_PT        (1L << VESSEL_PT)
-
 /**********************************************************************
 **	The various aircraft types are enumerated here. These include helicopters
 **	as well as traditional aircraft.
 */
-typedef enum AircraftType : char
+typedef enum AircraftType : int
 {
     AIRCRAFT_TRANSPORT, // Transport helicopter.
     AIRCRAFT_BADGER,    // Badger bomber.
@@ -1755,14 +1685,6 @@ typedef enum AircraftType : char
     AIRCRAFT_NONE = -1,
     AIRCRAFT_FIRST = 0
 } AircraftType;
-
-#define AIRCRAFTF_TRANSPORT (1L << AIRCRAFT_TRANSPORT)
-#define AIRCRAFTF_BADGER    (1L << AIRCRAFT_BADGER)
-#define AIRCRAFTF_U2        (1L << AIRCRAFT_U2)
-#define AIRCRAFTF_MIG       (1L << AIRCRAFT_MIG)
-#define AIRCRAFTF_YAK       (1L << AIRCRAFT_YAK)
-#define AIRCRAFTF_LONGBOW   (1L << AIRCRAFT_LONGBOW)
-#define AIRCRAFTF_HIND      (1L << AIRCRAFT_HIND)
 
 // PG inline AircraftType operator++(AircraftType &, int);
 
@@ -2199,7 +2121,7 @@ inline TemplateType operator++(TemplateType& n)
 **	objects function similar to buildings in that they can be driven
 **	behind and can take damage on an individual basis.
 */
-typedef enum TerrainType : char
+typedef enum TerrainType : int
 {
     TERRAIN_NONE = -1,
     TERRAIN_TREE1,
@@ -2252,7 +2174,7 @@ typedef enum TerrainType : char
 **	drawn over the underlying terrain in order to give the effect of
 **	alterations to the terrain. Craters are a good example of this.
 */
-typedef enum SmudgeType : char
+typedef enum SmudgeType : int
 {
     SMUDGE_NONE = -1,
     SMUDGE_CRATER1,
@@ -2281,7 +2203,7 @@ typedef enum SmudgeType : char
 **	Animations are enumerated here. Animations are the high speed and
 **	short lived effects that occur with explosions and fire.
 */
-typedef enum AnimType : char
+typedef enum AnimType : int
 {
     ANIM_NONE = -1,
     ANIM_FBALL1,        // Large fireball explosion (bulges rightward).
@@ -2709,7 +2631,7 @@ typedef enum BoxStyleEnum : unsigned char
 **	These are the different "warhead" types that can be assigned to the
 **	various projectiles in the game.
 */
-typedef enum WarheadType : char
+typedef enum WarheadType : int
 {
     WARHEAD_NONE = -1,
 
@@ -2733,7 +2655,7 @@ typedef enum WarheadType : char
 **	by the projectile it launches, the damage it does, and the rate of
 **	fire.
 */
-typedef enum WeaponType : char
+typedef enum WeaponType : int
 {
     WEAPON_NONE = -1,
 
