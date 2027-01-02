@@ -95,7 +95,7 @@ typedef enum TActionType : unsigned char
     TACTION_ADD_SIDEBAR_BUILDING = 43,
     TACTION_ADD_SIDEBAR_AIRCRAFT = 44,
     TACTION_ADD_SIDEBAR_VESSEL = 45,
-    TACTION_RESERVED_46 = 46,
+    TACTION_MAP_RESIZE_PLAYER_VIEW = 46, // Opt-in map resize: packs x,y,w,h in Data.Value.
     TACTION_RESERVED_47 = 47,
     TACTION_RESERVED_48 = 48,
     TACTION_RESERVED_49 = 49,

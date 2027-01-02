@@ -195,6 +195,7 @@ public:
     **	Tactical map only functionality.
     */
     virtual void Set_Tactical_Position(COORDINATE coord);
+    void Clamp_Tactical_Position(void);
     void Refresh_Band(void);
     void Select_These(COORDINATE coord1, COORDINATE coord2, bool additive = false);
     COORDINATE Pixel_To_Coord(int x, int y) const;

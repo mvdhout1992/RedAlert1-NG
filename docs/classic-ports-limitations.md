@@ -14,8 +14,8 @@ separate x64 Windows Debug test build with `BUILD_TESTS=ON` built and ran
 `test_replaychat`, all passing. Other test executables were not built or run in this check. Opt-in paths are covered only by the focused tests named in each
 entry, and live multiplayer remains a testing gap. Each entry separates
 missing work from a testing gap; where the reason is not recorded it is marked unknown.
-The 2027-01-02 edit is a documentation-only P058 wording correction; no code, build or
-replay was rerun for it.
+The 2027-01-02 P058 edit adds an opt-in map resize trigger action; the build and replay
+check above was rerun for it.
 
 ## Rules, expansions, network and spawner
 
@@ -370,18 +370,4 @@ Network layer status: the LAN lobby extension now carries independent `TrueGrayH
   only; loading with it off calls the load hook with `enabled=false`, which clears runtime
   disabled state without touching files.
   Multiplayer, skirmish and playback neither read nor write `.TGD`.
-- **Remaining limitation:** no map resize action is implemented. The map resize item is an
-  unverified request, not a confirmed classic port: the local patch source
-  (`E:/ra-patches`, `src/todo/ext/extended_triggeraction.asm:998-1043`) dispatches only
-  actions 40-45 and 50-67 and has no playable resize bounds or resize dispatch, and no
-  verified action ID or encoding is known. This check does not generalize to other engine
-  versions. Secondary color is sidebar text only and is not saved, replayed or synced.
-  `.TGD` is local to one computer, is not part of the save, replay or network format, and
-  is not synchronized between players.
-- **Next action/test:** request a verified source or map example for map resize before
-  assigning an action ID or implementing it. `test_triggerpersistence` covers the codec,
-  path helper and the opt-in/normal-single-player gate; `test_classicsettings` covers the
-  local INI default and value. Still live gaps: play actions 40 and 50-67 in a mission,
-  verify action 38 disabled triggers survive save/load with the option on and stay
-  runtime-only with it off, and compare class-specific trigger behavior against the
-  reference executable. See [ports-missions.md](ports-missions.md).
+- **Map resize action (opt-in):** `[General]` or `[Basic]` `ResizePlayableMap=yes` (default off) enables map trigger action 46 (`TACTION_MAP_RESIZE_PLAYER_VIEW`), an original RA1 port of the Yuri's Revenge action 40 resize-player-view semantics (`ra2-decomp` revision `45a1087b414d794bca37e3d53655868ce9cb0dad`, `src/taction.cpp` `TAction_RESIZE_PLAYER_VIEW`): the action sets the playable map rectangle, recalculates cell attributes and zones, and clamps the tactical camera. The rectangle is stored only in the existing fixed serialized action value `Data.Value` as a packed decimal 32-bit integer (low bytes x, y, width, height); no extra INI fields are written or read, so the next action is never consumed. Example action entry: `46,0,0,505939978` (x=10, y=8, width=40, height=30 = 10 | 8<<8 | 40<<16 | 30<<24). Validation is atomic: disabled option, negative/corrupted values, rectangles outside the safe physical map interior (1-cell border reserved, maximum 127), or smaller than 8x8 are ignored with no state change; expansion beyond the current playable bounds is allowed. On success dimensions are set, cell attributes recalculated, all zones reset (`MZONEF_ALL`), the existing tactical camera position is clamped rather than snapped and a full redraw is requested. Covered by focused `test_mapresize` in `build/port-focused` (disabled, shrink, expansion, corrupted inputs, decimal roundtrip); no live gameplay test of a resized map was possible here. Action 46 was reserved in RA1, so classic maps and action 40 (`Give Credits`) are unchanged when the option is off. Covered only by the focused build/replay check: no live gameplay test of a resized map was possible here.

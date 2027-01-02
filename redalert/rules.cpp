@@ -501,6 +501,7 @@ bool RulesClass::General(CCINIClass& ini)
         MapPorts.AllowAllNonInfantryToChrono);
     MapPorts.ReinforceAtWaypoint = ini.Get_Bool(GENERAL, "ReinforceAtWaypoint", MapPorts.ReinforceAtWaypoint);
     MapPorts.SecondaryColor = ini.Get_Bool(GENERAL, "SecondaryColor", MapPorts.SecondaryColor);
+    MapPorts.ResizePlayableMap = ini.Get_Bool(GENERAL, "ResizePlayableMap", MapPorts.ResizePlayableMap);
 
     MapPorts.NoBuildingCrew = ini.Get_Bool("Basic", "NoBuildingCrew", MapPorts.NoBuildingCrew);
     MapPorts.BuildingsGetInstantlyCaptured = ini.Get_Bool("Basic", "BuildingsGetInstantlyCaptured", MapPorts.BuildingsGetInstantlyCaptured);
@@ -512,6 +513,7 @@ bool RulesClass::General(CCINIClass& ini)
         MapPorts.AllowAllNonInfantryToChrono);
     MapPorts.ReinforceAtWaypoint = ini.Get_Bool("Basic", "ReinforceAtWaypoint", MapPorts.ReinforceAtWaypoint);
     MapPorts.SecondaryColor = ini.Get_Bool("Basic", "SecondaryColor", MapPorts.SecondaryColor);
+    MapPorts.ResizePlayableMap = ini.Get_Bool("Basic", "ResizePlayableMap", MapPorts.ResizePlayableMap);
 
     /*
     **	A map sets this next to its other options. It is kept here, because the rules are read again

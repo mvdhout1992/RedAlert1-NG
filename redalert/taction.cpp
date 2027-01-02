@@ -43,6 +43,7 @@
 
 #include "function.h"
 #include "classic-settings.h"
+#include "mapresize.h"
 
 /*
 ** New sidebar for GlyphX multiplayer. ST - 8/7/2019 10:10AM
@@ -99,7 +100,7 @@ static const char* ActionText[TACTION_COUNT] = {"-No Action-",
                                                 "Add Building to Sidebar...",
                                                 "Add Aircraft to Sidebar...",
                                                 "Add Vessel to Sidebar...",
-                                                "Unused",
+                                                "Resize Player View...",
                                                 "Unused",
                                                 "Unused",
                                                 "Unused",
@@ -948,6 +949,23 @@ bool TActionClass::operator()(HousesType house, ObjectClass* object, int id, CEL
         }
         break;
 
+    case TACTION_MAP_RESIZE_PLAYER_VIEW:
+        {
+            MapResizeRect rect;
+            if (MapResize_Decode(Data.Value, Rule.MapPorts.ResizePlayableMap, MAP_CELL_W, MAP_CELL_H, rect)) {
+                Map.Set_Map_Dimensions(rect.X, rect.Y, rect.Width, rect.Height);
+                for (int y = rect.Y; y < rect.Y + rect.Height; y++) {
+                    for (int x = rect.X; x < rect.X + rect.Width; x++) {
+                        Map[XY_Cell(x, y)].Recalc_Attributes();
+                    }
+                }
+                Map.Zone_Reset(MZONEF_ALL);
+                Map.Clamp_Tactical_Position();
+                Map.Flag_To_Redraw(true);
+            }
+        }
+        break;
+
     case TACTION_MAP_SET_VIEWPORT:
         if (hptr == PlayerPtr && TAction_Valid_Waypoint(Data.Value)) {
             Map.Set_Tactical_Position(Cell_Coord(Scen.Waypoint[Data.Value]));
@@ -1200,6 +1218,7 @@ NeedType Action_Needs(TActionType action)
     case TACTION_ADD_SIDEBAR_BUILDING:
     case TACTION_ADD_SIDEBAR_AIRCRAFT:
     case TACTION_ADD_SIDEBAR_VESSEL:
+    case TACTION_MAP_RESIZE_PLAYER_VIEW:
     case TACTION_MAP_SET_VIEWPORT:
     case TACTION_MAP_SET_PLAYER_CONTROL:
     case TACTION_MAP_SET_PRIMARY_COLOR:

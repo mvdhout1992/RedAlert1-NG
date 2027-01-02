@@ -1,0 +1,55 @@
+#include "../redalert/mapresize.h"
+#include <cstdio>
+#include <cstring>
+#include <cstdlib>
+
+static int failures = 0;
+
+static void check(bool ok, const char* name)
+{
+    if (!ok) {
+        std::printf("FAIL %s\n", name);
+        failures++;
+    }
+}
+
+int main(void)
+{
+    MapResizeRect r;
+    unsigned packed = MapResize_Pack(10, 8, 40, 30);
+    check(packed == 505939978u, "pack 10,8,40,30");
+    check(!MapResize_Decode((int)packed, false, 128, 128, r), "disabled rejects valid");
+    check(MapResize_Decode((int)packed, true, 128, 128, r) && r.X == 10 && r.Y == 8 && r.Width == 40 && r.Height == 30, "shrink/valid decode");
+    check(MapResize_Decode((int)MapResize_Pack(2, 3, 100, 90), true, 128, 128, r) && r.Width == 100 && r.Height == 90, "expansion within physical interior");
+    check(MapResize_Decode((int)MapResize_Pack(1, 1, 126, 126), true, 128, 128, r) && r.Width == 126 && r.Height == 126, "max physical interior");
+    check(!MapResize_Decode(-1, true, 128, 128, r), "negative value");
+    check(!MapResize_Decode(0, true, 128, 128, r), "zero value");
+    check(!MapResize_Decode((int)MapResize_Pack(0, 1, 20, 20), true, 128, 128, r), "left border cell");
+    check(!MapResize_Decode((int)MapResize_Pack(1, 0, 20, 20), true, 128, 128, r), "top border cell");
+    check(!MapResize_Decode((int)MapResize_Pack(1, 1, 0, 20), true, 128, 128, r), "zero width");
+    check(!MapResize_Decode((int)MapResize_Pack(1, 1, 20, 0), true, 128, 128, r), "zero height");
+    check(!MapResize_Decode((int)MapResize_Pack(1, 1, 7, 20), true, 128, 128, r), "too small width");
+    check(!MapResize_Decode((int)MapResize_Pack(1, 1, 20, 7), true, 128, 128, r), "too small height");
+    check(!MapResize_Decode((int)MapResize_Pack(1, 1, 127, 20), true, 128, 128, r), "right physical edge");
+    check(!MapResize_Decode((int)MapResize_Pack(1, 1, 20, 127), true, 128, 128, r), "bottom physical edge");
+    check(MapResize_Decode((int)MapResize_Pack(107, 107, 20, 20), true, 128, 128, r), "right/bottom physical interior inclusive");
+    check(!MapResize_Decode((int)MapResize_Pack(108, 107, 20, 20), true, 128, 128, r), "outside physical interior right");
+    check(!MapResize_Decode((int)MapResize_Pack(107, 108, 20, 20), true, 128, 128, r), "outside physical interior bottom");
+    check(!MapResize_Decode((int)MapResize_Pack(200, 200, 20, 20), true, 128, 128, r), "overflow bytes");
+    char line[96];
+    std::snprintf(line, sizeof(line), "%d,%d,%d,%d", 46, 0, 0, (int)packed);
+    check(std::strcmp(line, "46,0,0,505939978") == 0, "INI decimal write");
+    char* tok = std::strtok(line, ",");
+    int action = std::atoi(tok);
+    tok = std::strtok(NULL, ","); (void)tok;
+    tok = std::strtok(NULL, ","); (void)tok;
+    int value = std::atoi(std::strtok(NULL, ","));
+    check(action == 46 && std::strtok(NULL, ",") == NULL, "INI four fields only");
+    check(MapResize_Decode(value, true, 128, 128, r) && r.X == 10 && r.Y == 8 && r.Width == 40 && r.Height == 30, "INI decimal roundtrip");
+    if (failures != 0) {
+        std::printf("test_mapresize: %d failures\n", failures);
+        return 1;
+    }
+    std::printf("test_mapresize: all checks passed\n");
+    return 0;
+}

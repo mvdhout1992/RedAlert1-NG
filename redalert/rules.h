@@ -70,6 +70,7 @@ struct MapOptions
     bool AllowAllNonInfantryToChrono;
     bool ReinforceAtWaypoint;
     bool SecondaryColor;
+    bool ResizePlayableMap;
 
     MapOptions(void)
         : NoBuildingCrew(false)
@@ -78,6 +79,7 @@ struct MapOptions
         , AllowAllNonInfantryToChrono(false)
         , ReinforceAtWaypoint(false)
         , SecondaryColor(false)
+        , ResizePlayableMap(false)
     {
     }
 };

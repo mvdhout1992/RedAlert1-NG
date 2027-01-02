@@ -156,7 +156,7 @@ Rules options live in `RulesClass` nested option structs, are read with the curr
 | P036 New trigger actions | implemented | Actions 37-45: clear smudges, disable/enable triggers, credits, sidebar items. Actions 46-49 unused. |
 | P037 Chronoshift by script | implemented | `ChronoReinforceTanks`/`AllowAllNonInfantryToChrono` and actions 65/66; infantry not chronoshifted, aircraft repositioned. |
 | P044 Tutorial text per map | implemented | `[Tutorial]` entries 0-224 override `TUTORIAL.INI`; old 128-byte limit removed. |
-| P058 Map trigger actions | partial | Actions 40 and 50-67; no map resize action (unverified request, no verified classic action ID or encoding; see [classic-ports-limitations.md](classic-ports-limitations.md)); with `SecondaryColor=yes` action 53 sets a separate runtime text color (sidebar only, not saved); in normal single-player, local `[Options] TriggerPersistence=yes` (or `-TRIGGERPERSISTENCE`) saves disabled-trigger state in a `<save>.TGD` sidecar (full name plus `.TGD`, e.g. `SAVEGAME.001.TGD`) bound to the save bytes; default off. |
+| P058 Map trigger actions | partial | Actions 40 and 50-67; opt-in `[General]`/`[Basic]` `ResizePlayableMap=yes` enables reserved action 46 as a port of YR resize-player-view semantics (rect validated atomically, camera clamped; see [classic-ports-limitations.md](classic-ports-limitations.md)); with `SecondaryColor=yes` action 53 sets a separate runtime text color (sidebar only, not saved); in normal single-player, local `[Options] TriggerPersistence=yes` (or `-TRIGGERPERSISTENCE`) saves disabled-trigger state in a `<save>.TGD` sidecar (full name plus `.TGD`, e.g. `SAVEGAME.001.TGD`) bound to the save bytes; default off. |
 | P059 Reinforce at waypoint | implemented | `ReinforceAtWaypoint` map/[General] option and action 69. |
 | P060 Colored messages | implemented | Action 68 with a `PCOLOR_*` value; existing action 11 stays green. |
 | P076 Transport triggers | implemented | Boarding a transport springs its `Entered by...` event. |
@@ -254,3 +254,5 @@ games, save games, replays and network games keep the original behaviour unless 
 player enables the option. The setting is a rules-file option and is not stored in save
 games or replay streams; changing it during a saved game may not reproduce the original
 build list.
+
+Map resize example: action 46 with packed decimal `Data.Value`; `46,0,0,505939978` resizes the playable view to x=10, y=8, width=40, height=30.

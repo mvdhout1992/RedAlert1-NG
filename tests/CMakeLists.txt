@@ -127,3 +127,8 @@ add_executable(test_triggerpersistence triggerpersistence.cpp)
 target_include_directories(test_triggerpersistence PUBLIC .. ../common)
 target_compile_definitions(test_triggerpersistence PUBLIC $<$<CONFIG:DEBUG>:_DEBUG> _CRT_SECURE_NO_DEPRECATE _CRT_NONSTDC_NO_DEPRECATE)
 add_test(NAME triggerpersistence COMMAND ${TARGET_SYSTEM_EMULATOR} $<TARGET_FILE:test_triggerpersistence>)
+
+add_executable(test_mapresize mapresize.cpp)
+target_include_directories(test_mapresize PUBLIC .. ../common)
+target_compile_definitions(test_mapresize PUBLIC $<$<CONFIG:DEBUG>:_DEBUG> _CRT_SECURE_NO_DEPRECATE _CRT_NONSTDC_NO_DEPRECATE)
+add_test(NAME mapresize COMMAND ${TARGET_SYSTEM_EMULATOR} $<TARGET_FILE:test_mapresize>)

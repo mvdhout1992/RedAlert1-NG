@@ -4695,6 +4695,11 @@ void DisplayClass::Set_Tactical_Position(COORDINATE coord)
     Flag_To_Redraw(false);
 }
 
+void DisplayClass::Clamp_Tactical_Position(void)
+{
+    Set_Tactical_Position(TacticalCoord);
+}
+
 /***********************************************************************************************
  * DisplayClass::Compute_Start_Pos -- Computes player's start pos from unit coords.            *
  *                                                                                             *
