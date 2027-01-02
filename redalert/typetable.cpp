@@ -614,19 +614,50 @@ unsigned int Type_Table_Checksum(void)
     return (table.Checksum());
 }
 
-unsigned int Match_Checksum(char const* map_name)
+static void Add_File_Fingerprint(unsigned int* checksum, char const* filename, bool include_name)
 {
-    unsigned int checksum = Type_Table_Checksum();
-
-    /*
-    **	A spawned game gets its map from the client, which can make small changes to it for each player.
-    */
-    char fingerprint[FILE_FINGERPRINT_SIZE];
-    if (!Spawner.IsActive && File_Fingerprint(map_name, fingerprint)) {
-        for (char const* text = fingerprint; *text != '\0'; text++) {
-            Add_CRC(&checksum, (unsigned char)*text);
+    if (include_name) {
+        for (char const* text = filename; *text != '\0'; text++) {
+            Add_CRC(checksum, (unsigned char)*text);
         }
     }
+
+    char fingerprint[FILE_FINGERPRINT_SIZE];
+    if (File_Fingerprint(filename, fingerprint)) {
+        Add_CRC(checksum, 0x1000);
+        for (char const* text = fingerprint; *text != '\0'; text++) {
+            Add_CRC(checksum, (unsigned char)*text);
+        }
+    } else {
+        Add_CRC(checksum, 0x2000);
+    }
+}
+
+unsigned int Rules_Fingerprint(void)
+{
+    unsigned int checksum = Type_Table_Checksum();
+    Add_File_Fingerprint(&checksum, Spawner.Rules_Filename(), true);
+    if (Is_Aftermath_Installed()) {
+        Add_File_Fingerprint(&checksum, Spawner.Aftermath_Rules_Filename(), true);
+    }
+    Add_File_Fingerprint(&checksum, "MPLAYER.INI", true);
+    Add_File_Fingerprint(&checksum, "THEATERS.INI", true);
+    static char const* theaters[] = {
+        "TEMPERAT.INI", "TEMPERATE.INI", "SNOW.INI", "INTERIOR.INI", "JUNGLE.INI", "DESERT.INI", "WINTER.INI"
+    };
+    for (int index = 0; index < (int)(sizeof(theaters) / sizeof(theaters[0])); index++) {
+        Add_File_Fingerprint(&checksum, theaters[index], true);
+    }
+    return (checksum);
+}
+
+unsigned int Match_Checksum(char const* map_name)
+{
+    unsigned int checksum = Rules_Fingerprint();
+    /*
+    **	The map may have been downloaded under another name, so only its contents count.
+    */
+    Add_File_Fingerprint(&checksum, map_name, false);
     return (checksum);
 }
 

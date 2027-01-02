@@ -19,6 +19,12 @@
 unsigned int Type_Table_Checksum(void);
 
 /*
+**	Computes a number from the active rules files, the theater files and the registered types.
+**	Players with another number must not join or start a match together.
+*/
+unsigned int Rules_Fingerprint(void);
+
+/*
 **	The same for a match on this map. The players compare it before the first frame.
 */
 unsigned int Match_Checksum(char const* map_name);

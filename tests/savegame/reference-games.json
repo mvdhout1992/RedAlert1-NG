@@ -1,0 +1,68 @@
+{
+  "frames": 600,
+  "seed": 1234,
+  "scenarios": [
+    {
+      "id": "allied-SCG01EA",
+      "scenario": "SCG01EA.INI",
+      "category": "allied",
+      "players": 1
+    },
+    {
+      "id": "allied-SCG05EA",
+      "scenario": "SCG05EA.INI",
+      "category": "allied",
+      "players": 1
+    },
+    {
+      "id": "soviet-SCU01EA",
+      "scenario": "SCU01EA.INI",
+      "category": "soviet",
+      "players": 1
+    },
+    {
+      "id": "soviet-SCU05EA",
+      "scenario": "SCU05EA.INI",
+      "category": "soviet",
+      "players": 1
+    },
+    {
+      "id": "counterstrike-SCG20EA",
+      "scenario": "SCG20EA.INI",
+      "category": "counterstrike",
+      "players": 1
+    },
+    {
+      "id": "counterstrike-SCU31EA",
+      "scenario": "SCU31EA.INI",
+      "category": "counterstrike",
+      "players": 1
+    },
+    {
+      "id": "aftermath-SCG40EA",
+      "scenario": "SCG40EA.INI",
+      "category": "aftermath",
+      "players": 1
+    },
+    {
+      "id": "aftermath-SCU42EA",
+      "scenario": "SCU42EA.INI",
+      "category": "aftermath",
+      "players": 1
+    },
+    {
+      "id": "skirmish-SCM02EA-2p",
+      "scenario": "SCM02EA.INI",
+      "category": "skirmish",
+      "players": 2,
+      "skirmish_players": 2
+    },
+    {
+      "id": "skirmish-SCM06EA-8p",
+      "scenario": "SCM06EA.INI",
+      "category": "skirmish",
+      "players": 8,
+      "skirmish_players": 8
+    }
+  ]
+}

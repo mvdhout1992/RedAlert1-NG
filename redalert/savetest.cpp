@@ -48,6 +48,7 @@ static struct
     bool IsOrders;
     bool IsRich;
     bool IsClicking;
+    int SkirmishPlayers;
 } Config;
 
 static FILE* ReportFile;
@@ -55,6 +56,7 @@ static FILE* DumpFile;
 static bool IsLoaded;
 static bool IsStateDue;
 static bool IsFirstPlayed;
+static bool IsPlayersReported;
 
 /*
 **	Orders have their own random numbers. They depend only on the frame and the object, so that a loaded
@@ -616,6 +618,7 @@ void SaveTestClass::Init(char const* filename)
     Config.IsOrders = ini.Get_Bool(SECTION, "Orders", true);
     Config.IsRich = ini.Get_Bool(SECTION, "Rich", false);
     Config.IsClicking = ini.Get_Bool(SECTION, "Clicks", false);
+    Config.SkirmishPlayers = ini.Get_Int(SECTION, "SkirmishPlayers", 0);
     CustomSeed = ini.Get_Int(SECTION, "Seed", 1234);
 
     ReportFile = fopen(Config.Report.c_str(), "w");
@@ -655,6 +658,11 @@ static void Setup_Skirmish(void)
     Session.Options.AIPlayers = 3;
     Session.NumPlayers = 1;
     Session.MaxPlayers = 4;
+    if (Config.SkirmishPlayers > 0) {
+        int players = Config.SkirmishPlayers > MAX_PLAYERS ? MAX_PLAYERS : Config.SkirmishPlayers;
+        Session.Options.AIPlayers = players - 1;
+        Session.MaxPlayers = players;
+    }
     Special.IsTGrowth = Special.IsTSpread = false;
     Special.IsShadowGrow = false;
     Special.IsCaptureTheFlag = false;
@@ -718,6 +726,7 @@ bool SaveTestClass::Start(bool& gameloaded)
 {
     Options.GameSpeed = 0;
     Options.AutoSaveReplays = false;
+    IsPlayersReported = false;
 
     /*
     **	The spawner starts the network games, and a replay has its own settings.
@@ -789,6 +798,7 @@ void SaveTestClass::After_Frame(void)
         }
         CurrentObject.Set_Active_Context(PlayerPtr->Class->House);
         fprintf(ReportFile, "LOADED %d\n", Frame);
+        IsPlayersReported = false;
         IsStateDue = true;
         return;
     }
@@ -804,6 +814,26 @@ void SaveTestClass::After_Frame(void)
     }
     if (!GameActive) {
         return;
+    }
+    if (!IsPlayersReported) {
+        IsPlayersReported = true;
+        int humans = 0;
+        int active = 0;
+        int players = 0;
+        for (int index = 0; index < Houses.Count(); index++) {
+            HouseClass* house = Houses.Ptr(index);
+            if (house->IsHuman) {
+                humans++;
+            }
+            if (house->IsActive) {
+                active++;
+            }
+            if (house->IsHuman || (house->IsStarted && !house->IsDefeated)) {
+                players++;
+            }
+        }
+        fprintf(ReportFile, "PLAYERS session=%d ai=%d players=%d houses=%d human=%d active=%d\n",
+                Session.NumPlayers, Session.Options.AIPlayers, players, Houses.Count(), humans, active);
     }
     Write_State();
 #ifndef REMASTER_BUILD

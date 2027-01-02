@@ -780,6 +780,7 @@ static void Queue_AI_Multiplayer(void)
             } else if (rc == RC_NOT_RESPONDING) {
                 WWMessageBox().Process(TXT_SYSTEM_NOT_RESPONDING);
             } else if (rc == RC_SCENARIO_MISMATCH) {
+                Send_FrameSync(net, my_sent);
                 Report_Mismatch();
             } else if (rc == RC_DOLIST_FULL) {
                 WWMessageBox().Process(TXT_QUEUE_FULL);
@@ -936,6 +937,7 @@ static void Queue_AI_Multiplayer(void)
         if (rc == RC_NOT_RESPONDING) {
             WWMessageBox().Process(TXT_SYSTEM_NOT_RESPONDING);
         } else if (rc == RC_SCENARIO_MISMATCH) {
+            Send_FrameSync(net, my_sent);
             Report_Mismatch();
         } else if (rc == RC_DOLIST_FULL) {
             WWMessageBox().Process(TXT_QUEUE_FULL);
@@ -1382,6 +1384,24 @@ static RetcodeType Wait_For_Players(int first_time,
             // Scenario's don't match
             //..................................................................
             else if (rc == RC_SCENARIO_MISMATCH) {
+                /*
+                **	Keep our checksum in flight for a short while before leaving, so that the other
+                **	players receive it even if they were still loading when the first packet arrived.
+                **	They then stop with the same clear message instead of waiting for us.
+                */
+                CDTimerClass<SystemTimerClass> grace_timer;
+                CDTimerClass<SystemTimerClass> send_timer;
+                grace_timer = 120;
+                send_timer = 0;
+                while (grace_timer) {
+                    net->Service();
+                    if (!send_timer) {
+                        send_timer = 30;
+                        Send_FrameSync(net, my_sent);
+                    }
+                    Keyboard->Check();
+                    Frame_Limiter(FrameLimitFlags::FL_NO_BLOCK);
+                }
                 return (RC_SCENARIO_MISMATCH);
             }
             //..................................................................
@@ -3838,7 +3858,14 @@ static void Report_Mismatch(void)
     if (!Session.LoadGame) {
         Write_Type_Table(TYPE_TABLE_FILE_NAME);
     }
-    WWMessageBox().Process(TXT_SCENARIOS_DO_NOT_MATCH);
+    char const* message = "The rules or map do not match the other players. Check that the rules files, the theater files and the map are the same on every computer.";
+#ifdef SAVEGAME_TEST
+    if (SaveTest.IsActive) {
+        fprintf(stderr, "MISMATCH %s\n", message);
+        SaveTest.Finish("MISMATCH");
+    }
+#endif
+    WWMessageBox().Process(message);
 }
 
 static void Compute_Game_CRC(void)

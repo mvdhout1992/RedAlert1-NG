@@ -97,6 +97,7 @@ class Report:
         self.path = path
         self.code = code
         self.frames = {}
+        self.players = {}
         self.end = f"NO END (exit code {code})"
         self.after_load = None
         report = os.path.join(path, "report.txt")
@@ -109,6 +110,8 @@ class Report:
                     self.end = " ".join(parts[1:])
                 elif parts[0] == "LOADED":
                     self.frames = {}
+                elif parts[0] == "PLAYERS":
+                    self.players = dict(part.split("=") for part in parts[1:])
                 elif line.endswith("\n"):
                     self.frames[int(parts[0])] = dict(part.split("=") for part in parts[1:])
 

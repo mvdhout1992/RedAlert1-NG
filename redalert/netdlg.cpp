@@ -2395,24 +2395,6 @@ static int Net_Join_Dialog(void)
 
 } /* end of Net_Join_Dialog */
 
-/*
-**	Identifies the rules files that only players with Aftermath have. Returns 0 without Aftermath.
-*/
-static int Aftermath_Rules_ID(void)
-{
-    if (!Is_Aftermath_Installed()) {
-        return (0);
-    }
-
-    unsigned int id = (unsigned int)AftermathINI.Get_Unique_ID();
-    CCINIClass ini;
-    CCFileClass file("MPLAYER.INI");
-    if (file.Is_Available() && ini.Load(file, false)) {
-        Add_CRC(&id, (unsigned int)ini.Get_Unique_ID());
-    }
-    return (id != 0 ? (int)id : 1);
-}
-
 /***************************************************************************
  * Request_To_Join -- Sends a JOIN request packet to game owner            *
  *                                                                         *
@@ -2490,8 +2472,8 @@ static int Request_To_Join(char* playername, int join_index, HousesType house, P
     Session.GPacket.PlayerInfo.MinVersion = VerNum.Min_Version();
 #endif
     Session.GPacket.PlayerInfo.MaxVersion = VerNum.Max_Version();
-    Session.GPacket.PlayerInfo.CheatCheck = RuleINI.Get_Unique_ID();
-    Session.GPacket.PlayerInfo.AftermathCheck = Aftermath_Rules_ID();
+    Session.GPacket.PlayerInfo.CheatCheck = (int)Rules_Fingerprint();
+    Session.GPacket.PlayerInfo.AftermathCheck = 0;
 
     Ipx.Send_Global_Message(&Session.GPacket, sizeof(GlobalPacketType), 1, &(Session.Games[join_index]->Address));
 
@@ -4655,10 +4637,7 @@ static JoinEventType Get_NewGame_Responses(ColorListClass* playerlist, int* colo
         **	Don't allow joining if the rules files don't appear to match. The Aftermath rules only matter if
         **	both players have them.
         */
-        else if ((Session.GPacket.PlayerInfo.CheatCheck != RuleINI.Get_Unique_ID()
-                  || (Session.GPacket.PlayerInfo.AftermathCheck != 0 && Aftermath_Rules_ID() != 0
-                      && Session.GPacket.PlayerInfo.AftermathCheck != Aftermath_Rules_ID()))
-                 && !resend) {
+        else if (Session.GPacket.PlayerInfo.CheatCheck != (int)Rules_Fingerprint() && !resend) {
             memset(&Session.GPacket, 0, sizeof(GlobalPacketType));
             Session.GPacket.Command = NET_REJECT_JOIN;
             Session.GPacket.Reject.Why = (int)REJECT_MISMATCH;
