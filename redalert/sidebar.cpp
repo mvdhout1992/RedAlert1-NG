@@ -1951,15 +1951,11 @@ void SidebarClass::StripClass::Draw_It(bool complete)
                         remapper = PlayerPtr->Remap_Table(false, ((TechnoTypeClass const*)obj)->Remap);
 
                         /*
-                        **	If there is already a factory producing this kind of object, then all
-                        **	objects of this type are displays in a disabled state.
+                        **	Darken the imagery only if production is prohibited. Other
+                        **	objects can be clicked to add them to the production queue.
                         */
-                        bool isbusy = (PlayerPtr->Fetch_Factory(Buildables[index].BuildableType) != NULL);
-                        if (!isbusy
-                            && PlayerPtr->Is_Hack_Prevented(Buildables[index].BuildableType,
-                                                            Buildables[index].BuildableID)) {
-                            isbusy = true;
-                        }
+                        bool isbusy = PlayerPtr->Is_Hack_Prevented(Buildables[index].BuildableType,
+                                                                   Buildables[index].BuildableID);
 
                         /*
                         **	Infantry don't get remapped in the sidebar (special case).
@@ -1978,12 +1974,6 @@ void SidebarClass::StripClass::Draw_It(bool complete)
                             darken = false;
                         } else {
                             production = false;
-                            //							darken      = IsBuilding;
-
-                            /*
-                            **	Darken the imagery if a factory of a matching type is
-                            **	already busy.
-                            */
                             darken = isbusy;
                         }
                     } else {
@@ -2094,6 +2084,33 @@ void SidebarClass::StripClass::Draw_It(bool complete)
                                       (y - WindowList[WINDOW_SIDEBAR][WINDOWY]) + (4 * RESFACTOR),
                                       WINDOW_SIDEBAR,
                                       SHAPE_CENTER);
+                    }
+                }
+            }
+
+            /*
+            **	Display how many copies of this object are ordered, including the one being
+            **	built. A single object being built does not show a number.
+            */
+            if (index < BuildableCount && Buildables[index].BuildableType != RTTI_SPECIAL) {
+                RTTIType const otype = Buildables[index].BuildableType;
+                int const oid = Buildables[index].BuildableID;
+                int const total = PlayerPtr->Total_Production_Count(otype, oid);
+                if (total > 1 || (total > 0 && !PlayerPtr->Is_Producing_Object(otype, oid))) {
+                    int number = total;
+                    int digit = 0;
+                    int const cx = (x - WindowList[WINDOW_SIDEBAR][WINDOWX]) + (LEFT_EDGE_OFFSET * RESFACTOR)
+                                   + (OBJECT_WIDTH * RESFACTOR) - 3;
+                    int const cy = (y - WindowList[WINDOW_SIDEBAR][WINDOWY]) + (4 * RESFACTOR);
+                    while (number > 0 && digit < 3) {
+                        CC_Draw_Shape(ObjectTypeClass::PipShapes,
+                                      PIP_NUMBERS + (number % 10),
+                                      cx - (digit * 6),
+                                      cy,
+                                      WINDOW_SIDEBAR,
+                                      SHAPE_CENTER | SHAPE_WIN_REL);
+                        number /= 10;
+                        digit++;
                     }
                 }
             }
@@ -2254,6 +2271,8 @@ int SidebarClass::StripClass::SelectClass::Action(unsigned flags, KeyNumType& ke
 
     ObjectTypeClass const* choice = NULL;
     SpecialWeaponType spc = SPC_NONE;
+    FactoryClass* linked_factory = NULL;
+    FactoryClass* shared_factory = NULL;
 
     /*
     **	Determine the factory number that would apply to objects of the type
@@ -2262,8 +2281,6 @@ int SidebarClass::StripClass::SelectClass::Action(unsigned flags, KeyNumType& ke
     **	kind of factory is specified by the "genfactory" value. This can be used to see
     **	if the factory type is currently busy or not.
     */
-    FactoryClass* factory = PlayerPtr->Fetch_Factory(otype);
-
     Map.Override_Mouse_Shape(MOUSE_NORMAL);
 
     if (index < Strip->BuildableCount) {
@@ -2274,8 +2291,9 @@ int SidebarClass::StripClass::SelectClass::Action(unsigned flags, KeyNumType& ke
         }
 
         if (fnumber != -1) {
-            factory = Factories.Raw_Ptr(fnumber);
+            linked_factory = Factories.Raw_Ptr(fnumber);
         }
+        shared_factory = PlayerPtr->Fetch_Factory(otype);
 
     } else {
         Map.Help_Text(TXT_NONE);
@@ -2337,113 +2355,107 @@ int SidebarClass::StripClass::SelectClass::Action(unsigned flags, KeyNumType& ke
             */
             if (flags & RIGHTPRESS) {
 
-                /*
-                **	If production is in progress, put it on hold. If production is already
-                **	on hold, then abandon it. Money will be refunded, the factory
-                **	manager deleted, and the object under construction is returned to
-                **	the free pool.
-                */
-                if (factory != NULL) {
+                if (linked_factory != NULL) {
 
                     /*
                     **	Cancels placement mode if the sidebar factory is abandoned or
-                    **	suspended.
+                    **	suspended. A building in another building queue keeps its placement.
                     */
-                    if (Map.PendingObjectPtr && Map.PendingObjectPtr->Is_Techno()) {
+                    if (Map.PendingObjectPtr && Map.PendingObjectPtr->Is_Techno()
+                        && (otype != RTTI_BUILDINGTYPE || Map.PendingObjectPtr == linked_factory->Get_Object())) {
                         Map.PendingObjectPtr = 0;
                         Map.PendingObject = 0;
                         Map.PendingHouse = HOUSE_NONE;
                         Map.Set_Cursor_Shape(0);
                     }
 
-                    if (!factory->Is_Building()) {
+                    if (!linked_factory->Is_Building()) {
                         Speak(VOX_CANCELED);
-                        OutList.Add(EventClass(EventClass::ABANDON, otype, oid));
+
+                        /*
+                        **	A finished building is always cancelled itself, even if another
+                        **	queued copy of the same building exists.
+                        */
+                        if ((otype == RTTI_BUILDINGTYPE || otype == RTTI_BUILDING) && linked_factory->Has_Completed()) {
+                            OutList.Add(EventClass(EventClass::ABANDON, otype, -1));
+                        } else {
+                            OutList.Add(EventClass(EventClass::ABANDON, otype, oid));
+                        }
                     } else {
                         Speak(VOX_SUSPENDED);
                         OutList.Add(EventClass(EventClass::SUSPEND, otype, oid));
                         Map.Column[0].IsToRedraw = true;
                         Map.Column[1].IsToRedraw = true;
                     }
+                } else if (shared_factory != NULL && PlayerPtr->Queued_Production_Count(otype, oid) > 0) {
+
+                    /*
+                    **	Another type is being built. Remove one of this type from the queue.
+                    */
+                    OutList.Add(EventClass(EventClass::ABANDON, otype, oid));
+                    Map.Column[0].IsToRedraw = true;
+                    Map.Column[1].IsToRedraw = true;
                 }
             }
 
             if (flags & LEFTPRESS) {
 
                 /*
-                **	If there is already a factory attached to this strip but the player didn't click
-                **	on the icon that has the attached factory, then say that the factory is busy and
-                **	ignore the click.
+                **	If this cameo has the factory attached, then the object is either
+                **	being built, on hold, or ready.
                 */
-                if (fnumber == -1 && factory != NULL) {
-                    Speak(VOX_NO_FACTORY);
-                    ControlClass::Action(flags, key);
-                    return (true);
-                }
-
-                if (factory != NULL) {
+                if (linked_factory != NULL && !linked_factory->Is_Building()) {
 
                     /*
-                    **	If this object is currently being built, then give a scold sound and text and then
-                    **	bail.
+                    **	If production has completed, then attempt to have the object exit
+                    **	the factory or go into placement mode.
                     */
-                    if (factory->Is_Building()) {
-                        Speak(VOX_NO_FACTORY);
-                    } else {
+                    if (linked_factory->Has_Completed()) {
 
-                        /*
-                        **	If production has completed, then attempt to have the object exit
-                        **	the factory or go into placement mode.
-                        */
-                        if (factory->Has_Completed()) {
-
-                            TechnoClass* pending = factory->Get_Object();
-                            if (!pending && factory->Get_Special_Item()) {
-                                Map.IsTargettingMode = SPC_ANY;
+                        TechnoClass* pending = linked_factory->Get_Object();
+                        if (!pending && linked_factory->Get_Special_Item()) {
+                            Map.IsTargettingMode = SPC_ANY;
+                        } else if (pending != NULL) {
+                            BuildingClass* builder = pending->Who_Can_Build_Me(false, false);
+                            if (!builder) {
+                                OutList.Add(EventClass(EventClass::ABANDON, otype, oid));
+                                Speak(VOX_NO_FACTORY);
                             } else {
-                                BuildingClass* builder = pending->Who_Can_Build_Me(false, false);
-                                if (!builder) {
-                                    OutList.Add(EventClass(EventClass::ABANDON, otype, oid));
-                                    Speak(VOX_NO_FACTORY);
+
+                                /*
+                                **	If the completed object is a building, then change the
+                                **	game state into building placement mode. This fact is
+                                **	not transmitted to any linked computers until the moment
+                                **	the building is actually placed down.
+                                */
+                                if (pending->What_Am_I() == RTTI_BUILDING) {
+                                    PlayerPtr->Manual_Place(builder, (BuildingClass*)pending);
                                 } else {
 
                                     /*
-                                    **	If the completed object is a building, then change the
-                                    **	game state into building placement mode. This fact is
-                                    **	not transmitted to any linked computers until the moment
-                                    **	the building is actually placed down.
+                                    **	For objects that can leave the factory under their own
+                                    **	power, queue this event and process through normal house
+                                    **	production channels.
                                     */
-                                    if (pending->What_Am_I() == RTTI_BUILDING) {
-                                        PlayerPtr->Manual_Place(builder, (BuildingClass*)pending);
-                                    } else {
-
-                                        /*
-                                        **	For objects that can leave the factory under their own
-                                        **	power, queue this event and process through normal house
-                                        **	production channels.
-                                        */
-                                        OutList.Add(EventClass(EventClass::PLACE, otype, -1));
-                                    }
+                                    OutList.Add(EventClass(EventClass::PLACE, otype, -1));
                                 }
                             }
+                        }
+                    } else {
+
+                        if (PlayerPtr->Is_Hack_Prevented(otype, oid)) {
+                            // Eva scolds the player here.
                         } else {
-
-                            if (PlayerPtr->Is_Hack_Prevented(otype, oid)) {
-                                // Eva scolds the player here.
+                            /*
+                            **	The factory must have been in a suspended state. Resume construction
+                            **	normally.
+                            */
+                            if (otype == RTTI_INFANTRYTYPE) {
+                                Speak(VOX_TRAINING);
                             } else {
-                                /*
-                                **	The factory must have been in a suspended state. Resume construction
-                                **	normally.
-                                */
-                                if (otype == RTTI_INFANTRYTYPE) {
-                                    Speak(VOX_TRAINING);
-                                } else {
-                                    Speak(VOX_BUILDING);
-                                }
-                                OutList.Add(EventClass(EventClass::PRODUCE,
-                                                       Strip->Buildables[index].BuildableType,
-                                                       Strip->Buildables[index].BuildableID));
+                                Speak(VOX_BUILDING);
                             }
+                            OutList.Add(EventClass(EventClass::PRODUCE, otype, oid));
                         }
                     }
 
@@ -2454,17 +2466,23 @@ int SidebarClass::StripClass::SelectClass::Action(unsigned flags, KeyNumType& ke
                     } else {
 
                         /*
-                        **	If this side strip is already busy with production, then ignore the
-                        **	input and announce this fact.
+                        **	If a factory of this type already exists, the order is added to
+                        **	the queue. Otherwise this starts production and announces it.
                         */
-                        if (otype == RTTI_INFANTRYTYPE) {
-                            Speak(VOX_TRAINING);
+                        if (shared_factory != NULL) {
+                            if (PlayerPtr->Production_Queue_Size(otype) >= HouseClass::MAX_PRODUCTION_QUEUE) {
+                                Sound_Effect(VOC_SCOLD);
+                            } else {
+                                OutList.Add(EventClass(EventClass::PRODUCE, otype, oid));
+                            }
                         } else {
-                            Speak(VOX_BUILDING);
+                            if (otype == RTTI_INFANTRYTYPE) {
+                                Speak(VOX_TRAINING);
+                            } else {
+                                Speak(VOX_BUILDING);
+                            }
+                            OutList.Add(EventClass(EventClass::PRODUCE, otype, oid));
                         }
-                        OutList.Add(EventClass(EventClass::PRODUCE,
-                                               Strip->Buildables[index].BuildableType,
-                                               Strip->Buildables[index].BuildableID));
                     }
                 }
             }

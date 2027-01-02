@@ -496,6 +496,26 @@ public:
     int BuildingFactory;
 
     /*
+    **	Pending production orders, one queue per kind of factory. The object
+    **	being produced is held by the factory itself; these entries wait until
+    **	the current production finishes or is cancelled.
+    */
+    enum ProductionQueueEnum
+    {
+        PRODUCTION_QUEUE_COUNT = 5,
+        MAX_PRODUCTION_QUEUE = 29
+    };
+
+    struct ProductionQueueItem
+    {
+        RTTIType Type;
+        int ID;
+    };
+
+    ProductionQueueItem ProductionQueue[PRODUCTION_QUEUE_COUNT][MAX_PRODUCTION_QUEUE];
+    int ProductionQueueCount[PRODUCTION_QUEUE_COUNT];
+
+    /*
     **	For human controlled houses, the current state of the radar map
     */
     RadarEnum Radar;
@@ -720,7 +740,7 @@ public:
     CELL Find_Cell_In_Zone(TechnoClass const* techno, ZoneType zone) const;
     ProdFailType Begin_Production(RTTIType type, int id);
     ProdFailType Suspend_Production(RTTIType type);
-    ProdFailType Abandon_Production(RTTIType type);
+    ProdFailType Abandon_Production(RTTIType type, int id = -1);
     bool Place_Object(RTTIType type, CELL cell);
     bool Manual_Place(BuildingClass* builder, BuildingClass* object);
     void Special_Weapon_AI(SpecialWeaponType id);
@@ -786,6 +806,17 @@ public:
     // Factory controls.
     FactoryClass* Fetch_Factory(RTTIType rtti) const;
     void Set_Factory(RTTIType rtti, FactoryClass* factory);
+
+    // Production queue controls.
+    static int Production_Queue_Index(RTTIType type);
+    int Queued_Production_Count(RTTIType type, int id) const;
+    int Production_Queue_Size(RTTIType type) const;
+    int Total_Production_Count(RTTIType type, int id) const;
+    bool Is_Producing_Object(RTTIType type, int id) const;
+    bool Queue_Production(RTTIType type, int id);
+    bool Unqueue_Production(RTTIType type, int id);
+    void Advance_Production_Queue(RTTIType type);
+    void Flag_Production_Sidebar_Redraw(void);
 
     bool Can_Build(ObjectTypeClass const* type, HousesType house) const;
 

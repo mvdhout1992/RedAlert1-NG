@@ -77,7 +77,7 @@ unsigned char EventClass::EventLength[EventClass::LAST_EVENT] = {
     size_of(EventClass, Data.General),         // GAMESPEED
     size_of(EventClass, Data.Specific),        // PRODUCE
     size_of(EventClass, Data.Specific.Type),   // SUSPEND
-    size_of(EventClass, Data.Specific.Type),   // ABANDON
+    size_of(EventClass, Data.Specific),        // ABANDON
     size_of(EventClass, Data.Target),          // PRIMARY
     size_of(EventClass, Data.Special),         // SPECIAL_PLACE
     0,                                         // EXIT
@@ -640,7 +640,7 @@ void EventClass::Execute(void)
     **	object type. From the object type, the exact factory can be inferred.
     */
     case ABANDON:
-        Houses.Raw_Ptr(ID)->Abandon_Production(Data.Specific.Type);
+        Houses.Raw_Ptr(ID)->Abandon_Production(Data.Specific.Type, Data.Specific.ID);
         break;
 
     /*

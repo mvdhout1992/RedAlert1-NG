@@ -733,6 +733,8 @@ HouseClass::HouseClass(HousesType house)
 
     memset(UnitsKilled, '\0', sizeof(UnitsKilled));
     memset(BuildingsKilled, '\0', sizeof(BuildingsKilled));
+    memset(ProductionQueue, '\0', sizeof(ProductionQueue));
+    memset(ProductionQueueCount, '\0', sizeof(ProductionQueueCount));
     memset(BQuantity, '\0', sizeof(BQuantity));
     memset(UQuantity, '\0', sizeof(UQuantity));
     memset(IQuantity, '\0', sizeof(IQuantity));
@@ -2567,65 +2569,92 @@ ProdFailType HouseClass::Begin_Production(RTTIType type, int id)
 {
     assert(Houses.ID(this) == ID);
     int result = true;
-    bool initial_start = false;
     FactoryClass* fptr;
     TechnoTypeClass const* tech = Fetch_Techno_Type(type, id);
-
-    fptr = Fetch_Factory(type);
 
     /*
     **	If the house is already busy producing the requested object, then
     **	return with this failure code, unless we are restarting production.
     */
+    if (tech == NULL || Is_Hack_Prevented(type, id)) {
+        return (PROD_CANT);
+    }
+
+    fptr = Fetch_Factory(type);
+
     if (fptr != NULL) {
-        if (fptr->Is_Building()) {
-            return (PROD_CANT);
+        TechnoClass* active = fptr->Get_Object();
+
+        /*
+        **	Clicking the object that is on hold resumes it. Another order, or
+        **	another copy of the object while it is being built, is queued.
+        */
+        if (active != NULL && active->Techno_Type_Class() == tech && !fptr->Is_Building() && !fptr->Has_Completed()) {
+            fptr->Start();
+
+            /*
+            **	Link this factory to the sidebar so that proper graphic feedback
+            **	can take place.
+            */
+            if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
+                if (IsHuman) {
+#ifdef REMASTER_BUILD
+                    Sidebar_Glyphx_Factory_Link(fptr->ID, type, id, this);
+#endif
+                }
+            } else {
+                if (PlayerPtr == this) {
+                    Map.Factory_Link(fptr->ID, type, id);
+                }
+            }
+
+            return (PROD_OK);
+        }
+
+        if (Queue_Production(type, id)) {
+            return (PROD_OK);
+        }
+        return (PROD_CANT);
+    }
+
+    fptr = new FactoryClass();
+    if (!fptr)
+        return (PROD_CANT);
+    Set_Factory(type, fptr);
+    result = fptr->Set(*tech, *this);
+
+    /*
+    ** If set failed, we probably reached the production cap. Don't let the factory linger, preventing further
+    *production attempts.
+    ** ST - 3/17/2020 2:03PM
+    */
+    if (!result) {
+        Set_Factory(type, NULL);
+        delete fptr;
+        fptr = NULL;
+        return (PROD_CANT);
+    }
+
+    fptr->Start();
+
+    /*
+    **	Link this factory to the sidebar so that proper graphic feedback
+    **	can take place.
+    */
+    // Handle Glyphx multiplayer sidebar. ST - 8/14/2019 1:26PM
+    if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
+        if (IsHuman) {
+#ifdef REMASTER_BUILD
+            Sidebar_Glyphx_Factory_Link(fptr->ID, type, id, this);
+#endif
         }
     } else {
-        fptr = new FactoryClass();
-        if (!fptr)
-            return (PROD_CANT);
-        Set_Factory(type, fptr);
-        result = fptr->Set(*tech, *this);
-        initial_start = true;
-
-        /*
-        ** If set failed, we probably reached the production cap. Don't let the factory linger, preventing further
-        *production attempts.
-        ** ST - 3/17/2020 2:03PM
-        */
-        if (!result) {
-            Set_Factory(type, NULL);
-            delete fptr;
-            fptr = NULL;
+        if (PlayerPtr == this) {
+            Map.Factory_Link(fptr->ID, type, id);
         }
     }
 
-    if (result) {
-        fptr->Start();
-
-        /*
-        **	Link this factory to the sidebar so that proper graphic feedback
-        **	can take place.
-        */
-        // Handle Glyphx multiplayer sidebar. ST - 8/14/2019 1:26PM
-        if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-            if (IsHuman) {
-#ifdef REMASTER_BUILD
-                Sidebar_Glyphx_Factory_Link(fptr->ID, type, id, this);
-#endif
-            }
-        } else {
-            if (PlayerPtr == this) {
-                Map.Factory_Link(fptr->ID, type, id);
-            }
-        }
-
-        return (PROD_OK);
-    }
-
-    delete fptr;
-    return (PROD_CANT);
+    return (PROD_OK);
 }
 
 /***********************************************************************************************
@@ -2692,7 +2721,7 @@ ProdFailType HouseClass::Suspend_Production(RTTIType type)
  * HISTORY:                                                                                    *
  *   05/08/1995 JLB : Created.                                                                 *
  *=============================================================================================*/
-ProdFailType HouseClass::Abandon_Production(RTTIType type)
+ProdFailType HouseClass::Abandon_Production(RTTIType type, int id)
 {
     assert(Houses.ID(this) == ID);
 
@@ -2705,6 +2734,29 @@ ProdFailType HouseClass::Abandon_Production(RTTIType type)
         return (PROD_CANT);
 
     /*
+    **	If a queued copy of the specified object is waiting, remove that copy.
+    **	Only when none is left is the current production abandoned.
+    */
+    if (id >= 0 && Unqueue_Production(type, id)) {
+        return (PROD_OK);
+    }
+
+    bool abandon = false;
+    if (id < 0) {
+        abandon = true;
+    } else {
+        TechnoTypeClass const* tech = Fetch_Techno_Type(type, id);
+        TechnoClass* active = fptr->Get_Object();
+        if (tech != NULL && active != NULL && active->Techno_Type_Class() == tech) {
+            abandon = true;
+        }
+    }
+
+    if (!abandon) {
+        return (PROD_OK);
+    }
+
+    /*
     **	Tell the sidebar that it needs to be redrawn because of this.
     */
     // Handle Glyphx multiplayer sidebar. ST - 8/7/2019 10:18AM
@@ -2715,7 +2767,7 @@ ProdFailType HouseClass::Abandon_Production(RTTIType type)
 #endif
             // Need to clear pending object here if legacy renderer enabled
 
-            if (type == RTTI_BUILDINGTYPE || type == RTTI_BUILDING && Map.PendingObjectPtr) {
+            if ((type == RTTI_BUILDINGTYPE || type == RTTI_BUILDING) && Map.PendingObjectPtr) {
                 Map.PendingObjectPtr = 0;
                 Map.PendingObject = 0;
                 Map.PendingHouse = HOUSE_NONE;
@@ -2741,6 +2793,11 @@ ProdFailType HouseClass::Abandon_Production(RTTIType type)
     fptr->Abandon();
     Set_Factory(type, NULL);
     delete fptr;
+
+    /*
+    **	Start the next queued order for this kind of factory, if there is one.
+    */
+    Advance_Production_Queue(type);
 
     return (PROD_OK);
 }
@@ -7532,6 +7589,204 @@ void HouseClass::Set_Factory(RTTIType rtti, FactoryClass* factory)
         *factory_index = factory->ID;
     } else {
         *factory_index = -1;
+    }
+}
+
+/***********************************************************************************************
+ * HouseClass::Production_Queue_Index -- Fetches the queue slot for a production type.         *
+ *                                                                                             *
+ *    Each kind of factory has its own queue. Both the type and instance RTTI values map to    *
+ *    the same queue.                                                                          *
+ *                                                                                             *
+ * INPUT:   type  -- The RTTI type of the object to produce.                                   *
+ *                                                                                             *
+ * OUTPUT:  Returns the queue index, or -1 if this type is not produced in a queue.            *
+ *=============================================================================================*/
+int HouseClass::Production_Queue_Index(RTTIType type)
+{
+    switch (type) {
+    case RTTI_BUILDING:
+    case RTTI_BUILDINGTYPE:
+        return (0);
+
+    case RTTI_INFANTRY:
+    case RTTI_INFANTRYTYPE:
+        return (1);
+
+    case RTTI_UNIT:
+    case RTTI_UNITTYPE:
+        return (2);
+
+    case RTTI_AIRCRAFT:
+    case RTTI_AIRCRAFTTYPE:
+        return (3);
+
+    case RTTI_VESSEL:
+    case RTTI_VESSELTYPE:
+        return (4);
+
+    default:
+        return (-1);
+    }
+}
+
+/***********************************************************************************************
+ * HouseClass::Queued_Production_Count -- Counts queued copies of an object.                   *
+ *                                                                                             *
+ *    The object currently in production is not included.                                      *
+ *=============================================================================================*/
+int HouseClass::Queued_Production_Count(RTTIType type, int id) const
+{
+    int const slot = Production_Queue_Index(type);
+    if (slot < 0) {
+        return (0);
+    }
+
+    int count = 0;
+    for (int index = 0; index < ProductionQueueCount[slot]; index++) {
+        if (ProductionQueue[slot][index].ID == id) {
+            count++;
+        }
+    }
+    return (count);
+}
+
+/***********************************************************************************************
+ * HouseClass::Production_Queue_Size -- Fetches the number of waiting orders in a queue.       *
+ *=============================================================================================*/
+int HouseClass::Production_Queue_Size(RTTIType type) const
+{
+    int const slot = Production_Queue_Index(type);
+    if (slot < 0) {
+        return (0);
+    }
+    return (ProductionQueueCount[slot]);
+}
+
+/***********************************************************************************************
+ * HouseClass::Total_Production_Count -- Counts an object in production and all queued copies. *
+ *=============================================================================================*/
+int HouseClass::Total_Production_Count(RTTIType type, int id) const
+{
+    return (Queued_Production_Count(type, id) + (Is_Producing_Object(type, id) ? 1 : 0));
+}
+
+/***********************************************************************************************
+ * HouseClass::Is_Producing_Object -- Is the object currently held by its factory?             *
+ *=============================================================================================*/
+bool HouseClass::Is_Producing_Object(RTTIType type, int id) const
+{
+    FactoryClass* factory = Fetch_Factory(type);
+    if (factory == NULL) {
+        return (false);
+    }
+
+    TechnoClass* object = factory->Get_Object();
+    if (object == NULL) {
+        return (false);
+    }
+
+    TechnoTypeClass const* tech = Fetch_Techno_Type(type, id);
+    return (tech != NULL && object->Techno_Type_Class() == tech);
+}
+
+/***********************************************************************************************
+ * HouseClass::Queue_Production -- Adds an order to the end of its production queue.          *
+ *                                                                                             *
+ * OUTPUT:  Was the order added? Failure means the queue is full.                              *
+ *=============================================================================================*/
+bool HouseClass::Queue_Production(RTTIType type, int id)
+{
+    int const slot = Production_Queue_Index(type);
+    if (slot < 0 || ProductionQueueCount[slot] >= MAX_PRODUCTION_QUEUE) {
+        return (false);
+    }
+
+    ProductionQueueItem& item = ProductionQueue[slot][ProductionQueueCount[slot]];
+    item.Type = type;
+    item.ID = id;
+    ProductionQueueCount[slot]++;
+    Flag_Production_Sidebar_Redraw();
+    return (true);
+}
+
+/***********************************************************************************************
+ * HouseClass::Unqueue_Production -- Removes one queued copy of the specified object.          *
+ *=============================================================================================*/
+bool HouseClass::Unqueue_Production(RTTIType type, int id)
+{
+    int const slot = Production_Queue_Index(type);
+    if (slot < 0) {
+        return (false);
+    }
+
+    for (int index = 0; index < ProductionQueueCount[slot]; index++) {
+        if (ProductionQueue[slot][index].ID != id) {
+            continue;
+        }
+
+        for (int next = index; next < ProductionQueueCount[slot] - 1; next++) {
+            ProductionQueue[slot][next] = ProductionQueue[slot][next + 1];
+        }
+        ProductionQueueCount[slot]--;
+        ProductionQueue[slot][ProductionQueueCount[slot]].Type = RTTI_NONE;
+        ProductionQueue[slot][ProductionQueueCount[slot]].ID = 0;
+        Flag_Production_Sidebar_Redraw();
+        return (true);
+    }
+    return (false);
+}
+
+/***********************************************************************************************
+ * HouseClass::Advance_Production_Queue -- Starts the next waiting order for a factory type.   *
+ *                                                                                             *
+ *    Orders whose object can no longer be built are dropped.                                  *
+ *=============================================================================================*/
+void HouseClass::Advance_Production_Queue(RTTIType type)
+{
+    int const slot = Production_Queue_Index(type);
+    if (slot < 0) {
+        return;
+    }
+
+    while (ProductionQueueCount[slot] > 0) {
+        ProductionQueueItem const item = ProductionQueue[slot][0];
+
+        for (int index = 0; index < ProductionQueueCount[slot] - 1; index++) {
+            ProductionQueue[slot][index] = ProductionQueue[slot][index + 1];
+        }
+        ProductionQueueCount[slot]--;
+        ProductionQueue[slot][ProductionQueueCount[slot]].Type = RTTI_NONE;
+        ProductionQueue[slot][ProductionQueueCount[slot]].ID = 0;
+
+        TechnoTypeClass const* tech = Fetch_Techno_Type(item.Type, item.ID);
+        if (tech == NULL || Is_Hack_Prevented(item.Type, item.ID)) {
+            continue;
+        }
+        if (tech->Who_Can_Build_Me(true, false, Class->House) == NULL) {
+            continue;
+        }
+
+        if (Begin_Production(item.Type, item.ID) == PROD_OK) {
+            break;
+        }
+    }
+
+    Flag_Production_Sidebar_Redraw();
+}
+
+/***********************************************************************************************
+ * HouseClass::Flag_Production_Sidebar_Redraw -- Redraws the sidebar after queue changes.      *
+ *=============================================================================================*/
+void HouseClass::Flag_Production_Sidebar_Redraw(void)
+{
+    if (PlayerPtr == this) {
+        Map.Column[0].IsToRedraw = true;
+        Map.Column[1].IsToRedraw = true;
+        Map.SidebarClass::IsToRedraw = true;
+        if (!RunningAsDLL) {
+            Map.Flag_To_Redraw(false);
+        }
     }
 }
 
