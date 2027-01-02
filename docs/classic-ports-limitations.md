@@ -1,6 +1,6 @@
 # Classic ports limitations
 
-Updated 2027-01-01. This standalone, player-oriented document covers the 18 IDs that
+Updated 2027-01-02. This standalone, player-oriented document covers the 18 IDs that
 [classic-ports.md](classic-ports.md) tracks as partial or as opt-in variants: P001, P002,
 P003, P004, P031, P007, P080, P015, P022, P027, P018, P084, P039, P052, P071, P068, P069
 and P058. It is not an audit of all 122 checklist rows. Co-op mode is described separately
@@ -14,6 +14,8 @@ separate x64 Windows Debug test build with `BUILD_TESTS=ON` built and ran
 `test_replaychat`, all passing. Other test executables were not built or run in this check. Opt-in paths are covered only by the focused tests named in each
 entry, and live multiplayer remains a testing gap. Each entry separates
 missing work from a testing gap; where the reason is not recorded it is marked unknown.
+The 2027-01-02 edit is a documentation-only P058 wording correction; no code, build or
+replay was rerun for it.
 
 ## Rules, expansions, network and spawner
 
@@ -358,12 +360,18 @@ missing work from a testing gap; where the reason is not recorded it is marked u
   only; loading with it off calls the load hook with `enabled=false`, which clears runtime
   disabled state without touching files.
   Multiplayer, skirmish and playback neither read nor write `.TGD`.
-- **Remaining limitation:** map resize is not implemented. Secondary color is sidebar text
-  only and is not saved, replayed or synced. `.TGD` is local to one computer, is not part
-  of the save, replay or network format, and is not synchronized between players.
-- **Next action/test:** `test_triggerpersistence` covers the codec, path helper and the
-  opt-in/normal-single-player gate; `test_classicsettings` covers the local INI default
-  and value. Still live gaps: play actions 40 and 50-67 in a mission, verify action 38
-  disabled triggers survive save/load with the option on and stay runtime-only with it
-  off, and compare class-specific trigger behavior against the reference executable. See
-  [ports-missions.md](ports-missions.md).
+- **Remaining limitation:** no map resize action is implemented. The map resize item is an
+  unverified request, not a confirmed classic port: the local patch source
+  (`E:/ra-patches`, `src/todo/ext/extended_triggeraction.asm:998-1043`) dispatches only
+  actions 40-45 and 50-67 and has no playable resize bounds or resize dispatch, and no
+  verified action ID or encoding is known. This check does not generalize to other engine
+  versions. Secondary color is sidebar text only and is not saved, replayed or synced.
+  `.TGD` is local to one computer, is not part of the save, replay or network format, and
+  is not synchronized between players.
+- **Next action/test:** request a verified source or map example for map resize before
+  assigning an action ID or implementing it. `test_triggerpersistence` covers the codec,
+  path helper and the opt-in/normal-single-player gate; `test_classicsettings` covers the
+  local INI default and value. Still live gaps: play actions 40 and 50-67 in a mission,
+  verify action 38 disabled triggers survive save/load with the option on and stay
+  runtime-only with it off, and compare class-specific trigger behavior against the
+  reference executable. See [ports-missions.md](ports-missions.md).
