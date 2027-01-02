@@ -93,3 +93,49 @@ with the flag off, both actions left bounds unchanged.
   to reach the trigger it fails instead of silently passing. Use a longer
   `--seconds` only when the map's timing needs it.
 - No production files were changed; no C++ test executable was added.
+
+## Attempt 34: repeatable probe diagnostics patch
+The temporary diagnostics are preserved as a test-only unified diff,
+`tools/p058-probe33.patch`. It adds only instrumentation (no gameplay
+change): `P058_Probe33_Snapshot` in `redalert/taction.cpp` (declared in
+`redalert/taction.h`), called from `redalert/logic.cpp` before and after
+action 46 and at frame 380. It appends `SNAP <tag> frame=<n>` blocks to the
+relative file `p058-probe33.txt` in the game working directory. Each block
+records `MAP x y w h`, units (`U`), infantry (`I`) and buildings (`B`) with
+`id`, `owner`, `type`, `mission`, lepton position (`x`,`y`) and strength,
+plus per-house `H` lines (`power`, `drain`, `defeated`, `activeb`). Cell
+coordinates are leptons divided by 256.
+
+Apply, build and run on the helper's `on` fixture (the helper creates
+isolated fixtures from `build/port-test`):
+```sh
+git apply --check tools/p058-probe33.patch
+git apply tools/p058-probe33.patch
+cmake --build --preset vanillara-debug
+python tools/p058-resize-regression.py --data-dir build/port-test --out-dir build/p058-fixtures
+python tools/compare-port-replays.py build/vanillara-debug/Debug/vanillara.exe build/vanillara-debug/Debug/vanillara.exe --data-dir build/p058-fixtures/on --seconds 12 --keep
+# copy p058-probe33.txt from the kept ra-replay-* run directory to build/probe33-attempt34.txt
+python tools/p058-check-probe.py build/probe33-attempt34.txt
+git apply -R tools/p058-probe33.patch
+```
+Attempt 34 applied the patch, built debug and ran on the helper fixture
+(`build/resize28`); both runs recorded 429 frames with identical simulation
+CRCs. The saved output is `build/probe33-attempt34.txt`. The stdlib-only
+script `tools/p058-check-probe.py` parses it and asserts the four action
+bounds, identical 12 unit + 4 infantry identities/positions across each
+before/after action pair, and retention of the excluded owner-12 guards
+through restoration; a mutated copy must fail.
+
+Findings (cells = leptons / 256):
+- The resize rectangle is `x=32 y=32 w=64 h=64`, becomes `x=10 y=8 w=40 h=30`
+  after the first action (frame 90), and is restored to `x=32 y=32 w=64 h=64`
+  after the second (frame 270).
+- The owner-13 MCV, not owner 12, moved from cell (87,84) at frame 90 to
+  (87,83) at frame 270: outside the small rectangle but inside the original
+  rectangle. The owner-12 MCV stayed at (14208,11136) (cell (55,43)) in every
+  snapshot, and all owner-12 guard units and infantry were retained through
+  the restoration.
+- At frame 380 an owner-13 `FACT` sits at the moved MCV's raw position
+  (22400,21376). The probe also lists `POWR` owner 13 at (254,254) with house
+  13 `activeb=2`, but `IsActive` includes limbo objects, so this does not
+  prove a power plant was placed.

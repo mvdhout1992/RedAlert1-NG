@@ -1,0 +1,91 @@
+diff --git a/redalert/logic.cpp b/redalert/logic.cpp
+index 6e7bd87..8350ba2 100644
+--- a/redalert/logic.cpp
++++ b/redalert/logic.cpp
+@@ -219,6 +219,10 @@ void LogicClass::AI(void)
+ #endif
+
+     FramesPerSecond++;
++    if (Frame == 380) {
++        static bool p058_probe33_done = false;
++        if (!p058_probe33_done) { p058_probe33_done = true; P058_Probe33_Snapshot("frame380"); }
++    }
+
+     /*
+     ** Fading to B&W or color due to the chronosphere is handled here.
+diff --git a/redalert/taction.cpp b/redalert/taction.cpp
+index 270437e..7a2b502 100644
+--- a/redalert/taction.cpp
++++ b/redalert/taction.cpp
+@@ -449,6 +449,50 @@ static void TAction_Capture_Attached(TriggerClass* trig, HouseClass* hptr)
+     }
+ }
+
++
++/* Temporary P058 probe33 diagnostics: append snapshots to relative p058-probe33.txt. */
++#include <stdio.h>
++void P058_Probe33_Snapshot(const char* tag)
++{
++    FILE* f = fopen("p058-probe33.txt", "a");
++    if (!f) return;
++    fprintf(f, "SNAP %s frame=%d\n", tag, Frame);
++    fprintf(f, "MAP x=%d y=%d w=%d h=%d\n", Map.MapCellX, Map.MapCellY, Map.MapCellWidth, Map.MapCellHeight);
++    for (int i = 0; i < Units.Count(); i++) {
++        UnitClass* u = Units.Ptr(i);
++        if (u != NULL && u->IsActive) {
++            COORDINATE c = u->Center_Coord();
++            fprintf(f, "U id=%d owner=%d type=%s mission=%d x=%d y=%d str=%d\n", u->ID, (int)u->Owner(), u->Class_Of().Name(), (int)u->Get_Mission(), Coord_X(c), Coord_Y(c), (int)u->Strength);
++        }
++    }
++    for (int i = 0; i < Infantry.Count(); i++) {
++        InfantryClass* u = Infantry.Ptr(i);
++        if (u != NULL && u->IsActive) {
++            COORDINATE c = u->Center_Coord();
++            fprintf(f, "I id=%d owner=%d type=%s mission=%d x=%d y=%d str=%d\n", u->ID, (int)u->Owner(), u->Class_Of().Name(), (int)u->Get_Mission(), Coord_X(c), Coord_Y(c), (int)u->Strength);
++        }
++    }
++    for (int i = 0; i < Buildings.Count(); i++) {
++        BuildingClass* b = Buildings.Ptr(i);
++        if (b != NULL && b->IsActive) {
++            COORDINATE c = b->Center_Coord();
++            fprintf(f, "B id=%d owner=%d type=%s x=%d y=%d str=%d\n", b->ID, (int)b->Owner(), b->Class_Of().Name(), Coord_X(c), Coord_Y(c), (int)b->Strength);
++        }
++    }
++    for (int h = 0; h < HOUSE_COUNT; h++) {
++        HouseClass* hp = HouseClass::As_Pointer((HousesType)h);
++        if (hp == NULL) continue;
++        int active_b = 0;
++        for (int i = 0; i < Buildings.Count(); i++) {
++            BuildingClass* b = Buildings.Ptr(i);
++            if (b != NULL && b->IsActive && (int)b->Owner() == h) active_b++;
++        }
++        fprintf(f, "H house=%d power=%d drain=%d defeated=%d activeb=%d\n", h, hp->Power, hp->Drain, hp->IsDefeated ? 1 : 0, active_b);
++    }
++    fprintf(f, "END %s\n", tag);
++    fclose(f);
++}
++
+ /*
+ ** Shared action 46 implementation. Used by the production trigger action and by
+ ** the debug-only P058 resize test hook so resize logic exists in one place.
+@@ -974,7 +1018,9 @@ bool TActionClass::operator()(HousesType house, ObjectClass* object, int id, CEL
+         break;
+
+     case TACTION_MAP_RESIZE_PLAYER_VIEW:
++        P058_Probe33_Snapshot("action46-before");
+         TAction_Map_Resize_Player_View(Data.Value);
++        P058_Probe33_Snapshot("action46-after");
+         break;
+
+     case TACTION_MAP_SET_VIEWPORT:
+diff --git a/redalert/taction.h b/redalert/taction.h
+index cffe062..a10edc2 100644
+--- a/redalert/taction.h
++++ b/redalert/taction.h
+@@ -197,5 +197,6 @@ struct TActionClass
+
+ /* Shared action 46 map resize; false when disabled or the packed value is invalid. */
+ bool TAction_Map_Resize_Player_View(int value);
++void P058_Probe33_Snapshot(const char* tag);
+
+ #endif
