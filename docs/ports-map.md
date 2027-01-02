@@ -13,7 +13,7 @@ calls, UI and controls.
 | P036 | Implemented | New actions 37-45: clear smudges, disable/enable triggers by trigger type, give credits, and add vehicle/infantry/building/aircraft/vessel items to the local player's sidebar. |
 | P037 | Implemented (scope below) | `ChronoReinforceTanks` / `AllowAllNonInfantryToChrono` map options lift the Chrono Tank restriction in team spell logic. New map actions 65/66 chronoshift attached or trigger objects; vehicles and ships use `DriveClass::Teleport_To`, aircraft are repositioned. |
 | P044 | Implemented | `[Tutorial]` entries 0-224 in the scenario INI override `TUTORIAL.INI` for that map. Loaded through the `std::string` INI overload, so the old 128 byte limit is gone. |
-| P058 | Partial | Actions 40, 50-67 implement credits, viewport, alliances, color, tech level, control, IQ, vortices, nuke strike, capture, repair, building creation, mission, iron curtain and chronoshift. **Map resize is not implemented**: it is an unverified request, not a confirmed port, with no verified classic action ID or encoding (see limitations). |
+| P058 | Partial | Actions 40, 50-67 implement credits, viewport, alliances, color, tech level, control, IQ, vortices, nuke strike, capture, repair, building creation, mission, iron curtain and chronoshift. Map resize is an opt-in RA1 action 46 (`ResizePlayableMap=yes`, default off) with its own encoding, not YR's action 40 parameter layout; see the resize section below. |
 | P059 | Implemented | `ReinforceAtWaypoint` (`[Basic]` or `[General]`) places normal reinforcement teams at their team origin waypoint. Action 69 (`Reinforce At Waypoint (team)`) does the same for one reinforcement action. |
 | P060 | Implemented | Action 68 (`TACTION_TEXT_COLORED`) displays a tutorial text in a chosen `PCOLOR_*` color. Existing action 11 remains unchanged (green). |
 | P076 | Implemented | When a unit, infantry or aircraft attaches to a transport, the transport's trigger is sprung with the existing `TEVENT_PLAYER_ENTERED` ("Entered by...") event. |
@@ -190,11 +190,43 @@ Verified in this worktree:
    `ChronoReinforceTanks` one at a time and confirm default behaviour is
    unchanged when absent or `no`.
 
+## Map resize: Yuri's Revenge player-view resize and RA1 action 46 (P058)
+
+In the pinned Yuri's Revenge decompilation, action 40 (`TACTION_RESIZE_PLAYER_VIEW`)
+is dispatched at [taction.cpp L460](https://github.com/gibbo101/ra2-decomp/blob/45a1087b414d794bca37e3d53655868ce9cb0dad/src/taction.cpp#L460), takes a rectangle parameter
+([taction.cpp L2133-L2134](https://github.com/gibbo101/ra2-decomp/blob/45a1087b414d794bca37e3d53655868ce9cb0dad/src/taction.cpp#L2133-L2134)) and is defined at
+[taction.cpp L1414-L1437](https://github.com/gibbo101/ra2-decomp/blob/45a1087b414d794bca37e3d53655868ce9cb0dad/src/taction.cpp#L1414-L1437). It sets `Map.LocalRect = TriggerRect`,
+calls `Reset_Radar()`, recalculates cell attributes, calls `Zone_Reset()` and
+`Reset_All_Subzones()`, then `Complete_Radar_Refresh()`
+([radar.cpp L2061](https://github.com/gibbo101/ra2-decomp/blob/45a1087b414d794bca37e3d53655868ce9cb0dad/src/radar.cpp#L2061)) and `Update_Radar_Position(true)` on buildings.
+The building loop only updates radar positions. The resize itself does not delete, move, limbo or deactivate units or buildings.
+
+The object effect comes from `Reset_Radar()`
+([radar.cpp L1292-L1305](https://github.com/gibbo101/ra2-decomp/blob/45a1087b414d794bca37e3d53655868ce9cb0dad/src/radar.cpp#L1292-L1305)), which calls
+`Map.Set_Local_Dimensions(LocalRect)` ([map.cpp L678-L695](https://github.com/gibbo101/ra2-decomp/blob/45a1087b414d794bca37e3d53655868ce9cb0dad/src/map.cpp#L678-L695)). That
+helper intersects the request with `PlayRect`, clamps X and Y to at least 2 and keeps
+a 2-cell right and 6-row bottom margin, then recomputes every techno's
+`IsInPlayfield = In_Local_Radar(PositionCell)`. A techno that changes from outside to
+inside, is player-controlled, active, not in limbo and not a building calls `Look()`.
+So a shrink clears `IsInPlayfield` for objects outside the new rectangle without
+deleting or moving them, and re-expanding recomputes the flags and calls `Look()` on
+qualifying player objects newly inside. The flag gates other code:
+`FootClass::Should_Delete_Off_Map` returns false when `!IsInPlayfield`
+([foot.cpp L3122-L3134](https://github.com/gibbo101/ra2-decomp/blob/45a1087b414d794bca37e3d53655868ce9cb0dad/src/foot.cpp#L3122-L3134), used at
+[foot.cpp L1798](https://github.com/gibbo101/ra2-decomp/blob/45a1087b414d794bca37e3d53655868ce9cb0dad/src/foot.cpp#L1798)), so being off-field does not trigger deletion, and
+team logic consults `IsInPlayfield` ([team.cpp L1016](https://github.com/gibbo101/ra2-decomp/blob/45a1087b414d794bca37e3d53655868ce9cb0dad/src/team.cpp#L1016) and
+`Has_Entered_Map` at [team.cpp L1383](https://github.com/gibbo101/ra2-decomp/blob/45a1087b414d794bca37e3d53655868ce9cb0dad/src/team.cpp#L1383)). This is a static source
+trace: it does not prove that out-of-area objects keep simulating normally or are
+guaranteed to return after re-expansion, and no YR runtime test was performed.
+
+RA1 action 46 (`TACTION_MAP_RESIZE_PLAYER_VIEW`) is this port's own opt-in encoding,
+gated by `ResizePlayableMap=yes`; it is not YR action 40's serialized rectangle.
+Its packed `Data.Value` layout and limits are described in
+[classic-ports-limitations.md](classic-ports-limitations.md).
+
 ## Known limitations / partials
 
-- **P058 map resize** is not implemented. Resizing the live map grid would
-  require reallocating map/save structures and was left out rather than adding
-  a non-functional trigger.
+- **P058 map resize** is an opt-in RA1 action 46 (`ResizePlayableMap=yes`). The `IsInPlayfield` behavior described above is YR source evidence, not a verified RA1 guarantee. A playable resized-map mission remains untested. See [classic-ports-limitations.md](classic-ports-limitations.md).
 - `TACTION_MAP_SET_SECONDARY_COLOR` uses the single vanilla `RemapColor`
   unless the map opts in with `SecondaryColor=yes`; then it sets a separate
   runtime sidebar text color only. That color is not saved, replayed or synced,
