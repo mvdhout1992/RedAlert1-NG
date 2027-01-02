@@ -66,8 +66,8 @@ public:
     /*
     **	File I/O.
     */
-    virtual bool Load(Straw& file);
-    virtual bool Save(Pipe& file) const;
+    virtual bool Load(Straw& file, bool snapshot = false);
+    virtual bool Save(Pipe& file, bool snapshot = false) const;
 
     virtual void Set_Default_Mouse(MouseType mouse, bool wsmall = false);
 

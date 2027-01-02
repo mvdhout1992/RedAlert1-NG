@@ -61,6 +61,7 @@
 #include "msgbox.h"
 #include "loaddlg.h"
 #include "replay.h"
+#include "rollback.h"
 
 #ifdef NETWORKING
 #include "wsproto.h"
@@ -69,6 +70,7 @@
 #endif
 
 #include <time.h>
+#include <stdlib.h>
 
 #include "ramfile.h"
 #include "common/vqaconfig.h"
@@ -492,6 +494,7 @@ bool Select_Game(bool fade)
     **	[Re]set any globals that need it, in preparation for a new scenario
     */
     GameActive = true;
+    Rollback_Reset();
     DoList.Init();
 #ifdef MIRROR_QUEUE
     MirrorList.Init();
@@ -1616,6 +1619,17 @@ bool Parse_Command_Line(int argc, char* argv[])
 
             continue;
         }
+    }
+
+    /*
+    ** Replay rollback test entry point: load this replay without the menu. Only used by the test
+    ** harness in docs/rollback.md.
+    */
+    char const* testReplay = getenv("REDALERT_ROLLBACK_TEST_REPLAY");
+    if (testReplay != NULL && testReplay[0] != '\0') {
+        Session.Record = 0;
+        Session.Play = 1;
+        Session.RecordFile.Set_Name(testReplay);
     }
     return (true);
 }

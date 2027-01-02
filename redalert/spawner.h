@@ -185,6 +185,7 @@ public:
     bool IsNoScreenShake;          // Don't shake the screen?
     bool IsParabombsInMultiplayer; // Allow the parabomb super weapon?
     bool IsQuickMatch;             // Hide names, lock the speed, and don't count ships and aircraft for survival?
+    bool IsRollback;               // Use rollback netcode for this network game?
     bool IsSuperTeslaFix;          // Do full damage to small buildings when infantry stands on them?
 
 private:

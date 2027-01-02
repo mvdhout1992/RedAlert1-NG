@@ -16,6 +16,7 @@
 
 #include "replaybar.h"
 #include "replay.h"
+#include "rollback.h"
 #include "event.h"
 #include "xpipe.h"
 #include "xstraw.h"
@@ -138,7 +139,7 @@ static int DragFrame;
 
 bool Is_Replay_Controlled(void)
 {
-    return Session.Play && !Session.Attract;
+    return Session.Play && !Session.Attract && !Rollback_Playback_Test_Is_Active();
 }
 
 bool Is_Replay_Seeking(void)

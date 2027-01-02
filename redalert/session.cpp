@@ -557,6 +557,36 @@ int SessionClass::Load(CCFileClass& file)
 } // end of Load
 
 /***************************************************************************
+ * SessionClass::Skip -- Skips this class in a file                        *
+ *                                                                         *
+ * Reads past the fields that Save writes, without changing the session.   *
+ *=========================================================================*/
+int SessionClass::Skip(CCFileClass& file)
+{
+    char ignored[sizeof(Type) + sizeof(CommProtocol) + sizeof(FrameSendRate) + sizeof(PrefColor) + sizeof(ColorIdx)
+                 + sizeof(House) + sizeof(NumPlayers) + sizeof(Options.Bases) + sizeof(Options.Credits)
+                 + sizeof(Options.Tiberium) + sizeof(Options.Goodies) + sizeof(Options.Ghosts)
+                 + sizeof(Options.UnitCount) + sizeof(Options.AIPlayers) + sizeof(ObiWan) + sizeof(EmergencySave)];
+    int count;
+
+    if (file.Read(ignored, sizeof(ignored)) != sizeof(ignored) || file.Read(&count, sizeof(count)) != sizeof(count)) {
+        return (0);
+    }
+    if (count < 0) {
+        return (0);
+    }
+    for (int i = 0; i < count; i++) {
+        char node[sizeof(NodeNameType)];
+        if (file.Read(node, sizeof(node)) != sizeof(node)) {
+            return (0);
+        }
+    }
+
+    return (1);
+
+} // end of Skip
+
+/***************************************************************************
  * SessionClass::Read_MultiPlayer_Settings -- reads settings INI           *
  *                                                                         *
  * INPUT:                                                                  *

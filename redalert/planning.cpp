@@ -603,9 +603,16 @@ void Plan_Save(Pipe& pipe)
     }
 }
 
-void Plan_Load(Straw& straw)
+void Plan_Load(Straw& straw, bool snapshot)
 {
-    Plan_Clear();
+    /*
+    ** A snapshot only replaces the routes, not what the player is doing with them.
+    */
+    if (snapshot) {
+        Routes.clear();
+    } else {
+        Plan_Clear();
+    }
 
     uint32_t magic = 0;
     if (!straw.Get(magic) || magic != PLAN_SAVE_MAGIC) {

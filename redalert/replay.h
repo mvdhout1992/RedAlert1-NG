@@ -82,6 +82,20 @@ ReplayFrameType const* Next_Playback_Frame(void);
 void Finish_Playback_Frame(void);
 
 /*
+** Opens the replay with the given name for reading its recorded frames from the start, without
+** loading the scenario or playing it back, and without using Session.RecordFile. Used by the live
+** rollback test, which records its own replay while it reads an earlier one.
+*/
+bool Open_Replay_Frames(char const* filename);
+
+/*
+** The file and the frames that Open_Replay_Frames read from.
+*/
+CCFileClass& Replay_Frame_File(void);
+ReplayFrameType const* Next_Replay_Frame(void);
+void Finish_Replay_Frame(void);
+
+/*
 ** Logs a warning the first time that the game differs from the next recorded frame.
 */
 void Check_Playback_Sync(unsigned int crc);

@@ -193,7 +193,8 @@ void CellClass::Decode_Pointers(void)
  * - After the map & all objects have been loaded & the pointers decoded, Init_IO() >MUST< be  *
  *   called to restore the map's button list to the proper state.                              *
  *                                                                                             *
- * INPUT:   file  -- The file to read the cell's data from.                                    *
+ * INPUT:   file    -- The file to read the cell's data from.                                  *
+ *          snapshot-- true for an in-process snapshot, false for a saved game.                *
  *                                                                                             *
  * OUTPUT:  true = success, false = failure                                                    *
  *                                                                                             *
@@ -203,7 +204,7 @@ void CellClass::Decode_Pointers(void)
  *   09/19/1994 JLB : Created.                                                                 *
  *   03/12/1996 JLB : Simplified.                                                              *
  *=============================================================================================*/
-bool MouseClass::Load(Straw& file)
+bool MouseClass::Load(Straw& file, bool snapshot)
 {
     /*
     **	Load Theater:  Even though this value is located in the DisplayClass,
@@ -217,37 +218,52 @@ bool MouseClass::Load(Straw& file)
         return (false);
     }
 
-    LastTheater = THEATER_NONE;
+    if (!snapshot) {
+        LastTheater = THEATER_NONE;
 
-    /*
-    ** Remove any old theater specific uncompressed shapes
-    */
-    //	if (theater != LastTheater) {
-    Reset_Theater_Shapes();
-    //	}
+        /*
+        ** Remove any old theater specific uncompressed shapes
+        */
+        //	if (theater != LastTheater) {
+        Reset_Theater_Shapes();
+        //	}
 
-    /*
-    **	Init display mixfiles
-    */
-    Init_Theater(theater);
-    TerrainTypeClass::Init(Scen.Theater);
-    TemplateTypeClass::Init(Scen.Theater);
-    OverlayTypeClass::Init(Scen.Theater);
-    UnitTypeClass::Init(Scen.Theater);
-    InfantryTypeClass::Init(Scen.Theater);
-    BuildingTypeClass::Init(Scen.Theater);
-    BulletTypeClass::Init(Scen.Theater);
-    AnimTypeClass::Init(Scen.Theater);
-    AircraftTypeClass::Init(Scen.Theater);
-    VesselTypeClass::Init(Scen.Theater);
-    SmudgeTypeClass::Init(Scen.Theater);
+        /*
+        **	Init display mixfiles
+        */
+        Init_Theater(theater);
+        TerrainTypeClass::Init(Scen.Theater);
+        TemplateTypeClass::Init(Scen.Theater);
+        OverlayTypeClass::Init(Scen.Theater);
+        UnitTypeClass::Init(Scen.Theater);
+        InfantryTypeClass::Init(Scen.Theater);
+        BuildingTypeClass::Init(Scen.Theater);
+        BulletTypeClass::Init(Scen.Theater);
+        AnimTypeClass::Init(Scen.Theater);
+        AircraftTypeClass::Init(Scen.Theater);
+        VesselTypeClass::Init(Scen.Theater);
+        SmudgeTypeClass::Init(Scen.Theater);
+    }
 
     // LastTheater = Scen.Theater;
 
-    /*
-    ** Free the cell array, because we're about to overwrite its pointers
-    */
-    Free_Cells();
+    char saved_array[sizeof(Array)];
+    if (snapshot) {
+        /*
+        ** A snapshot is only loaded by the same process in the same scenario, so the theater
+        ** and its mixfiles, palettes, lookup tables and type-class artwork are still loaded
+        ** and need no reloading. The cell array is overwritten as a whole below, so keep it
+        ** instead of freeing it, allocating it again and initializing it.
+        */
+        assert(theater == LastTheater);
+        assert(Scen.Theater == theater);
+        memcpy(saved_array, &Array, sizeof(Array));
+    } else {
+        /*
+        ** Free the cell array, because we're about to overwrite its pointers
+        */
+        Free_Cells();
+    }
 
     /*
     ** Read the entire map object in.
@@ -255,15 +271,24 @@ bool MouseClass::Load(Straw& file)
     file.Get(this, sizeof(*this));
     new (this) MouseClass(NoInitClass());
 
-    /*
-    ** Reallocate the cell array
-    */
-    Alloc_Cells();
+    if (snapshot) {
+        memcpy(&Array, saved_array, sizeof(Array));
 
-    /*
-    ** Init all cells to empty
-    */
-    Init_Cells();
+        /*
+        ** Init_Cells would reset this after loading the map object.
+        */
+        TotalValue = 0;
+    } else {
+        /*
+        ** Reallocate the cell array
+        */
+        Alloc_Cells();
+
+        /*
+        ** Init all cells to empty
+        */
+        Init_Cells();
+    }
 
     /*
     **	Read # cells saved
@@ -273,17 +298,30 @@ bool MouseClass::Load(Straw& file)
         return (false);
     }
 
-    /*
-    **	Read cells
-    */
-    for (int index = 0; index < count; index++) {
-        CELL cell = 0;
-        if (file.Get(&cell, sizeof(cell)) != sizeof(cell)) {
+    if (snapshot) {
+        /*
+        ** In a snapshot all cells were saved as one raw block, so overwrite the whole array.
+        */
+        if (count != Size) {
             return (false);
         }
-
-        if (!(*this)[cell].Load(file)) {
+        int bytes = Size * (int)sizeof(CellClass);
+        if (file.Get(&Array[0], bytes) != bytes) {
             return (false);
+        }
+    } else {
+        /*
+        **	Read cells
+        */
+        for (int index = 0; index < count; index++) {
+            CELL cell = 0;
+            if (file.Get(&cell, sizeof(cell)) != sizeof(cell)) {
+                return (false);
+            }
+
+            if (!(*this)[cell].Load(file)) {
+                return (false);
+            }
         }
     }
 
@@ -304,7 +342,7 @@ bool MouseClass::Load(Straw& file)
  *   09/19/1994 JLB : Created.                                                                 *
  *   02/26/1996 JLB : Cleaned up.                                                              *
  *=============================================================================================*/
-bool MouseClass::Save(Pipe& file) const
+bool MouseClass::Save(Pipe& file, bool snapshot) const
 {
     /*
     **	Save Theater >first<
@@ -314,14 +352,26 @@ bool MouseClass::Save(Pipe& file) const
 
     file.Put(this, sizeof(*this));
 
+    if (snapshot) {
+        /*
+        ** A snapshot is only loaded by this process, so write the whole cell array as one
+        ** block instead of testing every cell and saving the non-empty ones.
+        */
+        int count = Size;
+        file.Put(&count, sizeof(count));
+        file.Put(&(*this)[(CELL)0], Size * (int)sizeof(CellClass));
+        return (true);
+    }
+
     /*
-    **	Count how many cells will be saved.
+    **	Collect the cells to save so each is tested only once.
     */
+    static CELL saved_cells[MAP_CELL_TOTAL];
     int count = 0;
     CellClass const* cellptr = &(*this)[(CELL)0];
     for (CELL cell = 0; cell < MAP_CELL_TOTAL; cell++) {
         if (cellptr->Should_Save()) {
-            count++;
+            saved_cells[count++] = cell;
         }
         cellptr++;
     }
@@ -334,18 +384,11 @@ bool MouseClass::Save(Pipe& file) const
     /*
     **	Save cells that need it
     */
-    cellptr = &(*this)[(CELL)0];
-    for (CELL cell = 0; cell < MAP_CELL_TOTAL; cell++) {
-        if (cellptr->Should_Save()) {
-            file.Put(&cell, sizeof(cell));
-            cellptr->Save(file);
-            count--;
-        }
-        cellptr++;
+    for (int index = 0; index < count; index++) {
+        CELL cell = saved_cells[index];
+        file.Put(&cell, sizeof(cell));
+        (*this)[cell].Save(file);
     }
-
-    if (count != 0)
-        return (false);
 
     return (true);
 }
@@ -370,7 +413,7 @@ bool MouseClass::Save(Pipe& file) const
  * HISTORY:                                                                                    *
  *   01/02/1995 BR : Created.                                                                  *
  *=============================================================================================*/
-void DisplayClass::Code_Pointers(void)
+void DisplayClass::Code_Pointers(bool snapshot)
 {
     /*
     **	Code PendingObjectPtr.
@@ -399,7 +442,7 @@ void DisplayClass::Code_Pointers(void)
     /*
     **	Chain to parent.
     */
-    MapClass::Code_Pointers();
+    MapClass::Code_Pointers(snapshot);
 }
 
 /***********************************************************************************************
@@ -420,7 +463,7 @@ void DisplayClass::Code_Pointers(void)
  * HISTORY:                                                                                    *
  *   01/02/1995 BR : Created.                                                                  *
  *=============================================================================================*/
-void DisplayClass::Decode_Pointers(void)
+void DisplayClass::Decode_Pointers(bool snapshot)
 {
     /*
     **	Decode PendingObjectPtr.  We can't decode PendingObject here, because we'd
@@ -441,7 +484,7 @@ void DisplayClass::Decode_Pointers(void)
     /*
     **	Chain to parent.
     */
-    MapClass::Decode_Pointers();
+    MapClass::Decode_Pointers(snapshot);
 }
 
 /***********************************************************************************************
@@ -464,9 +507,33 @@ void DisplayClass::Decode_Pointers(void)
  * HISTORY:                                                                                    *
  *   01/02/1995 BR : Created.                                                                  *
  *=============================================================================================*/
-void MapClass::Code_Pointers(void)
+void MapClass::Code_Pointers(bool snapshot)
 {
     CELL cell;
+
+    if (snapshot) {
+        /*
+        ** A snapshot is loaded only by this process in the same scenario and the object heaps
+        ** keep their addresses, so cell pointers are saved as they are instead of coded into
+        ** targets and decoded back. The cleanups that coding did on the live game are kept.
+        */
+        CellClass* cellptr = &(*this)[(CELL)0];
+        for (cell = 0; cell < MAP_CELL_TOTAL; cell++) {
+            if (cellptr->CTFFlag != NULL) {
+                cellptr->Flag_Destroy();
+                assert(cellptr->CTFFlag == NULL);
+            }
+            ObjectClass** overlappers = cellptr->Overlapper;
+            for (int index = 0; index < ARRAY_SIZE(cellptr->Overlapper); index++) {
+                ObjectClass* overlapper = overlappers[index];
+                if (overlapper != NULL && !overlapper->IsActive) {
+                    overlappers[index] = NULL;
+                }
+            }
+            cellptr++;
+        }
+        return;
+    }
 
     for (cell = 0; cell < MAP_CELL_TOTAL; cell++) {
         (*this)[cell].Flag_Destroy();
@@ -497,8 +564,14 @@ void MapClass::Code_Pointers(void)
  * HISTORY:                                                                                    *
  *   01/02/1995 BR : Created.                                                                  *
  *=============================================================================================*/
-void MapClass::Decode_Pointers(void)
+void MapClass::Decode_Pointers(bool snapshot)
 {
+    if (snapshot) {
+        /*
+        ** Snapshot cells carry their uncoded pointers, so there is nothing to decode.
+        */
+        return;
+    }
     CellClass* cellptr = &(*this)[(CELL)0];
     for (CELL cell = 0; cell < MAP_CELL_TOTAL; cell++) {
         cellptr->Decode_Pointers();

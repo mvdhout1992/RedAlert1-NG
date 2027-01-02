@@ -841,7 +841,7 @@ bool Uses_Solo_Logic(void)
  *   03/21/1992 JLB : Changed buffer allocations, so changes memset code.                      *
  *   07/13/1995 JLB : End count down moved here.                                               *
  *=============================================================================================*/
-void Clear_Scenario(void)
+void Clear_Scenario(bool snapshot)
 {
     // TCTCTC -- possibly just use in-place new of scenario object?
     ChronalVortex.Stop();
@@ -894,7 +894,15 @@ void Clear_Scenario(void)
     ** would reload MixFiles, which isn't desired.  Display::Read_INI calls its
     ** own Init, which will Init the entire Map hierarchy.
     */
-    Map.Init_Clear();
+    if (!snapshot) {
+        Map.Init_Clear();
+    } else {
+        /*
+        ** A snapshot load overwrites the whole map object, the cell array and the layers. Only
+        ** the screen buffer, which is not part of the snapshot, still needs clearing.
+        */
+        HidPage.Clear();
+    }
     Score.Init();
     Logic.Init();
 
@@ -936,7 +944,12 @@ void Clear_Scenario(void)
 #endif
 
 #ifndef REMASTER_BUILD
-    Hotkey_Clear();
+    /*
+    ** A rollback loads a snapshot while the player may be holding a hotkey.
+    */
+    if (!snapshot) {
+        Hotkey_Clear();
+    }
 #endif
 }
 

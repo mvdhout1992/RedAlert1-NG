@@ -235,8 +235,8 @@ public:
     /*
     **	File I/O.
     */
-    virtual void Code_Pointers(void);
-    virtual void Decode_Pointers(void);
+    virtual void Code_Pointers(bool snapshot = false);
+    virtual void Decode_Pointers(bool snapshot = false);
 
 protected:
     virtual void Mouse_Right_Press(void);

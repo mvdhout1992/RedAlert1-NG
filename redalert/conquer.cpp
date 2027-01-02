@@ -70,6 +70,7 @@
 #endif
 #include "replay.h"
 #include "replaybar.h"
+#include "rollback.h"
 #include "spawner.h"
 #include "msgbox.h"
 #include "keyframe.h"
@@ -2230,56 +2231,68 @@ bool Main_Loop()
 
     /*
     ** Write the statistics before the score screen, in case the player closes the game there.
+    ** A rollback game reports only the outcome of a confirmed frame, never a predicted one.
     */
-    if (PlayerWins || PlayerLoses) {
-        Spawner.Write_Statistics();
+    bool outcome_wins = PlayerWins;
+    bool outcome_loses = PlayerLoses;
+    bool outcome_restarts = PlayerRestarts;
+    if (Rollback_Is_Live()) {
+        Rollback_Take_Confirmed_Outcome(outcome_wins, outcome_loses, outcome_restarts);
+        if (outcome_wins || outcome_loses || outcome_restarts) {
+            Rollback_Finalize_Confirmed_End();
+        }
     }
+    if (!Rollback_Playback_Test_Is_Active()) {
+        if (outcome_wins || outcome_loses) {
+            Spawner.Write_Statistics();
+        }
 
 #ifndef REMASTER_BUILD
-    /*
-    **	A replay ends with its scenario.
-    */
-    if (Is_Replay_Controlled() && (PlayerWins || PlayerLoses || PlayerRestarts)) {
-        End_Replay();
-        return (!GameActive);
-    }
+        /*
+        **	A replay ends with its scenario.
+        */
+        if (Is_Replay_Controlled() && (outcome_wins || outcome_loses || outcome_restarts)) {
+            End_Replay();
+            return (!GameActive);
+        }
 #endif
 
-    /*
-    **	Check for player wins or loses according to global event flag.
-    */
-    if (PlayerWins) {
-        WWMouse->Erase_Mouse(&HidPage, true);
-        PlayerLoses = false;
-        PlayerWins = false;
-        PlayerRestarts = false;
-        Map.Help_Text(TXT_NONE);
-        Set_Video_Cursor_Clip(false);
-        Do_Win();
-        Set_Video_Cursor_Clip(true);
-        return (!GameActive);
-    }
-    if (PlayerLoses) {
-        WWMouse->Erase_Mouse(&HidPage, true);
-        PlayerWins = false;
-        PlayerLoses = false;
-        PlayerRestarts = false;
-        Map.Help_Text(TXT_NONE);
-        Set_Video_Cursor_Clip(false);
-        Do_Lose();
-        Set_Video_Cursor_Clip(true);
-        return (!GameActive);
-    }
-    if (PlayerRestarts) {
-        WWMouse->Erase_Mouse(&HidPage, true);
-        PlayerWins = false;
-        PlayerLoses = false;
-        PlayerRestarts = false;
-        Map.Help_Text(TXT_NONE);
-        Set_Video_Cursor_Clip(false);
-        Do_Restart();
-        Set_Video_Cursor_Clip(true);
-        return (!GameActive);
+        /*
+        **	Check for player wins or loses according to global event flag.
+        */
+        if (outcome_wins) {
+            WWMouse->Erase_Mouse(&HidPage, true);
+            PlayerLoses = false;
+            PlayerWins = false;
+            PlayerRestarts = false;
+            Map.Help_Text(TXT_NONE);
+            Set_Video_Cursor_Clip(false);
+            Do_Win();
+            Set_Video_Cursor_Clip(true);
+            return (!GameActive);
+        }
+        if (outcome_loses) {
+            WWMouse->Erase_Mouse(&HidPage, true);
+            PlayerWins = false;
+            PlayerLoses = false;
+            PlayerRestarts = false;
+            Map.Help_Text(TXT_NONE);
+            Set_Video_Cursor_Clip(false);
+            Do_Lose();
+            Set_Video_Cursor_Clip(true);
+            return (!GameActive);
+        }
+        if (outcome_restarts) {
+            WWMouse->Erase_Mouse(&HidPage, true);
+            PlayerWins = false;
+            PlayerLoses = false;
+            PlayerRestarts = false;
+            Map.Help_Text(TXT_NONE);
+            Set_Video_Cursor_Clip(false);
+            Do_Restart();
+            Set_Video_Cursor_Clip(true);
+            return (!GameActive);
+        }
     }
 
 #ifdef FIXIT_VERSION_3 //	Stalemate games.

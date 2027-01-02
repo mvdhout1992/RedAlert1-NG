@@ -57,6 +57,7 @@ SpawnerClass::SpawnerClass()
     , IsNoScreenShake(false)
     , IsParabombsInMultiplayer(false)
     , IsQuickMatch(false)
+    , IsRollback(false)
     , IsSuperTeslaFix(false)
     , HumanCount(0)
     , HouseCount(0)
@@ -439,6 +440,7 @@ bool SpawnerClass::Read_Settings(CCINIClass& ini)
     IsNoScreenShake = ini.Get_Bool(SETTINGS, "NoScreenShake", false);
     IsParabombsInMultiplayer = ini.Get_Bool(SETTINGS, "ParabombsInMultiplayer", false);
     IsQuickMatch = ini.Get_Bool(SETTINGS, "QuickMatch", false);
+    IsRollback = ini.Get_Bool(SETTINGS, "Rollback", false);
     IsSuperTeslaFix = ini.Get_Bool(SETTINGS, "SuperTeslaFix", true);
 
     return true;
@@ -1068,7 +1070,7 @@ bool SpawnerClass::Start_Network(CCINIClass& ini)
     if (!Init_Network()) {
         return Fail("The network could not be set up.");
     }
-    Ipx.Set_Timing(30, (unsigned)-1, 600);
+    Ipx.Set_Timing(IsRollback ? 2 : 30, (unsigned)-1, 600);
     return true;
 #else
     return Fail("This version of the game has no network support.");

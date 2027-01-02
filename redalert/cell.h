@@ -378,6 +378,8 @@ public:
     void Override_Land_Type(LandType type);
 
 private:
+    friend class MapClass;
+
     CellClass(CellClass const&);
 
     LandType Land; // The land type of this cell.

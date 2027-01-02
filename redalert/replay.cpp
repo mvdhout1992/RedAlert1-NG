@@ -12,6 +12,7 @@
 
 #include "function.h"
 #include "replay.h"
+#include "rollback.h"
 #include "carry.h"
 #include "event.h"
 #include "list.h"
@@ -54,7 +55,7 @@ struct ReplayHeaderType
 };
 
 static char const ReplayMagic[4] = {'R', 'A', 'R', 'P'};
-static unsigned int const REPLAY_VERSION = 4;
+static unsigned int const REPLAY_VERSION = 5;
 
 std::string Time_Stamp(void)
 {
@@ -73,6 +74,15 @@ static bool IsPlaybackContinued = false;
 static bool IsPlaybackOutOfSync = false;
 static bool HasPlaybackFrame = false;
 static ReplayFrameType PlaybackFrame;
+
+/*
+** Recorded frames of a replay opened by Open_Replay_Frames, read apart from the replay that is
+** being played back and from Session.RecordFile in which the game records its own replay.
+*/
+static CCFileClass FrameFile;
+static std::string FrameData;
+static bool HasFrame = false;
+static ReplayFrameType FrameHeader;
 
 /*
 ** What is in the replay that is being recorded.
@@ -103,68 +113,82 @@ static int SavedCustomSeed;
 static int SavedUnitBuildPenalty;
 
 /*
-** Reads or writes the state that a scenario is started with.
+** Reads or writes the state that a scenario is started with. TRANSFER_SKIP only moves the file
+** past the state, without changing it.
 */
-template <class T> static bool Transfer(CCFileClass& file, bool write, T& value)
+enum TransferMode
 {
-    if (write) {
+    TRANSFER_READ,
+    TRANSFER_WRITE,
+    TRANSFER_SKIP
+};
+
+template <class T> static bool Transfer(CCFileClass& file, TransferMode mode, T& value)
+{
+    if (mode == TRANSFER_WRITE) {
         return file.Write(&value, sizeof(T)) == sizeof(T);
+    }
+    if (mode == TRANSFER_SKIP) {
+        char ignored[sizeof(T)];
+        return file.Read(ignored, sizeof(T)) == sizeof(T);
     }
     return file.Read(&value, sizeof(T)) == sizeof(T);
 }
 
-static bool Transfer_Scenario_State(CCFileClass& file, bool write, bool& is_continued)
+static bool Transfer_Scenario_State(CCFileClass& file, TransferMode mode, bool& is_continued)
 {
-    bool ok = Transfer(file, write, is_continued);
+    bool ok = Transfer(file, mode, is_continued);
 
     if (ok) {
-        if (write) {
+        if (mode == TRANSFER_WRITE) {
             Session.Save(file);
-        } else {
+        } else if (mode == TRANSFER_READ) {
             Clear_Vector(&Session.Players);
             Session.Load(file);
+        } else {
+            ok = Session.Skip(file) != 0;
         }
     }
 
-    ok = ok && Transfer(file, write, Session.ScenarioIsOfficial);
-    ok = ok && Transfer(file, write, bAftermathMultiplayer);
-    ok = ok && Transfer(file, write, AntsEnabled);
-    ok = ok && Transfer(file, write, BuildLevel);
-    ok = ok && Transfer(file, write, Debug_Unshroud);
-    ok = ok && Transfer(file, write, Seed);
-    ok = ok && Transfer(file, write, Frame);
-    ok = ok && Transfer(file, write, Whom);
-    ok = ok && Transfer(file, write, Special);
-    ok = ok && Transfer(file, write, Options.GameSpeed);
+    ok = ok && Transfer(file, mode, Session.ScenarioIsOfficial);
+    ok = ok && Transfer(file, mode, bAftermathMultiplayer);
+    ok = ok && Transfer(file, mode, AntsEnabled);
+    ok = ok && Transfer(file, mode, BuildLevel);
+    ok = ok && Transfer(file, mode, Debug_Unshroud);
+    ok = ok && Transfer(file, mode, Seed);
+    ok = ok && Transfer(file, mode, Frame);
+    ok = ok && Transfer(file, mode, Whom);
+    ok = ok && Transfer(file, mode, Special);
+    ok = ok && Transfer(file, mode, Options.GameSpeed);
 
     /*
     ** The multiplayer dialogs set these rules directly.
     */
     bool is_growth = Rule.IsTGrowth;
     bool is_spread = Rule.IsTSpread;
-    ok = ok && Transfer(file, write, is_growth);
-    ok = ok && Transfer(file, write, is_spread);
+    ok = ok && Transfer(file, mode, is_growth);
+    ok = ok && Transfer(file, mode, is_spread);
     Rule.IsTGrowth = is_growth;
     Rule.IsTSpread = is_spread;
 
-    ok = ok && Transfer(file, write, SaveTanya);
-    ok = ok && Transfer(file, write, Scen.RandomNumber);
-    ok = ok && Transfer(file, write, Scen.Scenario);
-    ok = ok && Transfer(file, write, Scen.ScenarioName);
-    ok = ok && Transfer(file, write, Scen.Difficulty);
-    ok = ok && Transfer(file, write, Scen.CDifficulty);
-    ok = ok && Transfer(file, write, Scen.CarryOverMoney);
-    ok = ok && Transfer(file, write, Scen.CarryOverTimer);
+    ok = ok && Transfer(file, mode, SaveTanya);
+    ok = ok && Transfer(file, mode, Scen.RandomNumber);
+    ok = ok && Transfer(file, mode, Scen.Scenario);
+    ok = ok && Transfer(file, mode, Scen.ScenarioName);
+    ok = ok && Transfer(file, mode, Scen.Difficulty);
+    ok = ok && Transfer(file, mode, Scen.CDifficulty);
+    ok = ok && Transfer(file, mode, Scen.CarryOverMoney);
+    ok = ok && Transfer(file, mode, Scen.CarryOverTimer);
 
     /*
     ** The objects carried over from the previous scenario.
     */
     int count = 0;
-    if (write) {
+    if (mode == TRANSFER_WRITE) {
         for (CarryoverClass* cptr = Carryover; cptr != NULL; cptr = (CarryoverClass*)cptr->Get_Next()) {
             count++;
         }
-    } else {
+    } else if (mode == TRANSFER_READ) {
         while (Carryover != NULL) {
             CarryoverClass* cptr = (CarryoverClass*)Carryover->Get_Next();
             Carryover->Remove();
@@ -173,23 +197,31 @@ static bool Transfer_Scenario_State(CCFileClass& file, bool write, bool& is_cont
         }
     }
 
-    ok = ok && Transfer(file, write, count);
+    if (mode == TRANSFER_SKIP) {
+        ok = ok && file.Read(&count, sizeof(count)) == sizeof(count);
+    } else {
+        ok = ok && Transfer(file, mode, count);
+    }
     CarryoverClass* cptr = Carryover;
+    CarryoverClass ignored;
     for (int index = 0; ok && index < count; index++) {
-        if (!write) {
+        if (mode == TRANSFER_READ) {
             cptr = new CarryoverClass;
         }
-        ok = ok && Transfer(file, write, cptr->RTTI);
-        ok = ok && Transfer(file, write, cptr->Type);
-        ok = ok && Transfer(file, write, cptr->Cell);
-        ok = ok && Transfer(file, write, cptr->Strength);
-        ok = ok && Transfer(file, write, cptr->House);
-        if (write) {
+        CarryoverClass& target = mode == TRANSFER_SKIP ? ignored : *cptr;
+        ok = ok && Transfer(file, mode, target.RTTI);
+        ok = ok && Transfer(file, mode, target.Type);
+        ok = ok && Transfer(file, mode, target.Cell);
+        ok = ok && Transfer(file, mode, target.Strength);
+        ok = ok && Transfer(file, mode, target.House);
+        if (mode == TRANSFER_WRITE) {
             cptr = (CarryoverClass*)cptr->Get_Next();
-        } else if (Carryover == NULL) {
-            Carryover = cptr;
-        } else {
-            cptr->Add_Tail(*Carryover);
+        } else if (mode == TRANSFER_READ) {
+            if (Carryover == NULL) {
+                Carryover = cptr;
+            } else {
+                cptr->Add_Tail(*Carryover);
+            }
         }
     }
 
@@ -284,8 +316,8 @@ static bool Begin_Replay(std::string const& map, bool is_continued)
         return false;
     }
     return Zip_Begin_Entry(Session.RecordFile, RecordEntries, REPLAY_ENTRY)
-           && Transfer(Session.RecordFile, true, header)
-           && Transfer_Scenario_State(Session.RecordFile, true, is_continued);
+           && Transfer(Session.RecordFile, TRANSFER_WRITE, header)
+           && Transfer_Scenario_State(Session.RecordFile, TRANSFER_WRITE, is_continued);
 }
 
 static bool Copy_Replay(char const* from, char const* to)
@@ -396,24 +428,24 @@ void Stop_Recording(void)
 /*
 ** Reads a file from the replay and checks it. Returns false if it is missing or damaged.
 */
-static bool Read_Playback_Entry(ZipEntriesType const& entries, char const* name, std::string& data)
+static bool Read_Playback_Entry(FileClass& file, ZipEntriesType const& entries, char const* name, std::string& data)
 {
     ZipEntryType const* entry = Zip_Find_Entry(entries, name);
-    return entry != NULL && Zip_Read_Entry(Session.RecordFile, *entry, data);
+    return entry != NULL && Zip_Read_Entry(file, *entry, data);
 }
 
 /*
 ** Uses the rules in the replay, if it has any. Returns false if they are damaged.
 */
-static bool Use_Playback_Rules(ZipEntriesType const& entries)
+static bool Use_Playback_Rules(FileClass& file, ZipEntriesType const& entries)
 {
     std::string rules;
     std::string aftermath;
     bool const has_rules = Zip_Find_Entry(entries, RULES_ENTRY) != NULL;
     bool const has_aftermath = Zip_Find_Entry(entries, AFTERMATH_RULES_ENTRY) != NULL;
 
-    if ((has_rules && !Read_Playback_Entry(entries, RULES_ENTRY, rules))
-        || (has_aftermath && !Read_Playback_Entry(entries, AFTERMATH_RULES_ENTRY, aftermath))) {
+    if ((has_rules && !Read_Playback_Entry(file, entries, RULES_ENTRY, rules))
+        || (has_aftermath && !Read_Playback_Entry(file, entries, AFTERMATH_RULES_ENTRY, aftermath))) {
         return false;
     }
 
@@ -452,23 +484,23 @@ static char const* Load_Replay(void)
     /*
     ** Only a replay that wasn't finished has no checksum of the recorded data.
     */
-    if (!Read_Playback_Entry(entries, REPLAY_ENTRY, PlaybackData)) {
+    if (!Read_Playback_Entry(file, entries, REPLAY_ENTRY, PlaybackData)) {
         return DAMAGED;
     }
 
     PlaybackMapName = header.ScenarioName;
-    if (!Read_Playback_Entry(entries, Entry_Name(header.ScenarioName).c_str(), PlaybackMap)
+    if (!Read_Playback_Entry(file, entries, Entry_Name(header.ScenarioName).c_str(), PlaybackMap)
         || Zip_CRC(PlaybackMap.data(), (int)PlaybackMap.size()) != header.MapCRC) {
         return "The map in this replay is missing or was changed.";
     }
 
     if (header.IsSpawned) {
         std::string spawn_ini;
-        if (!Read_Playback_Entry(entries, SPAWN_ENTRY, spawn_ini)
+        if (!Read_Playback_Entry(file, entries, SPAWN_ENTRY, spawn_ini)
             || Zip_CRC(spawn_ini.data(), (int)spawn_ini.size()) != header.SpawnCRC) {
             return "The spawn.ini in this replay is missing or was changed.";
         }
-        if (!Use_Playback_Rules(entries)) {
+        if (!Use_Playback_Rules(file, entries)) {
             return DAMAGED;
         }
         HasPlaybackSpawner = true;
@@ -479,7 +511,7 @@ static char const* Load_Replay(void)
 
     file.Open_Data(&PlaybackData[0], (int)PlaybackData.size());
     file.Seek(sizeof(header), SEEK_SET);
-    if (!Transfer_Scenario_State(file, false, IsPlaybackContinued)) {
+    if (!Transfer_Scenario_State(file, TRANSFER_READ, IsPlaybackContinued)) {
         return DAMAGED;
     }
 
@@ -527,12 +559,19 @@ bool Start_Playback(void)
         WWMessageBox().Process(error);
         return false;
     }
+
+#ifndef REMASTER_BUILD
+    Rollback_Playback_Test_Start();
+#endif
     return true;
 }
 
 void Stop_Playback(void)
 {
     if (Session.Play) {
+#ifndef REMASTER_BUILD
+        Rollback_Reset();
+#endif
         Session.RecordFile.Close();
         Session.RecordFile.Set_Name(COMMAND_LINE_REPLAY_NAME);
         Session.Play = false;
@@ -565,17 +604,63 @@ void Stop_Playback(void)
     }
 }
 
+static ReplayFrameType const* Next_Frame(CCFileClass& file, ReplayFrameType& frame, bool& hasFrame)
+{
+    if (!hasFrame) {
+        hasFrame = Transfer(file, TRANSFER_READ, frame);
+    }
+    return hasFrame ? &frame : NULL;
+}
+
 ReplayFrameType const* Next_Playback_Frame(void)
 {
-    if (!HasPlaybackFrame) {
-        HasPlaybackFrame = Transfer(Session.RecordFile, false, PlaybackFrame);
-    }
-    return HasPlaybackFrame ? &PlaybackFrame : NULL;
+    return Next_Frame(Session.RecordFile, PlaybackFrame, HasPlaybackFrame);
 }
 
 void Finish_Playback_Frame(void)
 {
     HasPlaybackFrame = false;
+}
+
+bool Open_Replay_Frames(char const* filename)
+{
+    HasFrame = false;
+    FrameData.clear();
+    FrameFile.Close();
+    FrameFile.Set_Name(filename);
+
+    ZipEntriesType entries;
+    ReplayHeaderType header;
+    if (!FrameFile.Is_Available() || !FrameFile.Open(READ) || !Read_Header(FrameFile, entries, header)
+        || !Read_Playback_Entry(FrameFile, entries, REPLAY_ENTRY, FrameData) || FrameData.size() <= sizeof(header)) {
+        FrameFile.Close();
+        return false;
+    }
+
+    FrameFile.Open_Data(&FrameData[0], (int)FrameData.size());
+    FrameFile.Seek(sizeof(header), SEEK_SET);
+    bool is_continued = false;
+    if (!Transfer_Scenario_State(FrameFile, TRANSFER_SKIP, is_continued)) {
+        FrameFile.Close();
+        FrameData.clear();
+        return false;
+    }
+    return true;
+}
+
+CCFileClass& Replay_Frame_File(void)
+{
+    return FrameFile;
+}
+
+ReplayFrameType const* Next_Replay_Frame(void)
+{
+    return Next_Frame(FrameFile, FrameHeader, HasFrame);
+}
+
+void Finish_Replay_Frame(void)
+{
+    HasFrame = false;
 }
 
 void Check_Playback_Sync(unsigned int crc)

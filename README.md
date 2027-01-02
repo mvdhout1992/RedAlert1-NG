@@ -318,6 +318,7 @@ It only changes what you see and hear. Gems, the value of the ore and the radar 
 - `LoadSaveGame=yes` with `SaveGameNumber` continues a saved mission or skirmish.
 - Spectators see what each player owns and killed in the sidebar, the money of the players in the radar, and the production and money of every building.
 - The game is recorded as a replay, which can be played back from the menu without the client.
+- Network games can use rollback netcode when every player's `spawn.ini` has `Rollback=Yes` in the `[Settings]` section. See [docs/rollback.md](docs/rollback.md).
 
 #### Running VanillaRA in the background
 

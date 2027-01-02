@@ -40,7 +40,7 @@ void Beacon_Draw(void);
 void Beacon_Flag_AI(void);
 bool Beacon_Radar_Color(CELL cell, unsigned char& color);
 void Beacon_Save(Pipe& pipe);
-bool Beacon_Load(Straw& straw);
+bool Beacon_Load(Straw& straw, bool snapshot = false);
 
 #endif
 

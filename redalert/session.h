@@ -648,6 +648,7 @@ public:
     int Load(Straw& file);
     int Save(CCFileClass& file);
     int Load(CCFileClass& file);
+    int Skip(CCFileClass& file);
 
     //.....................................................................
     // Debugging / Sync Bugs

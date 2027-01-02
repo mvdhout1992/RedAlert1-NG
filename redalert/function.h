@@ -540,8 +540,8 @@ bool Save_Game(const char* file_name, const char* descr);
 void Save_Snapshot(Pipe& dest);
 void Load_Snapshot(Straw& source);
 bool Write_Object(void* ptr, int class_size, FileClass& file);
-void Code_All_Pointers(void);
-void Decode_All_Pointers(void);
+void Code_All_Pointers(bool snapshot = false);
+void Decode_All_Pointers(bool snapshot = false);
 void Dump(void);
 
 /*
@@ -553,7 +553,7 @@ bool Read_Scenario(char* root);
 bool Start_Scenario(char* root, bool briefing = true);
 void Set_Scenario_Difficulty(int difficulty);
 HousesType Select_House(void);
-void Clear_Scenario(void);
+void Clear_Scenario(bool snapshot = false);
 void Load_Rules(void);
 void Update_Object_Heaps(void);
 void Do_Briefing(char const* text);

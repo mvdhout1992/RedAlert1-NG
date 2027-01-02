@@ -720,6 +720,20 @@ void EventClass::Execute(void)
             if (!techno->IsTethered) {
                 techno->Transmit_Message(RADIO_OVER_OUT);
             }
+            /*
+            **	Harvest and enter orders change a unit's own state as part of the order, so
+            **	they belong here where every computer runs the order.
+            */
+            if (techno->What_Am_I() == RTTI_UNIT) {
+                if (Data.MegaMission.Mission == MISSION_HARVEST) {
+                    techno->ArchiveTarget = TARGET_NONE;
+                } else if (Data.MegaMission.Mission == MISSION_ENTER) {
+                    BuildingClass* building = As_Building(Data.MegaMission.Destination.As_TARGET());
+                    if (building != NULL && *building == STRUCT_REFINERY && building->In_Radio_Contact()) {
+                        building->Transmit_Message(RADIO_OVER_OUT);
+                    }
+                }
+            }
             if (techno->Is_Foot()) {
                 if (!formation)
                     ((FootClass*)techno)->IsFormationMove = false;

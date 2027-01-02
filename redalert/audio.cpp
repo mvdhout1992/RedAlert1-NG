@@ -43,6 +43,7 @@
 
 #include "function.h"
 #include "replaybar.h"
+#include "rollback.h"
 
 /***************************************************************************
 **	Controls what special effects may occur on the sound effect.
@@ -339,6 +340,13 @@ char const* Voc_Name(VocType voc)
  *=============================================================================================*/
 void Sound_Effect(VocType voc, COORDINATE coord, int variation, HousesType house)
 {
+    /*
+    ** A re-simulated frame was already heard when it was first predicted; only the confirmed
+    ** frames should make a sound.
+    */
+    if (Rollback_Is_Resimulating()) {
+        return;
+    }
 #ifdef REMASTER_BUILD
     //
     // Intercept sound effect calls. MBL 06.17.2019
@@ -415,6 +423,9 @@ void Sound_Effect(VocType voc, COORDINATE coord, int variation, HousesType house
  *=============================================================================================*/
 int Sound_Effect(VocType voc, fixed volume, int variation, signed short pan_value, HousesType house)
 {
+    if (Rollback_Is_Resimulating()) {
+        return (-1);
+    }
 #ifdef REMASTER_BUILD
     //
     // Intercept sound effect calls. MBL 06.17.2019
@@ -672,6 +683,9 @@ char const* Speech_Name(VoxType speech)
 // void Speak(VoxType voice) // MBL 02.06.2020
 void Speak(VoxType voice, HouseClass* house, COORDINATE coord)
 {
+    if (Rollback_Is_Resimulating()) {
+        return;
+    }
 #ifdef REMASTER_BUILD
     // MBL 06.17.2019
     if (voice == VOX_NONE) {

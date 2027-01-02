@@ -101,9 +101,6 @@
 #include "spawnhouse.h"
 #include "keyframe.h"
 #include "common/miscasm.h"
-#ifndef REMASTER_BUILD
-#include "planning.h"
-#endif
 
 extern void Logic_Switch_Player_Context(ObjectClass* object);
 extern void Logic_Switch_Player_Context(HouseClass* object);
@@ -1301,29 +1298,6 @@ void UnitClass::Active_Click_With(ActionType action, CELL cell)
 #else
     DriveClass::Active_Click_With(action, cell);
 #endif
-}
-
-void UnitClass::Player_Assign_Mission(MissionType mission, TARGET target, TARGET destination)
-{
-    assert(Units.ID(this) == ID);
-    assert(IsActive);
-
-#ifndef REMASTER_BUILD
-    if (Plan_Is_Active()) {
-        DriveClass::Player_Assign_Mission(mission, target, destination);
-        return;
-    }
-#endif
-
-    if (mission == MISSION_HARVEST) {
-        ArchiveTarget = TARGET_NONE;
-    } else if (mission == MISSION_ENTER) {
-        BuildingClass* building = As_Building(destination);
-        if (building != NULL && *building == STRUCT_REFINERY && building->In_Radio_Contact()) {
-            building->Transmit_Message(RADIO_OVER_OUT);
-        }
-    }
-    DriveClass::Player_Assign_Mission(mission, target, destination);
 }
 
 /***********************************************************************************************

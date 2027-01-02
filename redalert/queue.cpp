@@ -76,6 +76,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 #include "function.h"
 #include "replay.h"
+#include "rollback.h"
 #include "spawner.h"
 #include "synclog.h"
 #ifndef REMASTER_BUILD
@@ -633,6 +634,15 @@ static void Queue_AI_Multiplayer(void)
 #ifdef REMASTER_BUILD
     return;
 #else // PG
+    /*
+    ** A rollback session has done its normal handshake on frame 0. Every following frame is run
+    ** by the rollback engine instead of the lockstep wait.
+    */
+    if (Spawner.IsRollback && Rollback_Is_Live()) {
+        Rollback_Tick_Live();
+        return;
+    }
+
     //........................................................................
     // Enums:
     //........................................................................
@@ -819,6 +829,22 @@ static void Queue_AI_Multiplayer(void)
         }
 
     } // end of Frame 0 wait
+
+    /*
+    ** The handshake is over. Rollback sessions hand frame 0 and every following frame to the
+    ** rollback engine, which exchanges turns per frame instead of waiting for whole packet groups.
+    */
+    if (Spawner.IsRollback) {
+        /*
+        ** Announce that our wait is over before sending any rollback turn. The packet is reliable
+        ** and ordered with the turns, so a player still in Wait_For_Players sees the FRAMESYNC
+        ** before the first rollback packet and never mistakes a turn for one.
+        */
+        Send_FrameSync(net, my_sent);
+        Rollback_Start_Live();
+        Rollback_Tick_Live();
+        return;
+    }
 
     //------------------------------------------------------------------------
     // Adjust connection timing parameters every 128 frames.
@@ -1295,6 +1321,17 @@ static RetcodeType Wait_For_Players(int first_time,
             Get an event ptr to the incoming message
             ..................................................................*/
             event = (EventClass*)multi_packet_buf;
+
+            //------------------------------------------------------------------
+            // A rollback turn can reach a player who is still in the frame-0
+            // handshake. Keep it for the rollback session instead of parsing
+            // it as a lockstep event.
+            //------------------------------------------------------------------
+            if (Spawner.IsRollback && first_time && Rollback_Is_Packet(multi_packet_buf, packetlen)) {
+                Rollback_Defer_Packet(multi_packet_buf, packetlen, id);
+                net->Service();
+                continue;
+            }
 
             //------------------------------------------------------------------
             // Special processing for a modem game: process SERIAL packets
@@ -1914,7 +1951,8 @@ static void Send_FrameSync(ConnManClass* net, int cmd_count)
     // for network, it sends to everyone we're connected to.
     //------------------------------------------------------------------------
 
-    net->Send_Private_Message(&packet, (offsetof(EventClass, Data) + size_of(EventClass, Data.FrameInfo)), 0);
+    net->Send_Private_Message(
+        &packet, (offsetof(EventClass, Data) + size_of(EventClass, Data.FrameInfo)), Spawner.IsRollback ? 1 : 0);
 
     return;
 
@@ -3705,6 +3743,15 @@ static void Queue_Playback(void)
     int max_houses;
     HousesType base_house;
 
+    /*
+    ** A replay run through the rollback test is driven by the rollback engine, with the recorded
+    ** turns of the other players delayed to force rollbacks.
+    */
+    if (Rollback_Playback_Test_Is_Active()) {
+        Rollback_Playback_Test_Frame();
+        return;
+    }
+
     //------------------------------------------------------------------------
     // If we're in "Attract" mode, stop the playback if the user presses a key
     // or moves the mouse.
@@ -3785,6 +3832,115 @@ static void Queue_Playback(void)
     Clean_DoList(NULL);
 
 } /* end of Queue_Playback */
+
+/*
+** Rollback callbacks. The rollback engine owns the timeline and snapshots; these functions let
+** it use the event list, event execution and replay recorder that live in this file.
+*/
+void Rollback_Queue_Capture_Local(std::vector<EventClass>& events)
+{
+    events.clear();
+    while (OutList.Count) {
+        EventClass event = OutList.First();
+        OutList.Next();
+
+        /*
+        ** Lockstep protocol bookkeeping events have no meaning in a rollback turn.
+        */
+        if (event.Type == EventClass::FRAMEINFO || event.Type == EventClass::FRAMESYNC
+            || event.Type == EventClass::TIMING || event.Type == EventClass::PROCESS_TIME
+            || event.Type == EventClass::RESPONSE_TIME || event.Type == EventClass::ADDPLAYER) {
+            continue;
+        }
+        event.Frame = Frame;
+        event.ID = PlayerPtr->ID;
+        event.IsExecuted = 0;
+        events.push_back(event);
+    }
+}
+
+void Rollback_Queue_Execute_Frame(int frame, std::vector<std::vector<EventClass>> const& events)
+{
+    Frame = frame;
+    DoList.Init();
+    for (int slot = 0; slot < MAX_PLAYERS && slot < (int)events.size(); slot++) {
+        for (size_t index = 0; index < events[slot].size(); index++) {
+            EventClass event = events[slot][index];
+            event.Frame = frame;
+            event.ID = (HousesType)(HOUSE_MULTI1 + slot);
+            event.IsExecuted = 0;
+            if (!DoList.Add(event)) {
+                break;
+            }
+        }
+    }
+
+    int max_houses;
+    HousesType base_house;
+    if (Session.Type == GAME_NORMAL || Session.Type == GAME_SKIRMISH) {
+        max_houses = 1;
+        base_house = PlayerPtr->Class->House;
+    } else {
+        max_houses = Session.MaxPlayers;
+        base_house = HOUSE_MULTI1;
+    }
+    Execute_DoList(max_houses, base_house, NULL, NULL, NULL, NULL, NULL);
+    DoList.Init();
+}
+
+unsigned int Rollback_Queue_Compute_CRC(void)
+{
+    Compute_Game_CRC();
+    CRC[Frame & 0x001f] = GameCRC;
+    return GameCRC;
+}
+
+void Rollback_Queue_Record_Frame(int frame,
+                                 unsigned int crc,
+                                 COORDINATE coord,
+                                 std::vector<std::vector<EventClass>> const& events)
+{
+    if (!Session.Record) {
+        return;
+    }
+
+    ReplayFrameType record;
+    record.Frame = frame;
+    record.CRC = crc;
+    record.TacticalCoord = coord;
+    record.EventCount = 0;
+    for (int slot = 0; slot < MAX_PLAYERS && slot < (int)events.size(); slot++) {
+        for (size_t index = 0; index < events[slot].size(); index++) {
+            EventClass event = events[slot][index];
+            event.Frame = frame;
+            event.ID = (HousesType)(HOUSE_MULTI1 + slot);
+            event.IsExecuted = 0;
+            if (Is_Recorded(event)) {
+                record.EventCount++;
+            }
+        }
+    }
+
+    Session.RecordFile.Write(&record, sizeof(record));
+    for (int slot = 0; slot < MAX_PLAYERS && slot < (int)events.size(); slot++) {
+        for (size_t index = 0; index < events[slot].size(); index++) {
+            EventClass event = events[slot][index];
+            event.Frame = frame;
+            event.ID = (HousesType)(HOUSE_MULTI1 + slot);
+            event.IsExecuted = 0;
+            if (Is_Recorded(event)) {
+                Session.RecordFile.Write(&event, sizeof(event));
+            }
+        }
+    }
+}
+
+void Rollback_Queue_Stop_Game(void)
+{
+#ifdef NETWORKING
+    Stop_Game();
+#endif
+}
 
 void Get_Queue_State(QueueStateType& state)
 {

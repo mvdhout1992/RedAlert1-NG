@@ -544,9 +544,18 @@ void Beacon_Save(Pipe& pipe)
     }
 }
 
-bool Beacon_Load(Straw& straw)
+bool Beacon_Load(Straw& straw, bool snapshot)
 {
-    Beacon_Clear();
+    /*
+    ** A snapshot only replaces the beacons, not what the player is doing with them.
+    */
+    if (snapshot) {
+        for (int house = 0; house < HOUSE_COUNT; house++) {
+            HouseBeacons[house] = HouseBeaconsType();
+        }
+    } else {
+        Beacon_Clear();
+    }
 
     uint32_t magic = 0;
     if (!straw.Get(magic) || magic != BEACON_SAVE_MAGIC) {

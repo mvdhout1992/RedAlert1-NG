@@ -54,7 +54,7 @@ int Plan_Route_Count(void);
 PlanRoute const* Plan_Route_Of(TARGET unit);
 
 void Plan_Save(Pipe& pipe);
-void Plan_Load(Straw& straw);
+void Plan_Load(Straw& straw, bool snapshot = false);
 
 #endif
 
