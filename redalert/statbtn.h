@@ -37,6 +37,8 @@
 
 #include "gadget.h"
 #include "buff.h"
+#include "common/gpurender.h"
+#include <memory>
 
 class StaticButtonClass : public GadgetClass
 {
@@ -53,9 +55,10 @@ protected:
 
     /*
     **	If a background is to be preserved for this button, then this will point to
-    **	a buffer that holds a pristine background image.
+    **	a saved copy of the pristine background image. Copies of the button share
+    **	it, as copies shared the old Buffer.
     */
-    Buffer Background;
+    std::shared_ptr<SavedArea> Background;
 
     /*
     **	This points to a copy of the string that is used for the button's text.

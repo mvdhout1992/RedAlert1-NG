@@ -423,6 +423,7 @@ bool TActionClass::operator()(HousesType house, ObjectClass* object, int id, CEL
     */
     case TACTION_PLAY_MOVIE:
         Hide_Mouse();
+        Map.Hide_Zoom_Layer();
         SeenPage.Clear();
         if (Data.Movie >= VQ_FIRST && Data.Movie < VQ_COUNT) {
             Play_Movie(Data.Movie, THEME_NONE, true, true);

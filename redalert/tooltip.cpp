@@ -18,6 +18,7 @@
 #include "function.h"
 #include "ToolTip.h"
 #include "IconList.h"
+#include "common/gpurender.h"
 
 //#include "WolDebug.h"
 
@@ -230,6 +231,7 @@ bool SaveSurfaceRect(int xRect, int yRect, int wRect, int hRect, char* pBits, Wi
                                      WindowList[window][WINDOWWIDTH],
                                      WindowList[window][WINDOWHEIGHT]);
     if (draw_window.Lock()) {
+        GpuRender_SyncToCPU(draw_window, xRect, yRect, wRect, hRect);
         int iPitchSurf = draw_window.Get_Pitch()
                          + draw_window.Get_Width(); //	Meaning of "Pitch" in this class seems to mean the eol skip.
         const char* pLineSurf = (char*)draw_window.Get_Offset() + xRect + yRect * iPitchSurf;
@@ -278,6 +280,7 @@ bool RestoreSurfaceRect(int xRect, int yRect, int wRect, int hRect, const char* 
             pLineSurf += iPitchSurf;
             pLineSave += wRect;
         }
+        GpuRender_SyncFromCPU(draw_window, xRect, yRect, wRect, hRect);
         draw_window.Unlock();
         return true;
     } else {

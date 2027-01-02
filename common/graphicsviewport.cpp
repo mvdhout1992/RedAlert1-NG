@@ -50,6 +50,7 @@
 #include "linear.h"
 #include "rect.h"
 #include "gbuffer.h"
+#include "gpurender.h"
 #include "ww_win.h"
 
 // int	CacheAllowed;
@@ -369,6 +370,28 @@ bool GraphicViewPortClass::Lock()
  *   09-19-95 02:20pm ST : Created                                                             *
  *   10/09/1995     : Moved actually functionality to GraphicBuffer                            *
  *=============================================================================================*/
+bool GraphicViewPortClass::Lock_CPU()
+{
+    if (!Lock()) {
+        return false;
+    }
+
+    if (GraphicBuff != nullptr) {
+        GpuRender_SyncToCPU(GraphicBuff);
+    }
+
+    return true;
+}
+
+bool GraphicViewPortClass::Unlock_CPU()
+{
+    if (GraphicBuff != nullptr) {
+        GpuRender_SyncFromCPU(GraphicBuff);
+    }
+
+    return Unlock();
+}
+
 bool GraphicViewPortClass::Unlock()
 {
     bool unlock = GraphicBuff->Unlock();
@@ -533,7 +556,7 @@ bool GraphicViewPortClass::Blit(GraphicViewPortClass& dest,
 {
     bool return_code = false;
 
-    if (IsHardware && dest.IsHardware) {
+    if (!GpuRender_Active() && IsHardware && dest.IsHardware) {
         return (DD_Linear_Blit_To_Linear(dest,
                                          XPos + x_pixel,
                                          YPos + y_pixel,
@@ -572,7 +595,7 @@ bool GraphicViewPortClass::Blit(GraphicViewPortClass& dest, int dx, int dy, bool
 {
     bool return_code = false;
 
-    if (IsHardware && dest.IsHardware) {
+    if (!GpuRender_Active() && IsHardware && dest.IsHardware) {
         return (DD_Linear_Blit_To_Linear(
             dest, XPos, YPos, dest.Get_XPos() + dx, dest.Get_YPos() + dy, Width, Height, trans));
     } else {
@@ -604,7 +627,7 @@ bool GraphicViewPortClass::Blit(GraphicViewPortClass& dest, bool trans)
 {
     bool return_code = false;
 
-    if (IsHardware && dest.IsHardware) {
+    if (!GpuRender_Active() && IsHardware && dest.IsHardware) {
         return (DD_Linear_Blit_To_Linear(dest,
                                          XPos,
                                          YPos,
@@ -896,7 +919,7 @@ void GraphicViewPortClass::Draw_Line(int sx, int sy, int dx, int dy, unsigned ch
  *=========================================================================*/
 void GraphicViewPortClass::Fill_Rect(int sx, int sy, int dx, int dy, unsigned char color)
 {
-    if (AllowHardwareBlitFills && IsHardware && ((dx - sx) * (dy - sy) >= (32 * 32))
+    if (!GpuRender_Active() && AllowHardwareBlitFills && IsHardware && ((dx - sx) * (dy - sy) >= (32 * 32))
         && GraphicBuff->Get_DD_Surface()->IsReadyToBlit()) {
         Rect dest_rectangle(sx + XPos, sy + YPos, dx - sx, dy - sy);
         Rect self_rect(XPos, YPos, Width, Height);
@@ -987,12 +1010,30 @@ void GraphicViewPortClass::Texture_Fill_Rect(int xpos,
                                              int source_width,
                                              int source_height)
 {
+    GraphicViewPortClass& page = LogicPage != nullptr ? *LogicPage : *this;
+    if (GpuRender_Active()
+        && GpuRender_TextureFillRect(page, xpos, ypos, width, height, shape_pointer, source_width, source_height)) {
+        return;
+    }
+
+    GpuFallback fallback(page, xpos, ypos, width, height);
+
     if (Lock()) {
-        for (int y = ypos; y < ypos + height; y++) {
-            for (int x = xpos; x < xpos + width; x++) {
-                LogicPage->Put_Pixel(
-                    x, y, *(shape_pointer + ((y % source_height) * source_width) + (x % source_width)));
+        if (page.Lock()) {
+            int stride = page.Get_XAdd() + page.Get_Width() + page.Get_Pitch();
+            unsigned char* base = reinterpret_cast<unsigned char*>(page.Get_Offset());
+            for (int y = ypos; y < ypos + height; y++) {
+                if ((unsigned)y >= (unsigned)page.Get_Height()) {
+                    continue;
+                }
+                for (int x = xpos; x < xpos + width; x++) {
+                    if ((unsigned)x >= (unsigned)page.Get_Width()) {
+                        continue;
+                    }
+                    base[y * stride + x] = *(shape_pointer + ((y % source_height) * source_width) + (x % source_width));
+                }
             }
+            page.Unlock();
         }
         Unlock();
     }

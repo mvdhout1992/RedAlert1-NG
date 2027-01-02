@@ -310,6 +310,13 @@ public:
         return LockCount;
     }
 
+    /*
+    ** Same as Lock/Unlock, but also synchronizes the CPU shadow buffer with
+    ** the GPU surface. Use these when the CPU reads or writes raw pixels.
+    */
+    bool Lock_CPU();
+    bool Unlock_CPU();
+
     // Member to blit using direct draw access to hardware blitter
     bool DD_Linear_Blit_To_Linear(GraphicViewPortClass& dest,
                                   int source_x,

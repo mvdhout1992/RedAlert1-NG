@@ -437,6 +437,7 @@ int LoadOptionsClass::Process(void)
                         Call_Back();
                     }
                     Hide_Mouse();
+                    Map.Hide_Zoom_Layer();
                     SeenPage.Clear();
                     GamePalette.Set();
                     Show_Mouse();

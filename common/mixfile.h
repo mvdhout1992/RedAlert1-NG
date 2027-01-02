@@ -41,6 +41,25 @@ void Emergency_Exit(int);
 extern int RequiredCD;
 extern bool RunningAsDLL;
 
+/*
+** Called with the memory range of cached mixfile data that was loaded or is about to be freed. It is a
+** callback so that tools which only read mixfiles don't need the drawing code.
+*/
+typedef void (*MixDataCallback)(void const* start, size_t size);
+
+inline MixDataCallback& Mix_Data_Callback(void)
+{
+    static MixDataCallback callback = NULL;
+    return (callback);
+}
+
+inline void Report_Mix_Data(void const* start, int size)
+{
+    if (start != NULL && size > 0 && Mix_Data_Callback() != NULL) {
+        Mix_Data_Callback()(start, (size_t)size);
+    }
+}
+
 template <class T, class TCRC = CRCEngine> class MixFileClass : public VanillaNode<MixFileClass<T>>
 {
 public:
@@ -207,6 +226,9 @@ template <class T, class TCRC> MixFileClass<T, TCRC>::~MixFileClass(void)
     */
     if (Filename) {
         free((char*)Filename);
+    }
+    if (Data != NULL) {
+        Report_Mix_Data(Data, DataSize);
     }
     if (Data != NULL && IsAllocated) {
         delete[] static_cast<char*>(Data);
@@ -640,6 +662,7 @@ template <class T, class TCRC> bool MixFileClass<T, TCRC>::Cache(Buffer const* b
         */
         int actual = straw->Get(Data, DataSize);
         if (actual != DataSize) {
+            Report_Mix_Data(Data, DataSize);
             delete[] static_cast<char*>(Data);
             Data = NULL;
             file.Error(EIO);
@@ -657,12 +680,14 @@ template <class T, class TCRC> bool MixFileClass<T, TCRC>::Cache(Buffer const* b
             sha.Result(digest2);
             fstraw.Get(digest1, sizeof(digest1));
             if (memcmp(digest1, digest2, sizeof(digest1)) != 0) {
+                Report_Mix_Data(Data, DataSize);
                 delete[] static_cast<char*>(Data);
                 Data = NULL;
                 return (false);
             }
         }
 
+        Report_Mix_Data(Data, DataSize);
         return (true);
     }
     IsAllocated = false;
@@ -688,6 +713,9 @@ template <class T, class TCRC> bool MixFileClass<T, TCRC>::Cache(Buffer const* b
  *=============================================================================================*/
 template <class T, class TCRC> void MixFileClass<T, TCRC>::Free(void)
 {
+    if (Data != NULL) {
+        Report_Mix_Data(Data, DataSize);
+    }
     if (Data != NULL && IsAllocated) {
         delete[] static_cast<char*>(Data);
     }

@@ -55,6 +55,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "common/gpurender.h"
 #include "spawner.h"
 #include "settings.h"
 #include "language.h"
@@ -1935,6 +1936,29 @@ static void Add_Extra_Color_Ramps(GraphicViewPortClass& page)
     static_assert(ARRAY_SIZE(ExtraColorRamps) == PCOLOR_TYPE - PCOLOR_WHITE, "Every extra color needs a ramp");
     static_assert(PCOLOR_TYPE == MAX_MPLAYER_COLORS, "Every player needs a color");
 
+    if (GpuRender_Active()) {
+        if (page.Lock_CPU()) {
+            int stride = page.Get_Pitch() + page.Get_XAdd() + page.Get_Width();
+            unsigned char* base = reinterpret_cast<unsigned char*>(page.Get_Offset());
+            if (base != nullptr) {
+                for (int row = PCOLOR_LAST; row >= PCOLOR_TYPE; row--) {
+                    for (int x = 0; x < 16; x++) {
+                        unsigned char* dst = base + row * stride + x;
+                        unsigned char* src = base + (row - ARRAY_SIZE(ExtraColorRamps)) * stride + x;
+                        *dst = *src;
+                    }
+                }
+                for (int row = PCOLOR_WHITE; row < PCOLOR_TYPE; row++) {
+                    for (int x = 0; x < 16; x++) {
+                        base[row * stride + x] = ExtraColorRamps[row - PCOLOR_WHITE][x];
+                    }
+                }
+            }
+            page.Unlock_CPU();
+        }
+        return;
+    }
+
     for (int row = PCOLOR_LAST; row >= PCOLOR_TYPE; row--) {
         for (int x = 0; x < 16; x++) {
             page.Put_Pixel(x, row, page.Get_Pixel(x, row - ARRAY_SIZE(ExtraColorRamps)));
@@ -2076,6 +2100,26 @@ void Fit_Extra_Colors(PaletteClass& palette, GraphicViewPortClass& page)
         remap.Bright = remap.FontRemap[10];
     }
 
+    if (GpuRender_Active()) {
+        if (page.Lock_CPU()) {
+            int stride = page.Get_Pitch() + page.Get_XAdd() + page.Get_Width();
+            unsigned char* base = reinterpret_cast<unsigned char*>(page.Get_Offset());
+            if (base != nullptr) {
+                for (int y = 0; y < page.Get_Height(); y++) {
+                    unsigned char* row = base + y * stride;
+                    for (int x = 0; x < page.Get_Width(); x++) {
+                        int pixel = row[x] & 0xFF;
+                        if (moved[pixel] != pixel) {
+                            row[x] = moved[pixel];
+                        }
+                    }
+                }
+            }
+            page.Unlock_CPU();
+        }
+        return;
+    }
+
     for (int y = 0; y < page.Get_Height(); y++) {
         for (int x = 0; x < page.Get_Width(); x++) {
             int pixel = page.Get_Pixel(x, y) & 0xFF;
@@ -2159,6 +2203,7 @@ static void Init_Color_Remaps(void)
     GraphicBufferClass temp_page(320, 200, (void*)NULL);
     temp_page.Clear();
     Load_Picture("PALETTE.CPS", temp_page, temp_page, NULL, BM_DEFAULT);
+    GpuRender_SyncFromCPU(&temp_page);
     temp_page.Blit(HidPage);
 #ifndef REMASTER_BUILD
     Add_Extra_Color_Ramps(HidPage);

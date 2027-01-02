@@ -23,6 +23,7 @@
 #include "common/fading.h"
 #include "common/font.h"
 #include "common/framelimit.h"
+#include "common/gpurender.h"
 #include <chrono>
 #include <vector>
 
@@ -117,12 +118,7 @@ struct RectType
 ** The parts of the screen that were drawn over. The game only redraws what has changed, and scrolls
 ** the map by copying it from the visible page or the hidden page, so nothing may be left on either.
 */
-struct CoveredType
-{
-    RectType Rect;
-    std::vector<unsigned char> Pixels;
-};
-static std::vector<CoveredType> CoveredParts;
+static std::vector<SavedArea> CoveredParts;
 
 /*
 ** What the mouse button was pressed on.
@@ -670,10 +666,7 @@ static void Draw_Panel(RectType const& rect, int border)
     }
 
     CoveredParts.emplace_back();
-    CoveredType& covered = CoveredParts.back();
-    covered.Rect = rect;
-    covered.Pixels.resize(rect.W * rect.H);
-    HidPage.To_Buffer(rect.X, rect.Y, rect.W, rect.H, &covered.Pixels[0], (int)covered.Pixels.size());
+    CoveredParts.back().Save(HidPage, rect.X, rect.Y, rect.W, rect.H);
 
     HidPage.Remap(rect.X, rect.Y, rect.W, rect.H, table);
     HidPage.Draw_Rect(rect.X, rect.Y, rect.X + rect.W - 1, rect.Y + rect.H - 1, border);
@@ -954,9 +947,8 @@ void Undraw_Replay_Bar(void)
     ** In reverse order, since they may overlap.
     */
     while (!CoveredParts.empty()) {
-        CoveredType& covered = CoveredParts.back();
-        HidPage.Blit(covered.Pixels.data(), covered.Rect.X, covered.Rect.Y, covered.Rect.W, covered.Rect.H);
-        SeenBuff.Blit(covered.Pixels.data(), covered.Rect.X, covered.Rect.Y, covered.Rect.W, covered.Rect.H);
+        CoveredParts.back().Restore(HidPage);
+        CoveredParts.back().Restore(SeenBuff);
         CoveredParts.pop_back();
     }
 }

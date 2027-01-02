@@ -37,6 +37,7 @@
 #include "ccfile.h"
 #include "wwmem.h"
 #include "gbuffer.h"
+#include "gpurender.h"
 #include "endianness.h"
 
 /***************************************************************************
@@ -229,6 +230,9 @@ int Write_PCX_File(char* name, GraphicViewPortClass& pic, unsigned char* palette
 
     VP_Scan_Line = pic.Get_Width() + pic.Get_XAdd();
     Graphic_Buffer = pic.Get_Graphic_Buffer();
+    if (Graphic_Buffer != nullptr) {
+        GpuRender_SyncToCPU(Graphic_Buffer);
+    }
     ptr = (char*)Graphic_Buffer->Get_Buffer();
     ptr += ((pic.Get_YPos() * VP_Scan_Line) + pic.Get_XPos());
 

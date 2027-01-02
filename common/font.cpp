@@ -35,12 +35,15 @@
 #include "font.h"
 
 #include "gbuffer.h"
+#include "gpurender.h"
 #include "file.h"
 #include "memflag.h"
 #include "endianness.h"
 
+#include <algorithm>
 #include <errno.h>
 #include <string.h>
+#include <vector>
 
 int FontXSpacing = 0;
 int FontYSpacing = 0;
@@ -313,9 +316,242 @@ struct FontHeader
  *   01/17/1995 PWG : Created.                                             *
  *   18/08/2020 OmniBlade : Translation to C++ added.                      *
  *=========================================================================*/
+static void Draw_Color_Rects(GraphicViewPortClass& vp, std::vector<GpuColorRect> const& rects)
+{
+    if (rects.empty()) {
+        return;
+    }
+    if (GpuRender_DrawColorRects(vp, &rects[0], (int)rects.size())) {
+        return;
+    }
+
+    int x0 = rects[0].x;
+    int y0 = rects[0].y;
+    int x1 = rects[0].x + rects[0].w;
+    int y1 = rects[0].y + rects[0].h;
+    for (size_t i = 1; i < rects.size(); ++i) {
+        x0 = std::min(x0, rects[i].x);
+        y0 = std::min(y0, rects[i].y);
+        x1 = std::max(x1, rects[i].x + rects[i].w);
+        y1 = std::max(y1, rects[i].y + rects[i].h);
+    }
+    GpuFallback fallback(vp, x0, y0, x1 - x0, y1 - y0);
+
+    int stride = vp.Get_XAdd() + vp.Get_Width() + vp.Get_Pitch();
+    unsigned char* base = reinterpret_cast<unsigned char*>(vp.Get_Offset());
+    for (size_t i = 0; i < rects.size(); ++i) {
+        int rx0 = std::max(rects[i].x, 0);
+        int ry0 = std::max(rects[i].y, 0);
+        int rx1 = std::min(rects[i].x + rects[i].w, vp.Get_Width());
+        int ry1 = std::min(rects[i].y + rects[i].h, vp.Get_Height());
+        if (rx0 >= rx1 || ry0 >= ry1) {
+            continue;
+        }
+        for (int row = ry0; row < ry1; ++row) {
+            memset(base + row * stride + rx0, rects[i].color, rx1 - rx0);
+        }
+    }
+}
+
+static int Gpu_Buffer_Print(GraphicViewPortClass& vp, const char* string, int x, int y, int fground, int bground)
+{
+    const FontHeader* fntheader = reinterpret_cast<const FontHeader*>(FontPtr);
+
+    if (FontPtr == nullptr) {
+        return 0;
+    }
+
+    int char_width = 0;
+    int base_x = x;
+
+    const unsigned short* datalist = reinterpret_cast<const unsigned short*>(reinterpret_cast<const char*>(FontPtr)
+                                                                             + le16toh(fntheader->OffsetBlockOffset));
+    const unsigned char* widthlist =
+        reinterpret_cast<const unsigned char*>(FontPtr) + le16toh(fntheader->WidthBlockOffset);
+    const unsigned short* linelist = reinterpret_cast<const unsigned short*>(reinterpret_cast<const char*>(FontPtr)
+                                                                             + le16toh(fntheader->HeightOffset));
+
+    int fntheight = fntheader->MaxHeight;
+    int ydisplace = FontYSpacing + fntheight;
+    int pen_x = x;
+    int line_y = y;
+
+    std::vector<GpuColorRect> rects;
+
+    auto add_rect = [&rects](int rx, int ry, int rw, int rh, unsigned char color) {
+        if (rw > 0 && rh > 0 && color != 0) {
+            GpuColorRect rect;
+            rect.x = rx;
+            rect.y = ry;
+            rect.w = rw;
+            rect.h = rh;
+            rect.color = color;
+            rects.push_back(rect);
+        }
+    };
+
+    // Check if we are drawing in bounds. Text is not clipped vertically.
+    if (y + fntheight <= vp.Get_Height()) {
+        int fntbottom = y + fntheight;
+        ColorXlat[0][1] = fground;
+        ColorXlat[0][0] = bground;
+
+        while (true) {
+            unsigned char char_num;
+            int char_dst_x;
+            int char_dst_y;
+
+            while (true) {
+                char_num = *string;
+
+                if (char_num == '\0') {
+                    if (!rects.empty()) {
+                        Draw_Color_Rects(vp, rects);
+                    }
+                    return 0;
+                }
+
+                char_dst_x = pen_x;
+                char_dst_y = line_y;
+                ++string;
+
+                if (char_num != '\n' && char_num != '\r') {
+                    break;
+                }
+
+                if (ydisplace + fntbottom > vp.Get_Height()) {
+                    if (!rects.empty()) {
+                        Draw_Color_Rects(vp, rects);
+                    }
+                    return 0;
+                }
+
+                pen_x = char_num == '\n' ? 0 : base_x;
+                line_y += ydisplace;
+                fntbottom += ydisplace;
+            }
+
+            char_width = widthlist[char_num];
+            int advance = FontXSpacing + char_width;
+
+            // Handle text wrapping for long strings
+            if (advance + pen_x > vp.Get_Width()) {
+                --string;
+
+                if (ydisplace + fntbottom > vp.Get_Height()) {
+                    if (!rects.empty()) {
+                        Draw_Color_Rects(vp, rects);
+                    }
+                    return 0;
+                }
+
+                pen_x = base_x;
+                line_y += ydisplace;
+                fntbottom += ydisplace;
+                continue;
+            }
+
+            pen_x += advance;
+
+            unsigned short dlist;
+            memcpy(&dlist, datalist + char_num, sizeof(unsigned short));
+            dlist = le16toh(dlist);
+            short char_lle;
+            memcpy(&char_lle, linelist + char_num, sizeof(short));
+            char_lle = le16toh(char_lle);
+            int char_ypos = char_lle & 0xFF;
+            int char_lines = char_lle >> 8;
+            int char_height = fntheight - (char_ypos + char_lines);
+            int blit_width = widthlist[char_num];
+
+            int cur_y = char_dst_y;
+
+            // Fill unused lines if we have a color other than 0
+            if (char_ypos) {
+                add_rect(char_dst_x, cur_y, blit_width, char_ypos, ColorXlat[0][0]);
+                cur_y += char_ypos;
+            }
+
+            // Draw the character one row at a time, combining runs of the same color.
+            unsigned char const* glyph = reinterpret_cast<const unsigned char*>(FontPtr) + dlist;
+            cur_y = char_dst_y + char_ypos;
+            for (int i = 0; i < char_lines; ++i) {
+                int width_todraw = blit_width;
+                int run_x = char_dst_x;
+                int run_len = 0;
+                unsigned char run_color = 0;
+
+                auto flush_run = [&]() {
+                    if (run_len > 0 && run_color != 0) {
+                        add_rect(run_x, cur_y, run_len, 1, run_color);
+                    }
+                    run_len = 0;
+                    run_color = 0;
+                };
+
+                int pixel = 0;
+                while (width_todraw > 0) {
+                    unsigned char color_packed = *glyph++;
+                    unsigned char color = ColorXlat[0][color_packed & 0x0F];
+
+                    if (run_len > 0 && color != run_color) {
+                        flush_run();
+                    }
+                    if (color != 0) {
+                        if (run_len == 0) {
+                            run_x = char_dst_x + pixel;
+                            run_color = color;
+                        }
+                        run_len++;
+                    } else {
+                        flush_run();
+                    }
+                    pixel++;
+                    width_todraw--;
+
+                    if (width_todraw == 0) {
+                        break;
+                    }
+
+                    color = ColorXlat[0][color_packed >> 4];
+                    if (run_len > 0 && color != run_color) {
+                        flush_run();
+                    }
+                    if (color != 0) {
+                        if (run_len == 0) {
+                            run_x = char_dst_x + pixel;
+                            run_color = color;
+                        }
+                        run_len++;
+                    } else {
+                        flush_run();
+                    }
+                    pixel++;
+                    width_todraw--;
+                }
+                flush_run();
+                cur_y++;
+            }
+
+            if (char_lines && char_height) {
+                add_rect(char_dst_x, cur_y, blit_width, char_height, ColorXlat[0][0]);
+            }
+        }
+    }
+
+    if (!rects.empty()) {
+        Draw_Color_Rects(vp, rects);
+    }
+    return 0;
+}
+
 int Buffer_Print(void* thisptr, const char* string, int x, int y, int fground, int bground)
 {
     GraphicViewPortClass& vp = *static_cast<GraphicViewPortClass*>(thisptr);
+
+    if (GpuRender_Active()) {
+        return Gpu_Buffer_Print(vp, string, x, y, fground, bground);
+    }
     const FontHeader* fntheader = reinterpret_cast<const FontHeader*>(FontPtr);
     int pitch = vp.Get_XAdd() + vp.Get_Width() + vp.Get_Pitch();
     unsigned char* offset = y * pitch + reinterpret_cast<unsigned char*>(vp.Get_Offset());

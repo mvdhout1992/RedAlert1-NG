@@ -44,6 +44,8 @@
 #include "wwmouse.h"
 #include "settings.h"
 #include "debugstring.h"
+#include "gpurender.h"
+#include "gpurender_sdl3.h"
 
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -60,6 +62,7 @@ static SDL_Palette* palette;
 static SDL_PixelFormat pixel_format;
 static SDL_ScaleMode scale_mode = SDL_SCALEMODE_NEAREST;
 static bool palette_textures; // Can the graphics card look up the colors of the palette?
+static bool gpu_renderer;     // The GPU renderer backend owns the 32-bit game surfaces.
 static SDL_FRect render_dst;
 static void Release_Video_Layer();
 
@@ -348,7 +351,9 @@ bool Set_Video_Mode(int w, int h, int bits_per_pixel)
     DBG_INFO("  pixel format: %s (%d bpp)", SDL_GetPixelFormatName(pixel_format), SDL_BITSPERPIXEL(pixel_format));
 
     DBG_INFO("SDL3 drivers available: (user preference '%s')", Settings.Video.Driver.c_str());
-    const char* renderer_name = nullptr;
+    bool prefer_gpu =
+        Settings.Video.Driver.empty() || Settings.Video.Driver == "default" || Settings.Video.Driver == "gpu";
+    const char* renderer_name = prefer_gpu ? "gpu" : nullptr;
     for (int i = 0; i < SDL_GetNumRenderDrivers(); i++) {
         const char* name = SDL_GetRenderDriver(i);
         bool selected = Settings.Video.Driver.compare(name) == 0;
@@ -356,17 +361,30 @@ bool Set_Video_Mode(int w, int h, int bits_per_pixel)
             renderer_name = name;
         }
 
-        DBG_INFO(" %s%s", name, (selected ? " (selected)" : ""));
+        DBG_INFO(" %s%s%s",
+                 name,
+                 (selected ? " (selected)" : ""),
+                 (prefer_gpu && strcmp(name, "gpu") == 0 && !selected ? " (GPU rendering preferred)" : ""));
     }
 
     renderer = SDL_CreateRenderer(window, renderer_name);
+    if (renderer == nullptr && prefer_gpu && Settings.Video.Driver != "gpu") {
+        const char* fallback = Settings.Video.Driver == "default" ? nullptr : Settings.Video.Driver.c_str();
+        DBG_WARN("SDL_CreateRenderer(\"gpu\") failed: %s, falling back", SDL_GetError());
+        renderer = SDL_CreateRenderer(window, fallback);
+    }
     if (renderer == nullptr) {
         DBG_ERROR("SDL_CreateRenderer failed: %s", SDL_GetError());
         Reset_Video_Mode();
         return false;
     }
 
-    DBG_INFO("Initialized SDL3 driver '%s'", SDL_GetRendererName(renderer));
+    const char* driver_name = SDL_GetRendererName(renderer);
+    DBG_INFO("Initialized SDL3 driver '%s'", driver_name);
+    gpu_renderer = driver_name != nullptr && strcmp(driver_name, "gpu") == 0 && GpuSDL3_Init(renderer, w, h);
+    if (gpu_renderer) {
+        DBG_INFO("  using the 32-bit GPU renderer");
+    }
 
     /*
     ** Pick the first usable pixel format or the user requested one.
@@ -569,6 +587,10 @@ void Reset_Video_Mode(void)
     }
 
     Release_Video_Layer();
+    if (gpu_renderer) {
+        GpuSDL3_Shutdown();
+        gpu_renderer = false;
+    }
     SDL_DestroyRenderer(renderer);
     renderer = nullptr;
 
@@ -745,6 +767,10 @@ void Set_DD_Palette(void* rpalette)
 
     SDL_SetPaletteColors(palette, colors, 0, 256);
 
+    if (gpu_renderer) {
+        GpuSDL3_UpdatePalette(rcolors);
+    }
+
     /*
     ** Cursor needs to be updated when palette changes.
     */
@@ -855,6 +881,11 @@ public:
         ** itself then.
         */
         return renderer != nullptr && !failed && palette_textures;
+    }
+
+    bool Is_Shown() const
+    {
+        return shown && !failed;
     }
 
     /*
@@ -1134,17 +1165,32 @@ bool Is_Video_Layer_Supported()
 
 bool Show_Video_Layer(const VideoLayerType& layer)
 {
+    if (gpu_renderer && GpuSDL3_ZoomSupported() && layer.Page != nullptr) {
+        videoLayer.Hide();
+        return GpuSDL3_ZoomShowLayer(layer.Page,
+                                     layer.PageX,
+                                     layer.PageY,
+                                     layer.PictureWidth,
+                                     layer.PictureHeight,
+                                     layer.Area.X,
+                                     layer.Area.Y,
+                                     layer.Area.Width,
+                                     layer.Area.Height);
+    }
+    GpuSDL3_ZoomHideLayer();
     return videoLayer.Show(layer);
 }
 
 void Hide_Video_Layer()
 {
     videoLayer.Hide();
+    GpuSDL3_ZoomHideLayer();
 }
 
 void Shift_Video_Layer(int y)
 {
     videoLayer.Shift(y);
+    GpuSDL3_ZoomShiftLayer(y);
 }
 
 static void Release_Video_Layer()
@@ -1196,24 +1242,26 @@ public:
         SDL_SetSurfacePalette(surface, palette);
 
         if (flags & GBC_VISIBLE) {
-            if (palette_textures) {
-                texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_INDEX8, SDL_TEXTUREACCESS_STREAMING, w, h);
-                if (texture == nullptr || !SDL_SetTexturePalette(texture, palette)) {
-                    SDL_DestroyTexture(texture);
-                    texture = nullptr;
-                    palette_textures = false;
+            if (!gpu_renderer) {
+                if (palette_textures) {
+                    texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_INDEX8, SDL_TEXTUREACCESS_STREAMING, w, h);
+                    if (texture == nullptr || !SDL_SetTexturePalette(texture, palette)) {
+                        SDL_DestroyTexture(texture);
+                        texture = nullptr;
+                        palette_textures = false;
+                    }
                 }
-            }
-            if (texture == nullptr) {
-                windowSurface = SDL_CreateSurface(w, h, pixel_format);
-                texture = SDL_CreateTexture(renderer, pixel_format, SDL_TEXTUREACCESS_STREAMING, w, h);
-            }
+                if (texture == nullptr) {
+                    windowSurface = SDL_CreateSurface(w, h, pixel_format);
+                    texture = SDL_CreateTexture(renderer, pixel_format, SDL_TEXTUREACCESS_STREAMING, w, h);
+                }
 
-            /*
-            ** The first palette entry is transparent for the cursor's sake, so don't blend the frame.
-            */
-            SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
-            SDL_SetTextureScaleMode(texture, scale_mode);
+                /*
+                ** The first palette entry is transparent for the cursor's sake, so don't blend the frame.
+                */
+                SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
+                SDL_SetTextureScaleMode(texture, scale_mode);
+            }
             frontSurface = this;
         }
     }
@@ -1284,10 +1332,6 @@ public:
         bool const screenshot = screenshotPending;
         screenshotPending = false;
 
-        if (windowSurface != nullptr) {
-            SDL_BlitSurface(surface, NULL, windowSurface, NULL);
-        }
-
         if (Settings.Video.HardwareCursor) {
             /*
             ** Swap cursor before a frame is drawn. This reduces flickering when it's done only once per frame.
@@ -1311,7 +1355,49 @@ public:
             } else {
                 SDL_ShowCursor();
             }
-        } else if (!screenshot && windowSurface != nullptr && !Get_Mouse_State() && hwcursor.Surface != nullptr) {
+        }
+
+        if (gpu_renderer) {
+            bool layer_visible = videoLayer.Is_Shown();
+            if (layer_visible) {
+                /*
+                ** The CPU zoom overlay compares the frame that was drawn over the rough copy of the map. Make the
+                ** CPU copy of the visible page current before the overlay is examined. The GPU zoom layer uses the
+                ** page texture directly and does not need this readback.
+                */
+                GpuSDL3_SyncSurfaceToCPU(surface->pixels);
+            }
+            bool rendered = GpuSDL3_RenderFrame(surface->pixels, surface->w, surface->h, render_dst, scale_mode);
+            if (rendered) {
+                if (layer_visible) {
+                    videoLayer.Render(surface);
+                }
+                if (GpuSDL3_ZoomIsShown()) {
+                    if (!GpuSDL3_RenderZoomLayer(surface->pixels, render_dst, surface->w, surface->h, scale_mode)) {
+                        GpuSDL3_ZoomHideLayer();
+                    }
+                }
+            } else {
+                SDL_SetRenderTarget(renderer, nullptr);
+                SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+                SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+                SDL_RenderClear(renderer);
+            }
+            if (!screenshot) {
+                videoLayer.Render_Cursor(render_dst.w / surface->w, render_dst.h / surface->h);
+            } else if (rendered) {
+                screenshotSaved = Save_Screenshot();
+            }
+            SDL_RenderPresent(renderer);
+            return;
+        }
+
+        if (windowSurface != nullptr) {
+            SDL_BlitSurface(surface, NULL, windowSurface, NULL);
+        }
+
+        if (!Settings.Video.HardwareCursor && !screenshot && windowSurface != nullptr && !Get_Mouse_State()
+            && hwcursor.Surface != nullptr) {
             /*
             ** Draw software emulated cursor. It is left out of a screenshot.
             */

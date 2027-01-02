@@ -10,12 +10,15 @@
 // GNU General Public License along with permitted additional restrictions
 // with this program. If not, see https://github.com/electronicarts/CnC_Remastered_Collection
 #include "graphicsviewport.h"
+#include "gbuffer.h"
+#include "gpurender.h"
 #include <algorithm>
 #include <cstring>
 
 int Buffer_To_Buffer(void* thisptr, int x, int y, int w, int h, void* buff, int size)
 {
     GraphicViewPortClass& vp = *static_cast<GraphicViewPortClass*>(thisptr);
+
     int xstart = x;
     int ystart = y;
     int xend = x + w - 1;
@@ -49,6 +52,8 @@ int Buffer_To_Buffer(void* thisptr, int x, int y, int w, int h, void* buff, int 
     uint8_t* dst = xoffset + w * yoffset + static_cast<uint8_t*>(buff);
     int lines = yend - ystart + 1;
     int blit_width = xend - xstart + 1;
+
+    GpuRender_SyncToCPU(vp, xstart, ystart, blit_width, lines);
 
     // Is our buffer large enough?
     if (lines * w <= size) {

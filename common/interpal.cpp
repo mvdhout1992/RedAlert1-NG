@@ -42,12 +42,25 @@
 #include "ccfile.h"
 #include "gbuffer.h"
 #include "winasm.h"
+#include "gpurender.h"
 
 void Show_Mouse();
 void Hide_Mouse();
 
 extern int Get_Resolution_Factor(void);
 extern GraphicViewPortClass SeenBuff;
+
+static bool
+Writes_All_Dest_Pixels(int mode, int scale_factor, int src_width, int src_height, GraphicViewPortClass* dest)
+{
+    if (mode == -1) {
+        return scale_factor == 0 && src_width == dest->Get_Width() && src_height == dest->Get_Height();
+    }
+    if (mode == 1) {
+        return scale_factor == 1 && 2 * src_width == dest->Get_Width() && 2 * src_height == dest->Get_Height();
+    }
+    return false;
+}
 
 bool InterpolationPaletteChanged = false;
 
@@ -325,27 +338,46 @@ void Interpolate_2X_Scale(GraphicBufferClass* source,
         Hide_Mouse();
 
     Wait_Blit();
-    /*
-    ** Lock video surfaces if requred
-    */
-    if (source->Get_IsDirectDraw()) {
-        if (!source->Lock()) {
+    if (GpuRender_Active()) {
+        if (!source->Lock_CPU()) {
             if (dest == &SeenBuff)
                 Show_Mouse();
             return;
         }
         source_locked = true;
-    }
-    if (dest->Get_IsDirectDraw()) {
         if (!dest->Lock()) {
-            if (source_locked) {
-                source->Unlock();
-            }
+            source->Unlock();
             if (dest == &SeenBuff)
                 Show_Mouse();
             return;
         }
         dest_locked = true;
+        if (!Writes_All_Dest_Pixels(mode, scale_factor, source->Get_Width(), source->Get_Height(), dest)) {
+            GpuRender_SyncToCPU(*dest, 0, 0, dest->Get_Width(), dest->Get_Height());
+        }
+    } else {
+        /*
+        ** Lock video surfaces if requred
+        */
+        if (source->Get_IsDirectDraw()) {
+            if (!source->Lock()) {
+                if (dest == &SeenBuff)
+                    Show_Mouse();
+                return;
+            }
+            source_locked = true;
+        }
+        if (dest->Get_IsDirectDraw()) {
+            if (!dest->Lock()) {
+                if (source_locked) {
+                    source->Unlock();
+                }
+                if (dest == &SeenBuff)
+                    Show_Mouse();
+                return;
+            }
+            dest_locked = true;
+        }
     }
 
     //
@@ -387,10 +419,17 @@ void Interpolate_2X_Scale(GraphicBufferClass* source,
         break;
     }
 
-    if (source_locked)
+    if (source_locked) {
         source->Unlock();
-    if (dest_locked)
-        dest->Unlock();
+    }
+    if (dest_locked) {
+        if (GpuRender_Active()) {
+            GpuRender_SyncFromCPU(*dest, 0, 0, dest->Get_Width(), dest->Get_Height());
+            dest->Unlock();
+        } else {
+            dest->Unlock();
+        }
+    }
     if (dest == &SeenBuff)
         Show_Mouse();
 #endif

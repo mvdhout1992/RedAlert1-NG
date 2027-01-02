@@ -42,6 +42,7 @@ set(COMMON_SRC
     gadget.cpp
     getshape.cpp
     graphicsviewport.cpp
+    gpurender.cpp
     hsv.cpp
     iff.cpp
     ini.cpp
@@ -147,7 +148,7 @@ if(DDRAW)
     list(APPEND COMMONV_SRC video_ddraw.cpp wwkeyboard_win32.cpp)
     list(APPEND VANILLA_LIBS ddraw)
 elseif(SDL3)
-    list(APPEND COMMONV_SRC video_sdl3.cpp wwkeyboard_sdl3.cpp)
+    list(APPEND COMMONV_SRC video_sdl3.cpp wwkeyboard_sdl3.cpp gpurender_sdl3.cpp)
 elseif(SDL2)
     list(APPEND COMMONV_SRC video_sdl2.cpp wwkeyboard_sdl2.cpp)
 elseif(SDL1)

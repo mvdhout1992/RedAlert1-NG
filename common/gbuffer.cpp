@@ -45,6 +45,8 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "gbuffer.h"
+#include "gpurender.h"
+#include <string.h>
 
 int TotalLocks = 0;
 extern bool GameInFocus;
@@ -96,6 +98,9 @@ void GraphicBufferClass::Attach_DD_Surface(GraphicBufferClass* attach_buffer)
  *=========================================================================*/
 void GraphicBufferClass::Init(int w, int h, void* buffer, int size, GBC_Enum flags)
 {
+    GpuRender_ReleaseBuffer(this);
+    GpuState = nullptr;
+
     Size = size; // find size of physical buffer
     Width = w;   // Record width of Buffer
     Height = h;  // Record height of Buffer
@@ -145,6 +150,9 @@ void GraphicBufferClass::Init(int w, int h, void* buffer, int size, GBC_Enum fla
 
 void GraphicBufferClass::Un_Init()
 {
+    GpuRender_ReleaseBuffer(this);
+    GpuState = nullptr;
+
     if (IsHardware) {
         if (VideoSurfacePtr != nullptr) {
             while (LockCount) {
@@ -169,6 +177,7 @@ void GraphicBufferClass::Un_Init()
  *=========================================================================*/
 GraphicBufferClass::GraphicBufferClass()
     : VideoSurfacePtr(nullptr)
+    , GpuState(nullptr)
 {
     GraphicBuff = this; // Get a pointer to our self
 }
@@ -190,6 +199,7 @@ GraphicBufferClass::GraphicBufferClass()
  *=========================================================================*/
 GraphicBufferClass::GraphicBufferClass(int w, int h, void* buffer, int size)
     : VideoSurfacePtr(nullptr)
+    , GpuState(nullptr)
 {
     Init(w, h, buffer, size, GBC_NONE);
 }
@@ -207,6 +217,7 @@ GraphicBufferClass::GraphicBufferClass(int w, int h, void* buffer, int size)
  *=========================================================================*/
 GraphicBufferClass::GraphicBufferClass(int w, int h, void* buffer)
     : VideoSurfacePtr(nullptr)
+    , GpuState(nullptr)
 {
     Init(w, h, buffer, w * h, GBC_NONE);
 }
@@ -228,6 +239,7 @@ GraphicBufferClass::GraphicBufferClass(int w, int h, void* buffer)
  *====================================================================================*/
 GraphicBufferClass::GraphicBufferClass(int w, int h, GBC_Enum flags)
     : VideoSurfacePtr(nullptr)
+    , GpuState(nullptr)
 {
     Init(w, h, NULL, w * h, flags);
 }
@@ -244,11 +256,31 @@ GraphicBufferClass::GraphicBufferClass(int w, int h, GBC_Enum flags)
  *=========================================================================*/
 GraphicBufferClass::~GraphicBufferClass()
 {
+    GpuRender_ReleaseBuffer(this);
+    GpuState = nullptr;
 
     //
     // Release the direct draw surface if it exists
     //
     Un_Init();
+}
+
+void* GraphicBufferClass::Get_Shadow_Data()
+{
+    if (IsHardware && VideoSurfacePtr != nullptr) {
+        return VideoSurfacePtr->GetData();
+    }
+
+    return Buffer;
+}
+
+int GraphicBufferClass::Get_Shadow_Pitch()
+{
+    if (IsHardware && VideoSurfacePtr != nullptr) {
+        return VideoSurfacePtr->GetPitch();
+    }
+
+    return Width;
 }
 
 bool GraphicBufferClass::Lock()
@@ -361,23 +393,20 @@ bool GraphicBufferClass::IsAllocated() const
     return VideoSurfacePtr->IsAllocated();
 }
 
-/***************************************************************************
- * GBC::Scale_Rotate                                                       *
- *                                                                         *
- * Using Bi-Linear Interpolation, draws a scaled and rotated               *
- * bitmap onto the buffer.  No clipping is performed so beware.            *
- *                                                                         *
- * INPUT:      bmp    - bitmap to draw                                     *
- *             pt     - desired position of the center                     *
- *             scale  - 24.8 fixed point scale factor                      *
- *             angle  - 8bit angle (0=0deg, 255=360deg)                    *
- *                                                                         *
- * OUTPUT:     none                                                        *
- *                                                                         *
- **************************************************************************/
-void GraphicBufferClass::Scale_Rotate(BitmapClass& bmp, TPoint2D const& pt, int scale, unsigned char angle)
+/*
+** Computes the corners of a bitmap that is scaled and rotated around center.
+** Scale_Rotate and the GPU renderer both use them.
+*/
+void GraphicBufferClass::Rotation_Corners(int bitmap_width,
+                                          int bitmap_height,
+                                          int scale,
+                                          unsigned char angle,
+                                          TPoint2D const& center,
+                                          TPoint2D& p0,
+                                          TPoint2D& p1,
+                                          TPoint2D& p2)
 {
-    static int _SineTab[256] = {
+    static int const _SineTab[256] = {
         0,    6,    12,   18,   25,   31,   37,   43,   49,   56,   62,   68,   74,   80,   86,   92,   97,   103,
         109,  115,  120,  126,  131,  136,  142,  147,  152,  157,  162,  167,  171,  176,  180,  185,  189,  193,
         197,  201,  205,  209,  212,  216,  219,  222,  225,  228,  231,  233,  236,  238,  240,  243,  244,  246,
@@ -395,7 +424,7 @@ void GraphicBufferClass::Scale_Rotate(BitmapClass& bmp, TPoint2D const& pt, int 
         -25,  -19,  -13,  -7,
     };
 
-    static int _CosineTab[256] = {
+    static int const _CosineTab[256] = {
         256,  255,  255,  255,  254,  254,  253,  252,  251,  249,  248,  246,  244,  243,  241,  238,  236,  234,
         231,  228,  225,  222,  219,  216,  212,  209,  205,  201,  197,  193,  189,  185,  181,  176,  171,  167,
         162,  157,  152,  147,  142,  137,  131,  126,  120,  115,  109,  103,  98,   92,   86,   80,   74,   68,
@@ -413,6 +442,36 @@ void GraphicBufferClass::Scale_Rotate(BitmapClass& bmp, TPoint2D const& pt, int 
         254,  255,  255,  255,
     };
 
+    angle &= 0x0FF;
+    int c = _CosineTab[angle];
+    int s = _SineTab[angle];
+    int W = (scale * bitmap_width) >> 1;
+    int L = (scale * bitmap_height) >> 1;
+
+    p0.x = (center.x + ((((L * c) >> 8) - ((W * s) >> 8)) >> 8));
+    p0.y = (center.y + (((-(L * s) >> 8) - ((W * c) >> 8)) >> 8));
+    p1.x = (center.x + ((((L * c) >> 8) + ((W * s) >> 8)) >> 8));
+    p1.y = (center.y + (((-(L * s) >> 8) + ((W * c) >> 8)) >> 8));
+    p2.x = (center.x + (((-(L * c) >> 8) - ((W * s) >> 8)) >> 8));
+    p2.y = (center.y + ((((L * s) >> 8) - ((W * c) >> 8)) >> 8));
+}
+
+/***************************************************************************
+ * GBC::Scale_Rotate                                                       *
+ *                                                                         *
+ * Using Bi-Linear Interpolation, draws a scaled and rotated               *
+ * bitmap onto the buffer.  No clipping is performed so beware.            *
+ *                                                                         *
+ * INPUT:      bmp    - bitmap to draw                                     *
+ *             pt     - desired position of the center                     *
+ *             scale  - 24.8 fixed point scale factor                      *
+ *             angle  - 8bit angle (0=0deg, 255=360deg)                    *
+ *                                                                         *
+ * OUTPUT:     none                                                        *
+ *                                                                         *
+ **************************************************************************/
+void GraphicBufferClass::Scale_Rotate(BitmapClass& bmp, TPoint2D const& pt, int scale, unsigned char angle)
+{
     unsigned int scrpos;
     unsigned int temp;
 
@@ -429,20 +488,7 @@ void GraphicBufferClass::Scale_Rotate(BitmapClass& bmp, TPoint2D const& pt, int 
     /*-------------------------------------------------
         Compute three corner points of the rectangle
     -------------------------------------------------*/
-    {
-        angle &= 0x0FF;
-        int c = _CosineTab[angle];
-        int s = _SineTab[angle];
-        int W = (scale * bmp.Width) >> 1;
-        int L = (scale * bmp.Height) >> 1;
-
-        p0.x = (pt.x + ((((L * c) >> 8) - ((W * s) >> 8)) >> 8));
-        p0.y = (pt.y + (((-(L * s) >> 8) - ((W * c) >> 8)) >> 8));
-        p1.x = (pt.x + ((((L * c) >> 8) + ((W * s) >> 8)) >> 8));
-        p1.y = (pt.y + (((-(L * s) >> 8) + ((W * c) >> 8)) >> 8));
-        p2.x = (pt.x + (((-(L * c) >> 8) - ((W * s) >> 8)) >> 8));
-        p2.y = (pt.y + ((((L * s) >> 8) - ((W * c) >> 8)) >> 8));
-    }
+    Rotation_Corners(bmp.Width, bmp.Height, scale, angle, pt, p0, p1, p2);
 
     /*-----------------------------------
         Initialize Breshnam constants

@@ -11,11 +11,15 @@
 // with this program. If not, see https://github.com/electronicarts/CnC_Remastered_Collection
 #include "debugstring.h"
 #include "graphicsviewport.h"
+#include "gbuffer.h"
+#include "gpurender.h"
 #include "keyframe.h"
 #include "shape.h"
 #include <string.h>
 #include <stdarg.h>
 #include <stdint.h>
+#include <algorithm>
+#include <vector>
 
 #define SHP_HAS_PAL            0x0001
 #define SHP_LCW_FRAME          0x80
@@ -1242,14 +1246,15 @@ static void Setup_Shape_Header(int width,
     }
 }
 
-void Buffer_Frame_To_Page(int x,
-                          int y,
-                          int width,
-                          int height,
-                          void* shape,
-                          GraphicViewPortClass& viewport,
-                          int flags,
-                          ...)
+static void Buffer_Frame_To_Page_Args(int x,
+                                      int y,
+                                      int width,
+                                      int height,
+                                      void* shape,
+                                      GraphicViewPortClass& viewport,
+                                      int flags,
+                                      int rotation,
+                                      va_list ap)
 {
     bool use_old_drawer = true; // false; New draw system not supported in TD.
     int fade_count = 0;
@@ -1257,12 +1262,15 @@ void Buffer_Frame_To_Page(int x,
     unsigned char* fade_table = nullptr;
     unsigned char* ghost_table = nullptr;
     unsigned char* ghost_lookup = nullptr;
+    int pred_frame = 0;
 
     if (!shape) {
         return;
     }
 
     unsigned char* frame_data = static_cast<unsigned char*>(shape);
+    const void* stable_frame = nullptr;
+    int shape_buffer = 0;
 
     /*if (UseOldShapeDraw) {
         use_old_drawer = true;
@@ -1273,21 +1281,15 @@ void Buffer_Frame_To_Page(int x,
 
         if (draw_header->shape_buffer) {
             shape_buff = reinterpret_cast<unsigned char*>(TheaterShapeBufferStart);
+            shape_buffer = 1;
         }
 
         frame_data = shape_buff + (uintptr_t)draw_header->shape_data;
+        stable_frame = frame_data;
         // use_old_drawer = false;
     }
 
-    va_list ap;
-    va_start(ap, flags);
-
     int blit_style = 0;
-
-    if (flags & SHAPE_CENTER) {
-        x -= width / 2;
-        y -= height / 2;
-    }
 
     // Sets for BF_Trans functions
     if (flags & SHAPE_TRANS) {
@@ -1332,6 +1334,7 @@ void Buffer_Frame_To_Page(int x,
     // Sets for BF_Predator functions
     if (flags & SHAPE_PREDATOR) {
         int current_frame = va_arg(ap, unsigned);
+        pred_frame = current_frame;
         blit_style |= 8;
 
         if (current_frame < 0) {
@@ -1359,7 +1362,103 @@ void Buffer_Frame_To_Page(int x,
         PartialPred = va_arg(ap, int) & 0xFF;
     }
 
-    va_end(ap);
+    if (rotation != 0) {
+        if (GpuRender_Active()
+            && GpuRender_DrawFrame(viewport,
+                                   frame_data,
+                                   width,
+                                   height,
+                                   x,
+                                   y,
+                                   static_cast<unsigned int>(flags),
+                                   fade_table,
+                                   fade_count,
+                                   ghost_lookup,
+                                   ghost_table,
+                                   pred_frame,
+                                   stable_frame,
+                                   shape_buffer,
+                                   rotation)) {
+            return;
+        }
+
+        if (flags & SHAPE_CENTER) {
+            x -= width;
+            y -= height;
+        }
+
+        int rotated_width = width * 2;
+        int rotated_height = height * 2;
+        static std::vector<unsigned char> rotated_buffer;
+        rotated_buffer.assign(
+            std::max<size_t>(131072, (size_t)std::max(0, rotated_width) * std::max(0, rotated_height)), 0);
+        if (width > 0 && height > 0 && rotated_width > 0 && rotated_height > 0) {
+            BitmapClass bm(width, height, frame_data);
+            GraphicBufferClass gb(rotated_width, rotated_height, &rotated_buffer[0]);
+            TPoint2D pt(rotated_width / 2, rotated_height / 2);
+            gb.Scale_Rotate(bm, pt, 0x0100, (unsigned char)(256 - (rotation - 64)));
+        }
+        frame_data = &rotated_buffer[0];
+        width = rotated_width;
+        height = rotated_height;
+        stable_frame = nullptr;
+        shape_buffer = 0;
+    } else {
+        if (flags & SHAPE_CENTER) {
+            x -= width / 2;
+            y -= height / 2;
+        }
+
+        bool gpu_shape = GpuRender_Active();
+        if (flags & SHAPE_PREDATOR) {
+            if (flags & (SHAPE_GHOST | SHAPE_FADING | SHAPE_PARTIAL)) {
+                gpu_shape = false;
+            }
+        }
+
+        if (gpu_shape) {
+            if (GpuRender_DrawFrame(viewport,
+                                    frame_data,
+                                    width,
+                                    height,
+                                    x,
+                                    y,
+                                    static_cast<unsigned int>(flags),
+                                    fade_table,
+                                    fade_count,
+                                    ghost_lookup,
+                                    ghost_table,
+                                    pred_frame,
+                                    stable_frame,
+                                    shape_buffer,
+                                    0)) {
+                return;
+            }
+        }
+    }
+
+    GraphicViewPortClass* fallback_view = &viewport;
+    int fallback_x = x;
+    int fallback_y = y;
+    int fallback_width = width;
+    int fallback_height = height;
+    if (flags & SHAPE_PREDATOR) {
+        // The predator blitter reads the linear destination around the shape,
+        // including wrapped rows, so keep the whole page current.
+        GraphicBufferClass* buffer = viewport.Get_Graphic_Buffer();
+        if (buffer != nullptr) {
+            fallback_view = buffer;
+            fallback_x = 0;
+            fallback_y = 0;
+            fallback_width = buffer->Get_Width();
+            fallback_height = buffer->Get_Height();
+        } else {
+            fallback_x -= 5;
+            fallback_width += 10;
+            fallback_height += 1;
+        }
+    }
+    GpuFallback fallback(*fallback_view, fallback_x, fallback_y, fallback_width, fallback_height);
 
     int xstart = x;
     int ystart = y;
@@ -1427,4 +1526,35 @@ void Buffer_Frame_To_Page(int x,
         OldShapeJumpTable[blit_style & 0xF](
             blit_width, blit_height, dst, src, dst_pitch, src_pitch, ghost_lookup, ghost_table, fade_table, fade_count);
     }
+}
+
+void Buffer_Frame_To_Page(int x,
+                          int y,
+                          int width,
+                          int height,
+                          void* shape,
+                          GraphicViewPortClass& viewport,
+                          int flags,
+                          ...)
+{
+    va_list ap;
+    va_start(ap, flags);
+    Buffer_Frame_To_Page_Args(x, y, width, height, shape, viewport, flags, 0, ap);
+    va_end(ap);
+}
+
+void Buffer_Frame_Rotate_To_Page(int x,
+                                 int y,
+                                 int width,
+                                 int height,
+                                 void* shape,
+                                 GraphicViewPortClass& viewport,
+                                 int flags,
+                                 int rotation,
+                                 ...)
+{
+    va_list ap;
+    va_start(ap, rotation);
+    Buffer_Frame_To_Page_Args(x, y, width, height, shape, viewport, flags, rotation, ap);
+    va_end(ap);
 }

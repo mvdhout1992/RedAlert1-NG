@@ -39,6 +39,7 @@
 #include "gadget.h"
 #include "textbtn.h"
 #include "common/framelimit.h"
+#include "common/gpurender.h"
 
 #ifdef FIXIT_VERSION_3
 bool cancel_current_msgbox = false;
@@ -83,7 +84,7 @@ int WWMessageBox::Process(const char* msg, const char* b1txt, const char* b2txt,
     bool pressed = false;
     int curbutton = 0;
     TextButtonClass* buttons[3] = {nullptr};
-    void* back = nullptr;
+    SavedArea back;
     bool display = false; // display level
     int realval[5] = {0};
 
@@ -216,8 +217,7 @@ int WWMessageBox::Process(const char* msg, const char* b1txt, const char* b2txt,
     */
     Hide_Mouse();
     if (preserve) {
-        back = new char[width * height];
-        SeenBuff.To_Buffer(x, y, width, height, back, width * height);
+        back.Save(SeenBuff, x, y, width, height);
     }
     Dialog_Box(x, y, width, height);
     Draw_Caption(Caption, x, y, width);
@@ -438,12 +438,10 @@ int WWMessageBox::Process(const char* msg, const char* b1txt, const char* b2txt,
     if (preserve) {
         Hide_Mouse();
         if (SeenBuff.Lock()) {
-            Buffer_To_Page(x, y, width, height, back, &SeenBuff);
+            back.Restore(SeenBuff);
         }
         SeenBuff.Unlock();
 
-        delete[] static_cast<char*>(back);
-        back = NULL;
         Show_Mouse();
     }
     return (retval);

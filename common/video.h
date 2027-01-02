@@ -12,6 +12,7 @@ enum GBC_Enum
 };
 
 class VideoSurface;
+class GraphicBufferClass;
 
 class Video
 {
@@ -84,6 +85,13 @@ struct VideoLayerType
 
     Rect Area;                 // The part of the frame, in pixels of the frame.
     const unsigned char* Copy; // What was drawn there. The rows are as long as the area is wide.
+
+    /*
+    ** Optional GPU source for the SDL3 GPU renderer; ignored by the CPU renderers.
+    */
+    GraphicBufferClass* Page = nullptr;
+    int PageX = 0;
+    int PageY = 0;
 };
 
 bool Is_Video_Layer_Supported();

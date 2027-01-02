@@ -131,6 +131,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "common/gpurender.h"
 #include "common/settings.h"
 #include "spawner.h"
 #include "utracker.h"
@@ -4564,7 +4565,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
     {
         assert(IsActive);
 
-        if (rotation != DIR_N || scale != 0x0100) {
+        if (scale != 0x0100 || (rotation != DIR_N && !GpuRender_Active())) {
             Disable_Uncompressed_Shapes();
         }
 

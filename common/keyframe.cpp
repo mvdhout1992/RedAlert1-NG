@@ -39,6 +39,7 @@
 #include "xordelta.h"
 #include "memflag.h"
 #include "keyframe.h"
+#include "gpurender.h"
 #include "debugstring.h"
 #include "endianness.h"
 
@@ -135,6 +136,7 @@ void Reset_Theater_Shapes(void)
     TheaterShapeBufferPtr = TheaterShapeBufferStart;
     TotalTheaterShapes = 0;
     TheaterSlotsUsed = THEATER_SLOT_START;
+    GpuRender_ResetShapes(1);
 }
 
 void Reset_BigShapeBuffer(void)
@@ -147,6 +149,7 @@ void Reset_BigShapeBuffer(void)
     BigShapeBufferPtr = BigShapeBufferStart;
     TotalBigShapes = 0;
     TotalSlotsUsed = 0;
+    GpuRender_ResetShapes(0);
 }
 
 extern void Memory_Error_Handler();

@@ -1,5 +1,6 @@
 #include "drawmisc.h"
 #include "gbuffer.h"
+#include "gpurender.h"
 #include <string.h>
 
 #ifdef _WIN32
@@ -21,10 +22,6 @@ void (*Misc_Focus_Restore_Function)(void) = nullptr;
 
 void Fat_Put_Pixel(int x, int y, int value, int size, GraphicViewPortClass& gvp)
 {
-    char* buf;
-    int w;
-    int pitch;
-
     if (size == 0) {
         return;
     }
@@ -32,6 +29,17 @@ void Fat_Put_Pixel(int x, int y, int value, int size, GraphicViewPortClass& gvp)
     if ((unsigned)y >= (unsigned)gvp.Get_Height() || (unsigned)x >= (unsigned)gvp.Get_Width()) {
         return;
     }
+
+    if (GpuRender_Active()
+        && GpuRender_FillRect(gvp, x, y, x + size - 1, y + size - 1, static_cast<unsigned char>(value))) {
+        return;
+    }
+
+    GpuFallback fallback(gvp, x, y, size, size);
+
+    char* buf;
+    int w;
+    int pitch;
 
     buf = reinterpret_cast<char*>(x + (gvp.Get_Pitch() + gvp.Get_XAdd() + gvp.Get_Width()) * y + gvp.Get_Offset());
     w = size;

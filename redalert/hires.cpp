@@ -52,6 +52,7 @@ void CenteredScreenClass::Restore()
 */
 void Load_Centered_Title_Screen(const char* name, unsigned char* palette)
 {
+    Map.Hide_Zoom_Layer();
     HidPage.Clear();
     GraphicViewPortClass view(&HiddenPage, HIRES_ADJ_W, HIRES_ADJ_H, 320 * RESFACTOR, 200 * RESFACTOR);
     Load_Title_Screen(name, &view, palette);

@@ -11,6 +11,8 @@
 // with this program. If not, see https://github.com/electronicarts/CnC_Remastered_Collection
 #include "endianness.h"
 #include "graphicsviewport.h"
+#include "gpurender.h"
+#include "mixfile.h"
 #include <string.h>
 #include <stdint.h>
 
@@ -81,8 +83,32 @@ int IconHeight;
 int IconSize;
 int IconCount;
 
+void Reset_Stamp_Tileset(void const* start, size_t size)
+{
+    if (start == nullptr || size == 0 || LastIconset == nullptr) {
+        return;
+    }
+    uintptr_t rangeStart = reinterpret_cast<uintptr_t>(start);
+    uintptr_t rangeEnd = rangeStart + size;
+    uintptr_t tileset = reinterpret_cast<uintptr_t>(LastIconset);
+    if (tileset >= rangeStart && tileset < rangeEnd) {
+        LastIconset = nullptr;
+    }
+}
+
+static void Tile_Memory_Changed(void const* start, size_t size)
+{
+    GpuRender_ResetTileMemory(start, size);
+    Reset_Stamp_Tileset(start, size);
+}
+
 void Init_Stamps(const IconControlType* iconset)
 {
+    /*
+    ** No tile is cached before the first one is drawn, so this is early enough.
+    */
+    Mix_Data_Callback() = Tile_Memory_Changed;
+
     if (iconset && LastIconset != iconset) {
         IconCount = le16toh(iconset->Count);
         IconWidth = le16toh(iconset->Width);
@@ -124,6 +150,24 @@ void Buffer_Draw_Stamp(void* thisptr, void* icondata, int icon, int x, int y, co
         uint8_t* dst = x + y * fullpitch + reinterpret_cast<uint8_t*>(viewport.Get_Offset());
         int32_t blitpitch = fullpitch - IconWidth;
         const uint8_t* src = &StampPtr[IconSize * icon_index];
+
+        if (GpuRender_Active()
+            && GpuRender_DrawIndexed(viewport,
+                                     src,
+                                     IconWidth,
+                                     IconHeight,
+                                     0,
+                                     0,
+                                     x,
+                                     y,
+                                     IconWidth,
+                                     IconHeight,
+                                     remapper ? static_cast<const uint8_t*>(remapper) : nullptr,
+                                     TransFlagPtr[icon_index] != 0)) {
+            return;
+        }
+
+        GpuFallback fallback(viewport, x, y, IconWidth, IconHeight);
 
         if (remapper) {
             const uint8_t* remap = static_cast<const uint8_t*>(remapper);
@@ -192,7 +236,8 @@ void Buffer_Draw_Stamp_Clip(void const* thisptr,
     if (icon_index < IconCount) {
         int blit_height = IconHeight;
         int blit_width = IconWidth;
-        const uint8_t* src = &StampPtr[IconSize * icon_index];
+        const uint8_t* base = &StampPtr[IconSize * icon_index];
+        const uint8_t* src = base;
         int width = left + right;
         int xstart = left + x;
         int height = top + bottom;
@@ -221,6 +266,26 @@ void Buffer_Draw_Stamp_Clip(void const* thisptr,
             if (blit_height + ystart > height) {
                 blit_height = height - ystart;
             }
+
+            if (GpuRender_Active()) {
+                int offset = static_cast<int>(src - base);
+                if (GpuRender_DrawIndexed(const_cast<GraphicViewPortClass&>(viewport),
+                                          base,
+                                          IconWidth,
+                                          IconHeight,
+                                          offset % IconWidth,
+                                          offset / IconWidth,
+                                          xstart,
+                                          ystart,
+                                          blit_width,
+                                          blit_height,
+                                          remapper ? static_cast<const uint8_t*>(remapper) : nullptr,
+                                          TransFlagPtr[icon_index] != 0)) {
+                    return;
+                }
+            }
+
+            GpuFallback fallback(const_cast<GraphicViewPortClass&>(viewport), xstart, ystart, blit_width, blit_height);
 
             int full_pitch = viewport.Get_Pitch() + viewport.Get_XAdd() + viewport.Get_Width();
             uint8_t* dst = xstart + ystart * full_pitch + reinterpret_cast<uint8_t*>(viewport.Get_Offset());

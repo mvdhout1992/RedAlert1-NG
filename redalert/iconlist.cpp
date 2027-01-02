@@ -32,6 +32,7 @@
 
 #include "iconlist.h"
 #include "dibapi.h"
+#include "common/gpurender.h"
 
 int Format_Window_String_New(const char* string,
                              int maxlinelen,
@@ -921,6 +922,7 @@ void CC_Draw_DIB(const char* pDIB, int xDest, int yDest, int iWidth, WindowNumbe
                                          WindowList[window][WINDOWWIDTH],
                                          WindowList[window][WINDOWHEIGHT]);
         if (draw_window.Lock()) {
+            GpuRender_SyncToCPU(draw_window, xDest, yDest, iWidth, iHeight);
             int iDestPitch = draw_window.Get_Pitch()
                              + draw_window.Get_Width(); //	Meaning of "Pitch" in this class seems to mean the eol skip.
             char* pLineDest = (char*)draw_window.Get_Offset() + xDest + (yDest + iHeight - 1) * iDestPitch;
@@ -935,6 +937,7 @@ void CC_Draw_DIB(const char* pDIB, int xDest, int yDest, int iWidth, WindowNumbe
                 pLineDest -= iDestPitch;
                 pLineSrc += iSrcPitch;
             }
+            GpuRender_SyncFromCPU(draw_window, xDest, yDest, iWidth, iHeight);
             draw_window.Unlock();
         }
     }

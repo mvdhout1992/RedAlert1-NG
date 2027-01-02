@@ -67,6 +67,7 @@
 #include "iff.h"
 #include "lcw.h"
 #include "xordelta.h"
+#include "gpurender.h"
 #include "endianness.h"
 #include <string.h>
 
@@ -515,6 +516,7 @@ bool Animate_Frame(void* handle,
         frame_buffer = (char*)view.Get_Offset();
         frame_buffer += (y_pixel * dest_width) + x_pixel;
         direct_to_dest = true;
+        GpuRender_SyncToCPU(view, x_pixel, y_pixel, sys_header->pixel_width, sys_header->pixel_height);
     }
     //
     // If current_frame is equal to total_frames, then no animations have taken place
@@ -625,6 +627,7 @@ bool Animate_Frame(void* handle,
 
     // If we did this all in a hidden buffer, then copy it to the desired page or viewport.
     if (sys_header->flags & WSA_TARGET_IN_BUFFER) {
+        // The frame was drawn to its own buffer and copied through Buffer_To_Page.
 #if true
 
         Buffer_To_Page(x_pixel, y_pixel, sys_header->pixel_width, sys_header->pixel_height, frame_buffer, view);
@@ -644,6 +647,8 @@ bool Animate_Frame(void* handle,
                                     magic_cols,
                                     magic);
 #endif
+    } else if (direct_to_dest) {
+        GpuRender_SyncFromCPU(view, x_pixel, y_pixel, sys_header->pixel_width, sys_header->pixel_height);
     }
 
     view.Unlock();

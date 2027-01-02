@@ -185,7 +185,7 @@ void StaticButtonClass::Set_Text(char const* text, bool resize)
         // Fancy_Text_Print(TXT_NONE, 0, 0, TBLACK, TBLACK, PrintFlags);
         Width = String_Pixel_Width(String);
         Height = FontHeight + FontYSpacing;
-        Background = Buffer();
+        Background.reset();
     }
 }
 
@@ -211,18 +211,16 @@ void StaticButtonClass::Draw_Background(void)
     **	If the background hasn't been recorded from the buffer, then
     **	allocate and record the background image now.
     */
-    if (Background.Get_Buffer() == NULL && Width > 0 && Height > 0) {
-        new (&Background) Buffer(Width * Height);
-        if (Background.Get_Buffer() != NULL) {
-            LogicPage->To_Buffer(X, Y, Width, Height, Background, Background.Get_Size());
-        }
+    if (Background == nullptr && Width > 0 && Height > 0) {
+        Background.reset(new SavedArea);
+        Background->Save(*LogicPage, X, Y, Width, Height);
     }
 
     /*
     **	If there is a background image present, then restore it to the buffer now.
     */
-    if (Background.Get_Buffer() != NULL && LogicPage->Lock()) {
-        Buffer_To_Page(X, Y, Width, Height, Background, *LogicPage);
+    if (Background != nullptr && Background->Is_Saved() && LogicPage->Lock()) {
+        Background->Restore(*LogicPage);
         LogicPage->Unlock();
     }
 }

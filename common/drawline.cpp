@@ -11,6 +11,7 @@
 // with this program. If not, see https://github.com/electronicarts/CnC_Remastered_Collection
 #include "drawline.h"
 #include "graphicsviewport.h"
+#include "gpurender.h"
 #include <string.h>
 
 // Clipping functions for line drawing.
@@ -64,6 +65,13 @@ static void Line_Clip_Right(GraphicViewPortClass& view, int& x1, int& y1, int x2
 void Buffer_Draw_Line(void* this_object, int sx, int sy, int dx, int dy, unsigned char color)
 {
     GraphicViewPortClass& vp = *static_cast<GraphicViewPortClass*>(this_object);
+
+    if (GpuRender_Active() && GpuRender_DrawLine(vp, sx, sy, dx, dy, color)) {
+        return;
+    }
+
+    GpuFallback fallback(vp, 0, 0, vp.Get_Width(), vp.Get_Height());
+
     uint8_t* screen = reinterpret_cast<uint8_t*>(vp.Get_Offset());
     int increment = 1;
 

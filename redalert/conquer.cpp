@@ -64,6 +64,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "common/gpurender.h"
 #include "hotkeys.h"
 #ifndef REMASTER_BUILD
 #include "planning.h"
@@ -2340,6 +2341,7 @@ bool Main_Loop()
 
             if (_array[_sequence] != NULL) {
                 SeenBuff.Blit(temp_page);
+                GpuRender_SyncToCPU(&temp_page);
                 memmove(_array[_sequence], temp_page.Get_Buffer(), size);
             }
             _sequence++;
@@ -2353,6 +2355,7 @@ bool Main_Loop()
 
             for (int index = 0; index < _sequence; index++) {
                 memmove(temp_page.Get_Buffer(), _array[index], size);
+                GpuRender_SyncFromCPU(&temp_page);
                 sprintf(filename, "cap%04d.pcx", index);
                 file.Set_Name(filename);
 
@@ -2729,6 +2732,7 @@ void Play_Movie(char const* name, ThemeType theme, bool clrscrn, bool immediate)
 #endif
                 // Set_Palette(BlackPalette);
                 SysMemPage.Clear();
+                GpuRender_SyncToCPU(&SysMemPage);
                 InMovie = true;
                 VQA_Play(vqa, VQAMODE_RUN);
                 VQA_Close(vqa);
@@ -3201,25 +3205,28 @@ void CC_Draw_Shape(void const* shapefile,
             unsigned char* buffer = (unsigned char*)shape_pointer; // Get_Shape_Header_Data((void*)shape_pointer);
 
             UseOldShapeDraw = false;
+            bool rotate_on_gpu = GpuRender_Active() && rotation != DIR_N;
             /*
             **	Rotation handler.
             */
             if (rotation != DIR_N) {
-
-                /*
-                ** Get the raw shape data without the new header and flag to use the old shape drawing
-                */
                 UseOldShapeDraw = true;
-                buffer = (unsigned char*)Get_Shape_Header_Data((void*)shape_pointer);
-                BitmapClass bm(width, height, buffer);
-                width *= 2;
-                height *= 2;
-                memset(_xbuffer, '\0', SHAPE_BUFFER_SIZE);
-                GraphicBufferClass gb(width, height, _xbuffer);
-                TPoint2D pt(width / 2, height / 2);
+                if (!rotate_on_gpu) {
 
-                gb.Scale_Rotate(bm, pt, 0x0100, (256 - (rotation - 64)));
-                buffer = _xbuffer;
+                    /*
+                    ** Get the raw shape data without the new header and flag to use the old shape drawing
+                    */
+                    buffer = (unsigned char*)Get_Shape_Header_Data((void*)shape_pointer);
+                    BitmapClass bm(width, height, buffer);
+                    width *= 2;
+                    height *= 2;
+                    memset(_xbuffer, '\0', SHAPE_BUFFER_SIZE);
+                    GraphicBufferClass gb(width, height, _xbuffer);
+                    TPoint2D pt(width / 2, height / 2);
+
+                    gb.Scale_Rotate(bm, pt, 0x0100, (256 - (rotation - 64)));
+                    buffer = _xbuffer;
+                }
             }
 
             /*
@@ -3238,29 +3245,56 @@ void CC_Draw_Shape(void const* shapefile,
             }
 
             if (draw_window.Lock()) {
+                int draw_rotation = rotate_on_gpu ? (int)rotation : 0;
+                void* draw_shape = rotate_on_gpu ? (void*)shape_pointer : (void*)buffer;
                 if ((flags & (SHAPE_GHOST | SHAPE_FADING)) == (SHAPE_GHOST | SHAPE_FADING)) {
-                    Buffer_Frame_To_Page(x,
-                                         y,
-                                         width,
-                                         height,
-                                         buffer,
-                                         draw_window,
-                                         flags | SHAPE_TRANS,
-                                         ghostdata,
-                                         fadingdata,
-                                         1,
-                                         predoffset);
+                    Buffer_Frame_Rotate_To_Page(x,
+                                                y,
+                                                width,
+                                                height,
+                                                draw_shape,
+                                                draw_window,
+                                                flags | SHAPE_TRANS,
+                                                draw_rotation,
+                                                ghostdata,
+                                                fadingdata,
+                                                1,
+                                                predoffset);
                 } else {
                     if (flags & SHAPE_FADING) {
-                        Buffer_Frame_To_Page(
-                            x, y, width, height, buffer, draw_window, flags | SHAPE_TRANS, fadingdata, 1, predoffset);
+                        Buffer_Frame_Rotate_To_Page(x,
+                                                    y,
+                                                    width,
+                                                    height,
+                                                    draw_shape,
+                                                    draw_window,
+                                                    flags | SHAPE_TRANS,
+                                                    draw_rotation,
+                                                    fadingdata,
+                                                    1,
+                                                    predoffset);
                     } else {
                         if (flags & SHAPE_PREDATOR) {
-                            Buffer_Frame_To_Page(
-                                x, y, width, height, buffer, draw_window, flags | SHAPE_TRANS, predoffset);
+                            Buffer_Frame_Rotate_To_Page(x,
+                                                        y,
+                                                        width,
+                                                        height,
+                                                        draw_shape,
+                                                        draw_window,
+                                                        flags | SHAPE_TRANS,
+                                                        draw_rotation,
+                                                        predoffset);
                         } else {
-                            Buffer_Frame_To_Page(
-                                x, y, width, height, buffer, draw_window, flags | SHAPE_TRANS, ghostdata, predoffset);
+                            Buffer_Frame_Rotate_To_Page(x,
+                                                        y,
+                                                        width,
+                                                        height,
+                                                        draw_shape,
+                                                        draw_window,
+                                                        flags | SHAPE_TRANS,
+                                                        draw_rotation,
+                                                        ghostdata,
+                                                        predoffset);
                         }
                     }
                 }
@@ -3461,11 +3495,14 @@ int VQ_Call_Back(unsigned char*, int)
     Check_VQ_Palette_Set();
 #ifdef MOVIE640
     if (IsVQ640) {
+        GpuRender_SyncFromCPU(&VQ640);
         VQ640.Blit(SeenBuff, HIRES_ADJ_W, HIRES_ADJ_H);
     } else {
+        GpuRender_SyncFromCPU(&SysMemPage);
         Interpolate_2X_Scale_Centered(&SysMemPage, Settings.Video.InterpolationMode);
     }
 #else
+    GpuRender_SyncFromCPU(&SysMemPage);
     Interpolate_2X_Scale_Centered(&SysMemPage, Settings.Video.InterpolationMode);
 #endif
     Frame_Limiter();

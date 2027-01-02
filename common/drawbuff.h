@@ -16,6 +16,8 @@
 #ifndef DRAWBUFF_H
 #define DRAWBUFF_H
 
+#include <stddef.h>
+
 class GraphicViewPortClass;
 class GraphicBufferClass;
 /*=========================================================================*/
@@ -67,6 +69,12 @@ void Buffer_Draw_Stamp_Clip(void const* thisptr,
                             int,
                             int,
                             int);
+
+/*
+** Forgets the cached tileset header when its memory overlaps the given range,
+** so the next stamp draw reads the header again.
+*/
+void Reset_Stamp_Tileset(void const* start, size_t size);
 
 extern GraphicViewPortClass* LogicPage;
 extern bool AllowHardwareBlitFills;
