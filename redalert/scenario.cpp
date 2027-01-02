@@ -59,6 +59,11 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "mapresize.h"
+#include "taction.h"
+#include <stdlib.h>
+#include <stdio.h>
+#include <assert.h>
 #include "diaglog.h"
 #include <string>
 #include "hotkeys.h"
@@ -322,6 +327,52 @@ bool ScenarioClass::Set_Global_To(int global, bool value)
  * HISTORY:                                                                                    *
  *   07/04/1995 JLB : Created.                                                                 *
  *=============================================================================================*/
+
+#ifdef _DEBUG
+static void P058_Test_Resize_After_Init(void)
+{
+    const char* spec = getenv("P058_RESIZE_TEST");
+    if (!spec || !*spec) return;
+    /* Debug hook is isolated from network sessions; offline single-player/skirmish only. */
+    if (Session.Type != GAME_NORMAL && Session.Type != GAME_SKIRMISH) return;
+    const char* logpath = getenv("P058_RESIZE_LOG");
+    const char* mode = Session.Play ? "playback" : (Session.Record ? "record" : "offline");
+    /* Simulate an opt-in map so the production action 46 validation path runs. */
+    Rule.MapPorts.ResizePlayableMap = true;
+    const char* cursor = spec;
+    bool ok = true;
+    int step = 0;
+    while (ok && *cursor) {
+        char* end = NULL;
+        long requested = strtol(cursor, &end, 10);
+        bool valid = end != cursor && requested >= 0 && requested <= 0x7FFFFFFFL
+            && (*end == ',' || *end == '\0')
+            && !(*end == ',' && end[1] == '\0') && step < 8;
+        int bx = Map.MapCellX, by = Map.MapCellY, bw = Map.MapCellWidth, bh = Map.MapCellHeight;
+        bool applied = valid && TAction_Map_Resize_Player_View((int)requested);
+        int ax = Map.MapCellX, ay = Map.MapCellY, aw = Map.MapCellWidth, ah = Map.MapCellHeight;
+        bool pass = valid && applied && (ax != bx || ay != by || aw != bw || ah != bh);
+        if (logpath && *logpath) {
+            FILE* f = fopen(logpath, "a");
+            if (f) {
+                fprintf(f, "P058 action46 %s mode=%s record=%d play=%d step=%d before=%d,%d %dx%d after=%d,%d %dx%d requested=%ld\n",
+                    pass ? "PASS" : "FAIL", mode, Session.Record ? 1 : 0, Session.Play ? 1 : 0,
+                    step, bx, by, bw, bh, ax, ay, aw, ah, requested);
+                fclose(f);
+            }
+        }
+        if (!pass) {
+            fprintf(stderr, "P058 action46 resize test FAILED mode=%s step=%d requested=%ld\n", mode, step, requested);
+            ok = false;
+            break;
+        }
+        ++step;
+        cursor = (*end == ',') ? end + 1 : end;
+    }
+    assert(ok && step > 0);
+}
+#endif
+
 bool Start_Scenario(char* name, bool briefing)
 {
     Map.Hide_Zoom_Layer();
@@ -431,6 +482,9 @@ bool Start_Scenario(char* name, bool briefing)
     */
     Options.Set();
 
+#ifdef _DEBUG
+    P058_Test_Resize_After_Init();
+#endif
     return (true);
 }
 

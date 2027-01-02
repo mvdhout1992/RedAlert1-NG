@@ -195,4 +195,7 @@ struct TActionClass
     bool operator()(HousesType house, ObjectClass* object, int id, CELL cell);
 };
 
+/* Shared action 46 map resize; false when disabled or the packed value is invalid. */
+bool TAction_Map_Resize_Player_View(int value);
+
 #endif

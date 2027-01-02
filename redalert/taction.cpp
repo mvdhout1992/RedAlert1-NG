@@ -449,6 +449,29 @@ static void TAction_Capture_Attached(TriggerClass* trig, HouseClass* hptr)
     }
 }
 
+/*
+** Shared action 46 implementation. Used by the production trigger action and by
+** the debug-only P058 resize test hook so resize logic exists in one place.
+*/
+bool TAction_Map_Resize_Player_View(int value)
+{
+    MapResizeRect rect;
+    if (!MapResize_Decode(value, Rule.MapPorts.ResizePlayableMap, MAP_CELL_W, MAP_CELL_H, rect)) {
+        return (false);
+    }
+    Map.Set_Map_Dimensions(rect.X, rect.Y, rect.Width, rect.Height);
+    MapResize_NotifyResize();
+    for (int y = rect.Y; y < rect.Y + rect.Height; y++) {
+        for (int x = rect.X; x < rect.X + rect.Width; x++) {
+            Map[XY_Cell(x, y)].Recalc_Attributes();
+        }
+    }
+    Map.Zone_Reset(MZONEF_ALL);
+    Map.Clamp_Tactical_Position();
+    Map.Flag_To_Redraw(true);
+    return (true);
+}
+
 bool TActionClass::operator()(HousesType house, ObjectClass* object, int id, CELL cell)
 {
     /*
@@ -950,21 +973,7 @@ bool TActionClass::operator()(HousesType house, ObjectClass* object, int id, CEL
         break;
 
     case TACTION_MAP_RESIZE_PLAYER_VIEW:
-        {
-            MapResizeRect rect;
-            if (MapResize_Decode(Data.Value, Rule.MapPorts.ResizePlayableMap, MAP_CELL_W, MAP_CELL_H, rect)) {
-                Map.Set_Map_Dimensions(rect.X, rect.Y, rect.Width, rect.Height);
-                MapResize_NotifyResize();
-                for (int y = rect.Y; y < rect.Y + rect.Height; y++) {
-                    for (int x = rect.X; x < rect.X + rect.Width; x++) {
-                        Map[XY_Cell(x, y)].Recalc_Attributes();
-                    }
-                }
-                Map.Zone_Reset(MZONEF_ALL);
-                Map.Clamp_Tactical_Position();
-                Map.Flag_To_Redraw(true);
-            }
-        }
+        TAction_Map_Resize_Player_View(Data.Value);
         break;
 
     case TACTION_MAP_SET_VIEWPORT:
