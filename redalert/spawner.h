@@ -166,6 +166,11 @@ public:
     */
     void Apply_South_Advantage_Fix(void);
 
+    /*
+    ** Returns 1 for True Gray, 2 for Dirty Green and 0 for the normal remap.
+    */
+    int Extra_Color_House(int house_id, int true_gray_fallback, int dirty_green_fallback) const;
+
     bool IsRequested; // Was -SPAWN given?
     bool IsActive;    // Are the settings of the spawner in use?
     bool IsHost;      // Is this player the host of the game?
@@ -213,6 +218,8 @@ private:
     HouseSettings Houses[MAX_PLAYERS];
     int HumanCount;       // Number of human players at the start, including spectators.
     int HouseCount;       // Number of human and computer players at the start.
+    int TrueGrayHouse;   // House ID from spawn.ini, or -1 for off.
+    int DirtyGreenHouse; // House ID from spawn.ini, or -1 for off.
     bool IsStarted;       // Has the match been started already?
     bool IsSinglePlayer;  // Is this a mission instead of a multiplayer game?
     bool HasPresetAllies; // Are there alliances from the start?

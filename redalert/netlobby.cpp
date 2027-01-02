@@ -155,7 +155,8 @@ char const* Lobby_Extension_Waiting_For()
             continue;
         }
         LobbyHelloType const* hello = Find_Hello(slot.Name);
-        if (hello == NULL || (hello->Features & LOBBY_FEATURE_AI_DIFFICULTY) == 0
+        unsigned const required = Lobby.Required_Features();
+        if (hello == NULL || (hello->Features & required) != required
             || hello->AppliedRevision != Lobby.Get_Revision()) {
             return slot.Name;
         }
@@ -264,6 +265,14 @@ void Update_Hosted_Lobby()
     settings.AIDifficulty = Rule.NetworkPorts.MPDefaultAIDifficulty >= 0
                                 ? Bound(Rule.NetworkPorts.MPDefaultAIDifficulty, 0, 2)
                                 : 2;
+    settings.TrueGrayHouse = Rule.NetworkPorts.MPDefaultTrueGrayHouse >= 0
+                                     && Rule.NetworkPorts.MPDefaultTrueGrayHouse < LOBBY_SLOTS
+                                 ? Rule.NetworkPorts.MPDefaultTrueGrayHouse
+                                 : -1;
+    settings.DirtyGreenHouse = Rule.NetworkPorts.MPDefaultDirtyGreenHouse >= 0
+                                       && Rule.NetworkPorts.MPDefaultDirtyGreenHouse < LOBBY_SLOTS
+                                   ? Rule.NetworkPorts.MPDefaultDirtyGreenHouse
+                                   : -1;
     settings.GameSpeed = Bound((int)Options.GameSpeed, 0, OptionsClass::MAX_SPEED_SETTING - 1);
     Lobby.Set_Settings(settings);
 }
@@ -308,7 +317,8 @@ void Send_Lobby()
             continue;
         }
         LobbyHelloType const* hello = Find_Hello(slot.Name);
-        if (hello == NULL || (hello->Features & LOBBY_FEATURE_AI_DIFFICULTY) == 0
+        unsigned const required = Lobby.Required_Features();
+        if (hello == NULL || (hello->Features & required) != required
             || hello->AppliedRevision == Lobby.Get_Revision()) {
             continue;
         }
@@ -326,8 +336,8 @@ void Send_Lobby()
         memset(&packet, 0, sizeof(packet));
         packet.Command = NET_LOBBY_EXTENSION;
         strcpy(packet.Name, Session.Handle);
-        Lobby.Write_Extension(packet.LobbyData);
-        Ipx.Send_Global_Message(&packet, Length_Of(LOBBY_EXTENSION_SIZE), 0, &player->Address);
+        int const extension_size = Lobby.Write_Extension(packet.LobbyData);
+        Ipx.Send_Global_Message(&packet, Length_Of(extension_size), 0, &player->Address);
     }
 }
 

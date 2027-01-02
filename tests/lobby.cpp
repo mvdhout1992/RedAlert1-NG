@@ -326,7 +326,13 @@ static void Test_Spawn_Settings()
     CHECK(lobby.House_Order(order) == 6);
     CHECK(order[0] == 1 && order[1] == 0 && order[2] == 2 && order[3] == 3 && order[4] == 4 && order[5] == 5);
 
+    LobbySettings colored = Make_Settings();
+    colored.TrueGrayHouse = 0;
+    colored.DirtyGreenHouse = 3;
+    lobby.Set_Settings(colored);
     std::string text = lobby.Spawn_Settings("Low", "OTHER.INI");
+    CHECK(Value(text, "Settings", "TrueGrayHouse") == "13");
+    CHECK(Value(text, "Settings", "DirtyGreenHouse") == "15");
     CHECK(Value(text, "Settings", "Lobby") == "Yes");
     CHECK(Value(text, "Settings", "Scenario") == "OTHER.INI");
     CHECK(Value(text, "Settings", "Name") == "Low");
@@ -345,6 +351,8 @@ static void Test_Spawn_Settings()
     CHECK(Value(text, "HouseHandicaps", "Multi5") == "1");
     CHECK(Value(text, "HouseHandicaps", "Multi6") == "0");
     CHECK(text.find("_Alliances") == std::string::npos);
+    lobby.Set_Settings(Make_Settings());
+    CHECK(Value(lobby.Spawn_Settings("Low", "OTHER.INI"), "Settings", "TrueGrayHouse") == "");
 
     /*
     ** The rows and the houses have another order: Host is Multi2 and Low is Multi1.
@@ -486,6 +494,9 @@ static void Test_Extension()
     */
     LobbyClass host;
     host.Host_Game("Host", 2, 5, LOBBY_SLOTS);
+    host.Add_Player("Guest1", 0, 1);
+    host.Add_Player("Guest2", 0, 0);
+    host.Add_Player("Guest3", 0, 3);
     LobbySettings settings = Make_Settings();
     settings.AIDifficulty = 0;
     host.Set_Settings(settings);
@@ -504,7 +515,8 @@ static void Test_Extension()
 
     unsigned char extension[LOBBY_EXTENSION_SIZE];
     unsigned char state[LOBBY_STATE_SIZE];
-    host.Write_Extension(extension);
+    int const extension_length = host.Write_Extension(extension);
+    CHECK(extension_length == LOBBY_EXTENSION_BASE_SIZE);
     host.Write_State(state);
 
     /*
@@ -516,12 +528,12 @@ static void Test_Extension()
     CHECK(!guest.Has_Extension());
     CHECK(guest.Get_Applied_Extension() != revision);
 
-    unsigned char truncated[LOBBY_EXTENSION_SIZE - 1];
+    unsigned char truncated[LOBBY_EXTENSION_BASE_SIZE - 1];
     memcpy(truncated, extension, sizeof(truncated));
     CHECK(!guest.Apply_Extension(truncated, sizeof(truncated)));
     CHECK(guest.Settings().AIDifficulty == 2);
 
-    CHECK(guest.Apply_Extension(extension, sizeof(extension)));
+    CHECK(guest.Apply_Extension(extension, extension_length));
     CHECK(guest.Settings().AIDifficulty == 0);
     CHECK(guest.Has_Extension());
     CHECK(guest.Get_Applied_Extension() == revision);
@@ -547,13 +559,13 @@ static void Test_Extension()
     settings.AIDifficulty = 1;
     second.Set_Settings(settings);
     unsigned char old_extension[LOBBY_EXTENSION_SIZE];
-    second.Write_Extension(old_extension);
+    int const old_length = second.Write_Extension(old_extension);
     unsigned char old_state[LOBBY_STATE_SIZE];
     second.Write_State(old_state);
 
     LobbyClass stale;
     CHECK(stale.Read_State(old_state, sizeof(old_state)) == LobbyClass::READ_OK);
-    CHECK(stale.Apply_Extension(old_extension, sizeof(old_extension)));
+    CHECK(stale.Apply_Extension(old_extension, old_length));
     CHECK(stale.Settings().AIDifficulty == 1);
 
     settings.Credits += 50;
@@ -563,7 +575,7 @@ static void Test_Extension()
     CHECK(stale.Read_State(state, sizeof(state)) == LobbyClass::READ_OK);
     CHECK(stale.Settings().AIDifficulty == 2);
     CHECK(!stale.Has_Extension());
-    CHECK(!stale.Apply_Extension(old_extension, sizeof(old_extension)));
+    CHECK(!stale.Apply_Extension(old_extension, old_length));
     CHECK(stale.Get_Applied_Extension() != stale.Get_Revision());
 
     /*
@@ -581,6 +593,67 @@ static void Test_Extension()
     CHECK(!read.Read(hello_data, sizeof(hello_data) - 1));
     hello_data[0] ^= 0xFF;
     CHECK(!read.Read(hello_data, sizeof(hello_data)));
+
+    /*
+    ** Independent TrueGrayHouse and DirtyGreenHouse assignments travel in the extension,
+    ** are validated, keep the revision gate and leave the classic state bytes unchanged.
+    */
+    LobbySettings colored = Make_Settings();
+    colored.TrueGrayHouse = 1;
+    colored.DirtyGreenHouse = 3;
+    host.Set_Settings(colored);
+    CHECK(host.Has_Extra_Colors());
+    CHECK(host.Has_Extension());
+    CHECK(host.Required_Features() == (LOBBY_FEATURE_AI_DIFFICULTY | LOBBY_FEATURE_EXTRA_COLORS));
+    unsigned char colored_extension[LOBBY_EXTENSION_SIZE];
+    unsigned char colored_state[LOBBY_STATE_SIZE];
+    int const colored_length = host.Write_Extension(colored_extension);
+    CHECK(colored_length == LOBBY_EXTENSION_SIZE);
+    host.Write_State(colored_state);
+    /*
+    ** Set_Settings bumps the revision, so compare against a classic lobby at the same
+    ** revision: the classic state bytes do not carry the extra colors.
+    */
+    LobbyClass plain_colors;
+    CHECK(plain_colors.Read_State(colored_state, sizeof(colored_state)) == LobbyClass::READ_OK);
+    unsigned char plain_state[LOBBY_STATE_SIZE];
+    plain_colors.Write_State(plain_state);
+    CHECK(memcmp(colored_state, plain_state, sizeof(colored_state)) == 0);
+
+    LobbyClass colored_guest;
+    CHECK(colored_guest.Read_State(colored_state, sizeof(colored_state)) == LobbyClass::READ_OK);
+    CHECK(colored_guest.Settings().TrueGrayHouse == -1);
+    CHECK(colored_guest.Settings().DirtyGreenHouse == -1);
+    CHECK(colored_guest.Apply_Extension(colored_extension, colored_length));
+    CHECK(colored_guest.Settings().TrueGrayHouse == 1);
+    CHECK(colored_guest.Settings().DirtyGreenHouse == 3);
+    CHECK(colored_guest.Get_Applied_Extension() == host.Get_Revision());
+    CHECK(colored_guest.Spawn_Settings("Host", "A.INI") == host.Spawn_Settings("Host", "A.INI"));
+    CHECK(colored_guest.Spawn_Settings("Host", "A.INI").find("TrueGrayHouse=") != std::string::npos);
+    CHECK(colored_guest.Spawn_Settings("Host", "A.INI").find("DirtyGreenHouse=") != std::string::npos);
+
+    /*
+    ** A slot out of range is turned off, and a damaged extra value is rejected.
+    */
+    LobbySettings invalid = Make_Settings();
+    invalid.TrueGrayHouse = LOBBY_SLOTS;
+    invalid.DirtyGreenHouse = -2;
+    host.Set_Settings(invalid);
+    CHECK(host.Settings().TrueGrayHouse == -1);
+    CHECK(host.Settings().DirtyGreenHouse == -1);
+    invalid.TrueGrayHouse = 2;
+    invalid.DirtyGreenHouse = -1;
+    host.Set_Settings(invalid);
+    unsigned char one_state[LOBBY_STATE_SIZE];
+    host.Write_State(one_state);
+    int const one_length = host.Write_Extension(colored_extension);
+    CHECK(one_length == LOBBY_EXTENSION_SIZE);
+    LobbyClass damaged;
+    CHECK(damaged.Read_State(one_state, sizeof(one_state)) == LobbyClass::READ_OK);
+    colored_extension[12] = 16;
+    CHECK(!damaged.Apply_Extension(colored_extension, one_length));
+    CHECK(damaged.Settings().TrueGrayHouse == -1);
+    CHECK(!damaged.Has_Extension());
 }
 
 int main()

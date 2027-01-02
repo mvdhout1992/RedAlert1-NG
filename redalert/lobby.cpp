@@ -131,6 +131,8 @@ LobbySettings::LobbySettings()
     , UnitCount(0)
     , GameSpeed(0)
     , AIDifficulty(2)
+    , TrueGrayHouse(-1)
+    , DirtyGreenHouse(-1)
 {
     memset(Description, 0, sizeof(Description));
     memset(Filename, 0, sizeof(Filename));
@@ -254,7 +256,8 @@ static void Read_Settings(LobbyReader& reader, LobbySettings& settings)
 
 static bool Are_Same(LobbySettings const& a, LobbySettings const& b)
 {
-    if (a.AIDifficulty != b.AIDifficulty) {
+    if (a.AIDifficulty != b.AIDifficulty || a.TrueGrayHouse != b.TrueGrayHouse
+        || a.DirtyGreenHouse != b.DirtyGreenHouse) {
         return false;
     }
     unsigned char data[2][LOBBY_STATE_SIZE];
@@ -309,10 +312,17 @@ void LobbyClass::Host_Game(char const* name, int country, int color, int max_pla
 
 void LobbyClass::Set_Settings(LobbySettings const& settings)
 {
-    if (Are_Same(settings, Current)) {
+    LobbySettings value = settings;
+    if (!Is_In_Range(value.TrueGrayHouse, -1, LOBBY_SLOTS - 1)) {
+        value.TrueGrayHouse = -1;
+    }
+    if (!Is_In_Range(value.DirtyGreenHouse, -1, LOBBY_SLOTS - 1)) {
+        value.DirtyGreenHouse = -1;
+    }
+    if (Are_Same(value, Current)) {
         return;
     }
-    Current = settings;
+    Current = value;
 
     for (int i = 0; i < LOBBY_SLOTS; i++) {
         if (i != 0) {
@@ -559,21 +569,27 @@ LobbyClass::ReadResult LobbyClass::Read_State(unsigned char const* data, int siz
     return READ_OK;
 }
 
-void LobbyClass::Write_Extension(unsigned char* data) const
+int LobbyClass::Write_Extension(unsigned char* data) const
 {
     LobbyWriter writer(data);
+    unsigned const extra = Has_Extra_Colors() ? LOBBY_FEATURE_EXTRA_COLORS : 0;
     writer.Number(LOBBY_EXTENSION_MAGIC, 4);
     writer.Number(LOBBY_EXTENSION_VERSION, 1);
-    writer.Number(LOBBY_FEATURE_AI_DIFFICULTY, 1);
+    writer.Number(LOBBY_FEATURE_AI_DIFFICULTY | extra, 1);
     writer.Number(Current.AIDifficulty, 1);
     writer.Number(0, 1);
     writer.Number(Revision, 4);
-    assert(writer.Size() == LOBBY_EXTENSION_SIZE);
+    if (extra != 0) {
+        writer.Number((uint32_t)Current.TrueGrayHouse, 1);
+        writer.Number((uint32_t)Current.DirtyGreenHouse, 1);
+    }
+    assert(writer.Size() == (extra != 0 ? LOBBY_EXTENSION_SIZE : LOBBY_EXTENSION_BASE_SIZE));
+    return writer.Size();
 }
 
 bool LobbyClass::Apply_Extension(unsigned char const* data, int size)
 {
-    if (size != LOBBY_EXTENSION_SIZE) {
+    if (size != LOBBY_EXTENSION_BASE_SIZE && size != LOBBY_EXTENSION_SIZE) {
         return false;
     }
     LobbyReader reader(data);
@@ -583,12 +599,25 @@ bool LobbyClass::Apply_Extension(unsigned char const* data, int size)
     int const difficulty = reader.Signed();
     unsigned const reserved = reader.Number(1);
     uint32_t const revision = reader.Number(4);
+    bool const extra = size == LOBBY_EXTENSION_SIZE;
     if (magic != LOBBY_EXTENSION_MAGIC || version != LOBBY_EXTENSION_VERSION
         || (flags & LOBBY_FEATURE_AI_DIFFICULTY) == 0 || (flags & ~(unsigned)LOBBY_FEATURES_KNOWN) != 0
+        || ((flags & LOBBY_FEATURE_EXTRA_COLORS) != 0) != extra
         || !Is_In_Range(difficulty, 0, 2) || reserved != 0 || revision != Revision) {
         return false;
     }
+    int true_gray = -1;
+    int dirty_green = -1;
+    if (extra) {
+        true_gray = reader.Signed();
+        dirty_green = reader.Signed();
+        if (!Is_In_Range(true_gray, -1, LOBBY_SLOTS - 1) || !Is_In_Range(dirty_green, -1, LOBBY_SLOTS - 1)) {
+            return false;
+        }
+    }
     Current.AIDifficulty = difficulty;
+    Current.TrueGrayHouse = true_gray;
+    Current.DirtyGreenHouse = dirty_green;
     AppliedExtension = Revision;
     Extended = true;
     return true;
@@ -816,6 +845,25 @@ std::string LobbyClass::Spawn_Settings(char const* name, char const* filename, i
     Add_Line(text, "AIPlayers", Computer_Count());
     int const difficulty = ai_difficulty < 0 ? 0 : (ai_difficulty > 2 ? 2 : ai_difficulty);
     Add_Line(text, "AIDifficulty", difficulty);
+    int extra_colors[2] = {-1, -1};
+    int const assigned[2] = {Current.TrueGrayHouse, Current.DirtyGreenHouse};
+    for (int j = 0; j < 2; j++) {
+        if (assigned[j] < 0) {
+            continue;
+        }
+        for (int i = 0; i < count; i++) {
+            if (order[i] == assigned[j]) {
+                extra_colors[j] = FIRST_HOUSE + i;
+                break;
+            }
+        }
+    }
+    if (extra_colors[0] >= 0) {
+        Add_Line(text, "TrueGrayHouse", extra_colors[0]);
+    }
+    if (extra_colors[1] >= 0) {
+        Add_Line(text, "DirtyGreenHouse", extra_colors[1]);
+    }
 
     /*
     ** The player of this computer goes in the first section, and the others in their own.

@@ -272,6 +272,8 @@ replay was rerun for it.
 
 ## AI and combat
 
+Network layer status: the LAN lobby extension now carries independent `TrueGrayHouse` and `DirtyGreenHouse` slot assignments (`-1` off) under a separate `LOBBY_FEATURE_EXTRA_COLORS` capability bit, with range validation and revision START gating; the classic state bytes, player count and `PCOLOR_COUNT` are unchanged, and off-by-default extension bytes remain the legacy 12-byte format. Host defaults come from `[MultiplayerDefaults]` in the rules, and `Spawn_Settings` writes `TrueGrayHouse`/`DirtyGreenHouse` house IDs into `spawn.ini` when set. The spawner reads the house IDs back (validated to the Multi house range), replay playback restores them through spawn.ini, and the palette runtime uses them for the matching house, falling back to the local options when absent.
+
 ### P039 - Computer production in missions (partial)
 
 - **Support and defaults:** `FixAIProductionIQ` and `SingleplayerAIObeyPrerequisites` are

@@ -91,6 +91,8 @@ Tracks the assigned classic RedAlert1-NG ports in this worktree, by ID.
   (`redalert/netlobby.cpp`, `redalert/lobby.cpp`).
   Applied in `redalert/netdlg.cpp`, `redalert/nulldlg.cpp`, `redalert/lobby.cpp`.
   Default rules produce the original behaviour.
+- **P084 network extra colors (partial)**: `LobbySettings` carries independent `TrueGrayHouse` and `DirtyGreenHouse` lobby slot assignments (`-1` off, validated to `-1..LOBBY_SLOTS-1`); the LAN host seeds them from `RulesClass::NetworkPorts.MPDefaultTrueGrayHouse`/`MPDefaultDirtyGreenHouse` (`[MultiplayerDefaults] TrueGrayHouse`/`DirtyGreenHouse`, default `-1`). They travel in the revision-gated `NET_LOBBY_EXTENSION` message under the separate `LOBBY_FEATURE_EXTRA_COLORS` capability bit: the extension stays 12 bytes when both are off and grows to 14 bytes when set, leaving legacy bytes unchanged; a guest must announce the bit and apply the current revision before start. `Spawn_Settings` emits `TrueGrayHouse=`/`DirtyGreenHouse=` with the spawn house ID only when set to a slot that is actually occupied by a player or computer in the spawn order (values pointing at an empty slot are ignored). Classic `NET_LOBBY_STATE`, slot count and `PCOLOR_COUNT` are unchanged. The spawner/palette runtime does not yet consume these spawn keys; that wiring is next.
+
 - **P078 Spawner options in missions (opt-in)**: `[General]` of `rules.ini` or a map reads
   `NoScreenShake`, `BuildOffAlly` and `SuperTeslaFix`, all default **no**
   (`Rule.MissionPorts`). In single-player missions (`Session.Type == GAME_NORMAL`) they are

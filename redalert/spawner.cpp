@@ -75,6 +75,8 @@ SpawnerClass::SpawnerClass()
     , IsSouthAdvantageFix(false)
     , HumanCount(0)
     , HouseCount(0)
+    , TrueGrayHouse(-1)
+    , DirtyGreenHouse(-1)
     , IsStarted(false)
     , IsSinglePlayer(false)
     , HasPresetAllies(false)
@@ -490,6 +492,17 @@ bool SpawnerClass::Start_Lobby(std::string const& settings)
     return true;
 }
 
+int SpawnerClass::Extra_Color_House(int house_id, int true_gray_fallback, int dirty_green_fallback) const
+{
+    int true_gray = true_gray_fallback;
+    int dirty_green = dirty_green_fallback;
+    if (IsActive && !IsSinglePlayer && (TrueGrayHouse >= 0 || DirtyGreenHouse >= 0)) {
+        true_gray = TrueGrayHouse;
+        dirty_green = DirtyGreenHouse;
+    }
+    return Classic_Extra_Color_House(house_id, true_gray, dirty_green);
+}
+
 void SpawnerClass::Stop_Playback()
 {
     bool const is_requested = IsRequested;
@@ -627,6 +640,16 @@ bool SpawnerClass::Read_Settings(CCINIClass& ini)
 
     Session.Type = GAME_SKIRMISH;
     Session.ScenarioIsOfficial = false;
+
+    int const last_multi = HOUSE_MULTI1 + MAX_PLAYERS - 1;
+    TrueGrayHouse = Get_Optional_Int(ini, SETTINGS, "TrueGrayHouse", last_multi);
+    if (TrueGrayHouse < HOUSE_MULTI1) {
+        TrueGrayHouse = -1;
+    }
+    DirtyGreenHouse = Get_Optional_Int(ini, SETTINGS, "DirtyGreenHouse", last_multi);
+    if (DirtyGreenHouse < HOUSE_MULTI1) {
+        DirtyGreenHouse = -1;
+    }
 
     bool ctf = ini.Get_Bool(SETTINGS, "CaptureTheFlag", false);
     bool ore = ini.Get_Bool(SETTINGS, "OreRegenerates", false);

@@ -609,6 +609,8 @@ public:
     {
         int MPDefaultAIPlayers = 0;
         int MPDefaultAIDifficulty = -1; // -1 = keep the original skirmish difficulty; 0..2 = Easy..Hard
+        int MPDefaultTrueGrayHouse = -1; // -1 = off; 0..15 = lobby player slot shown in True Gray
+        int MPDefaultDirtyGreenHouse = -1; // -1 = off; 0..15 = lobby player slot shown in Dirty Green
         int MPDefaultTechLevel = -1;
         int MPDefaultUnitCount = -1;
         bool ExtendedCountries = false;

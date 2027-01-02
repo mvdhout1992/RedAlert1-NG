@@ -31,7 +31,8 @@ enum
     LOBBY_STATE_SIZE = 411,
     LOBBY_REQUEST_SIZE = 13,
     LOBBY_HELLO_SIZE = 10,
-    LOBBY_EXTENSION_SIZE = 12,
+    LOBBY_EXTENSION_BASE_SIZE = 12,
+    LOBBY_EXTENSION_SIZE = 14,
     LOBBY_EXTENSION_MAGIC = 0x314C5241,
     LOBBY_EXTENSION_VERSION = 1,
 };
@@ -79,9 +80,9 @@ enum LobbyOptionType
 enum LobbyFeatureType
 {
     LOBBY_FEATURE_AI_DIFFICULTY = 1 << 0,
-    LOBBY_FEATURE_EXTRA_COLORS = 1 << 1, // Reserved for the next extension.
-    LOBBY_FEATURES_KNOWN = LOBBY_FEATURE_AI_DIFFICULTY,
-    LOBBY_FEATURES_SUPPORTED = LOBBY_FEATURE_AI_DIFFICULTY
+    LOBBY_FEATURE_EXTRA_COLORS = 1 << 1, // Independent TrueGrayHouse and DirtyGreenHouse slot assignments.
+    LOBBY_FEATURES_KNOWN = (1 << 2) - 1,
+    LOBBY_FEATURES_SUPPORTED = LOBBY_FEATURES_KNOWN
 };
 
 /*
@@ -133,6 +134,8 @@ struct LobbySettings
     int UnitCount;
     int GameSpeed;
     int AIDifficulty; // Classic value 2 unless the host negotiated the extension.
+    int TrueGrayHouse; // Lobby slot 0..LOBBY_SLOTS-1 shown in True Gray, or -1 for off.
+    int DirtyGreenHouse; // Lobby slot 0..LOBBY_SLOTS-1 shown in Dirty Green, or -1 for off.
 };
 
 /*
@@ -250,7 +253,7 @@ public:
     ** Extension values for the current revision. They travel in their own
     ** message so that the classic state and packet size stay unchanged.
     */
-    void Write_Extension(unsigned char* data) const;
+    int Write_Extension(unsigned char* data) const;
     bool Apply_Extension(unsigned char const* data, int size);
 
     /*
@@ -275,9 +278,26 @@ public:
         return AppliedExtension;
     }
 
+    bool Has_Extra_Colors() const
+    {
+        return Current.TrueGrayHouse >= 0 || Current.DirtyGreenHouse >= 0;
+    }
+
     bool Has_Extension() const
     {
-        return Current.AIDifficulty != 2;
+        return Current.AIDifficulty != 2 || Has_Extra_Colors();
+    }
+
+    /*
+    ** Features a guest has to announce before the host may start the game.
+    */
+    unsigned Required_Features() const
+    {
+        unsigned features = Has_Extension() ? LOBBY_FEATURE_AI_DIFFICULTY : 0;
+        if (Has_Extra_Colors()) {
+            features |= LOBBY_FEATURE_EXTRA_COLORS;
+        }
+        return features;
     }
 
     bool Is_Extended() const

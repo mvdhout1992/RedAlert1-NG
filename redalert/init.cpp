@@ -2151,7 +2151,7 @@ static void Build_Local_Extra_Color_Ramps(GraphicViewPortClass& page)
 
 unsigned char const* Local_Extra_Color_Remap(int house_id)
 {
-    switch (Classic_Extra_Color_House(house_id, Settings.Options.TrueGrayHouse, Settings.Options.DirtyGreenHouse)) {
+    switch (Spawner.Extra_Color_House(house_id, Settings.Options.TrueGrayHouse, Settings.Options.DirtyGreenHouse)) {
         case 1:
             return LocalExtraColorRemaps[0];
         case 2:

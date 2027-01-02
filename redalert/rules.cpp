@@ -719,6 +719,8 @@ bool RulesClass::MPlayer(CCINIClass& ini)
         IsMPCaptureTheFlag = ini.Get_Bool(MPLAYER, "CaptureTheFlag", IsMPCaptureTheFlag);
         NetworkPorts.MPDefaultAIPlayers = ini.Get_Int(MPLAYER, "AIPlayers", NetworkPorts.MPDefaultAIPlayers);
         NetworkPorts.MPDefaultAIDifficulty = ini.Get_Int(MPLAYER, "AIDifficulty", NetworkPorts.MPDefaultAIDifficulty);
+        NetworkPorts.MPDefaultTrueGrayHouse = ini.Get_Int(MPLAYER, "TrueGrayHouse", NetworkPorts.MPDefaultTrueGrayHouse);
+        NetworkPorts.MPDefaultDirtyGreenHouse = ini.Get_Int(MPLAYER, "DirtyGreenHouse", NetworkPorts.MPDefaultDirtyGreenHouse);
         NetworkPorts.MPDefaultTechLevel = ini.Get_Int(MPLAYER, "TechLevel", NetworkPorts.MPDefaultTechLevel);
         NetworkPorts.MPDefaultUnitCount = ini.Get_Int(MPLAYER, "UnitCount", NetworkPorts.MPDefaultUnitCount);
         NetworkPorts.ExtendedCountries = ini.Get_Bool(MPLAYER, "ExtendedCountries", NetworkPorts.ExtendedCountries);
