@@ -215,9 +215,73 @@ struct MoveEvent {
     int newCell;
 };
 
-struct PresentationMessage {
-    String text;
+struct PresentationItem {
+    enum Kind { MSG, SOUND, SPEECH, MUSIC, REVEAL_REGION, REVEAL_MAP };
+    Kind kind;
+    String detail; /*  message name, sound/speech/theme name or region name */
     std::vector<int> houses;
+    std::vector<int> cells;
+    PresentationItem()
+        : kind(MSG)
+    {
+    }
+};
+
+struct WorldCommand {
+    enum Kind { CREATE_TEAM, REINFORCE_TEAM, DESTROY_TEAM, DESTROY_OBJECT, GIVE_CREDITS, WIN, LOSE };
+    Kind kind;
+    int teamIndex;
+    int tagIndex;
+    String target; /*  trace label: team/tag name or house list */
+    String mode;
+    std::vector<int> houses;
+    int amount;
+    WorldCommand()
+        : kind(CREATE_TEAM)
+        , teamIndex(-1)
+        , tagIndex(-1)
+        , amount(0)
+    {
+    }
+};
+
+struct RuntimeTeamInstance {
+    int typeIndex;
+    std::vector<TARGET> members;
+    bool active;
+    bool started;
+    bool finished;
+    int stepIndex; /*  0-based index into the order set steps, -1 when the set ended */
+    int subIndex;  /*  0-based index into the current step orders */
+    bool begun;    /*  begin action of the current order issued */
+    int waitRemaining;
+    int stepTicks;
+    int leg; /*  Patrol leg toggle */
+    int serial;
+    int argCell;
+    int argRegion;
+    int argCell2;
+    int argRegion2;
+    TARGET argTarget;
+    RuntimeTeamInstance()
+        : typeIndex(-1)
+        , active(true)
+        , started(false)
+        , finished(false)
+        , stepIndex(-1)
+        , subIndex(0)
+        , begun(false)
+        , waitRemaining(0)
+        , stepTicks(0)
+        , leg(0)
+        , serial(0)
+        , argCell(-1)
+        , argRegion(-1)
+        , argCell2(-1)
+        , argRegion2(-1)
+        , argTarget(TARGET_NONE)
+    {
+    }
 };
 
 struct RuntimeState {
@@ -243,11 +307,19 @@ struct RuntimeState {
     std::vector<Notification> tickNotifications;
     std::vector<MoveEvent> tickMoves;
     std::map<TARGET, int> lastCell;
-    std::vector<PresentationMessage> presentation;
+    std::vector<MS2CompiledTeam> teamTypes;
+    std::vector<int> teamOrderSet; /*  team type index -> order set index or -1 */
+    std::vector<RuntimeTeamInstance> teamInstances;
+    std::map<String, int> teamTypeIndex;
+    std::map<String, int> orderSetIndex;
+    std::vector<WorldCommand> commandQueue;
+    std::vector<PresentationItem> presentation;
+    bool resultReported;
 
     RuntimeState()
         : active(false)
         , tick(0)
+        , resultReported(false)
     {
     }
 };
@@ -458,6 +530,9 @@ int ObjectAnchorCell(ObjectClass const* obj)
 /*******************************************************************************
  * Condition evaluation.
  */
+int TeamTypeIndexByName(String const& name);
+int TeamLiveCount(int typeIndex);
+
 int RegionIndexOf(MS2CompiledOp const& op)
 {
     std::map<String, int>::const_iterator it = State.regionIndex.find(Lower(Field(op, "Region")));
@@ -763,8 +838,11 @@ bool EvaluateCondition(RuntimeRule& rule, MS2CompiledOp const& op, int condIndex
     }
 
     if (type == "TeamCount") {
-        /*  R1 has no MS2 team instances yet (team runtime is gate R2). */
-        int count = 0;
+        int teamIndex = TeamTypeIndexByName(Field(op, "Team"));
+        if (teamIndex < 0) {
+            return false;
+        }
+        int count = TeamLiveCount(teamIndex);
         bool hasMin = HasField(op, "Min");
         bool hasMax = HasField(op, "Max");
         int minValue = hasMin ? ParseInt(Field(op, "Min")) : 1;
@@ -843,6 +921,1135 @@ String ActionEntry(MS2CompiledOp const& op)
     char buffer[128];
     snprintf(buffer, sizeof(buffer), "Action.%d.%s", op.number, op.def != NULL ? op.def->name : "?");
     return String(buffer);
+}
+
+/*******************************************************************************
+ * Team, order and world command helpers (gate R2).
+ */
+static int const kTeamStepLimit = 16;      /*  order steps chained in one tick */
+static int const kMoveTimeoutTicks = 120 * TICKS_PER_SECOND;
+static int const kAttackTimeoutTicks = 300 * TICKS_PER_SECOND;
+
+bool ValueHas(std::map<String, String> const& values, char const* name)
+{
+    return values.find(name) != values.end();
+}
+
+String ValueOf(std::map<String, String> const& values, char const* name)
+{
+    std::map<String, String>::const_iterator it = values.find(name);
+    return it == values.end() ? String() : it->second;
+}
+
+int RegionIndexByName(String const& name)
+{
+    std::map<String, int>::const_iterator it = State.regionIndex.find(Lower(name));
+    return it == State.regionIndex.end() ? -1 : it->second;
+}
+
+int TagIndexByName(String const& name)
+{
+    std::map<String, int>::const_iterator it = State.tagIndex.find(Lower(name));
+    return it == State.tagIndex.end() ? -1 : it->second;
+}
+
+int TeamTypeIndexByName(String const& name)
+{
+    std::map<String, int>::const_iterator it = State.teamTypeIndex.find(Lower(name));
+    return it == State.teamTypeIndex.end() ? -1 : it->second;
+}
+
+int OrderSetIndexByName(String const& name)
+{
+    std::map<String, int>::const_iterator it = State.orderSetIndex.find(Lower(name));
+    return it == State.orderSetIndex.end() ? -1 : it->second;
+}
+
+ObjectClass* MemberAlive(TARGET target)
+{
+    ObjectClass* obj = As_Object(target, true);
+    if (obj == NULL || !obj->IsActive) {
+        return NULL;
+    }
+    return obj;
+}
+
+FootClass* MemberOnMap(TARGET target)
+{
+    ObjectClass* obj = MemberAlive(target);
+    if (obj == NULL || obj->IsInLimbo || !obj->Is_Foot()) {
+        return NULL;
+    }
+    return (FootClass*)obj;
+}
+
+void UnlockMembers(RuntimeTeamInstance& inst)
+{
+    for (size_t m = 0; m < inst.members.size(); ++m) {
+        FootClass* foot = MemberOnMap(inst.members[m]);
+        if (foot != NULL) {
+            foot->IsLocked = false;
+        }
+    }
+}
+
+void PruneTeam(RuntimeTeamInstance& inst)
+{
+    for (size_t i = 0; i < inst.members.size();) {
+        if (MemberAlive(inst.members[i]) == NULL) {
+            inst.members.erase(inst.members.begin() + i);
+        } else {
+            ++i;
+        }
+    }
+}
+
+bool TargetInTeam(TARGET target)
+{
+    for (size_t i = 0; i < State.teamInstances.size(); ++i) {
+        RuntimeTeamInstance const& inst = State.teamInstances[i];
+        if (!inst.active) {
+            continue;
+        }
+        for (size_t m = 0; m < inst.members.size(); ++m) {
+            if (inst.members[m] == target) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+int TeamLiveCount(int typeIndex)
+{
+    int count = 0;
+    for (size_t i = 0; i < State.teamInstances.size(); ++i) {
+        if (State.teamInstances[i].active && State.teamInstances[i].typeIndex == typeIndex) {
+            ++count;
+        }
+    }
+    return count;
+}
+
+String HousesLabel(std::vector<int> const& houses)
+{
+    String out;
+    for (size_t i = 0; i < houses.size(); ++i) {
+        char buffer[16];
+        snprintf(buffer, sizeof(buffer), "%s%d", i == 0 ? "" : ",", houses[i]);
+        out += buffer;
+    }
+    return out;
+}
+
+int RegionCenterCell(int regionIndex)
+{
+    if (regionIndex < 0 || regionIndex >= (int)State.regions.size()) {
+        return -1;
+    }
+    std::vector<int> const& cells = State.regions[regionIndex].cells;
+    return cells.empty() ? -1 : cells[cells.size() / 2];
+}
+
+bool CellInRegion(int regionIndex, int cell)
+{
+    if (regionIndex < 0 || regionIndex >= (int)State.regions.size()) {
+        return false;
+    }
+    return State.regions[regionIndex].Contains(cell);
+}
+
+bool HousesHostile(int a, int b)
+{
+    if (a == b) {
+        return false;
+    }
+    HouseClass* ha = HouseClass::As_Pointer((HousesType)a);
+    return ha != NULL && !ha->Is_Ally((HousesType)b);
+}
+
+bool MatchesQuarry(ObjectClass const* obj, String const& quarry)
+{
+    RTTIType rtti = obj->What_Am_I();
+    String low = Lower(quarry);
+    if (low.empty() || low == "anything" || low == "threat") {
+        return true;
+    }
+    if (low == "infantry") {
+        return rtti == RTTI_INFANTRY;
+    }
+    if (low == "vehicles") {
+        return rtti == RTTI_UNIT;
+    }
+    if (low == "harvesters") {
+        return rtti == RTTI_UNIT && SameNoCase(String(obj->Class_Of().IniName), "HARV");
+    }
+    return rtti == RTTI_BUILDING;
+}
+
+int FindSpawnCell(int baseCell, int attempt)
+{
+    if (baseCell < 0 || baseCell >= MAP_CELL_TOTAL || !Map.In_Radar(baseCell)) {
+        return -1;
+    }
+    int bx = baseCell % MAP_CELL_W;
+    int by = baseCell / MAP_CELL_W;
+    int found = 0;
+    for (int r = 0; r <= 8; ++r) {
+        for (int dy = -r; dy <= r; ++dy) {
+            for (int dx = -r; dx <= r; ++dx) {
+                if (std::max(std::abs(dx), std::abs(dy)) != r) {
+                    continue;
+                }
+                int x = bx + dx;
+                int y = by + dy;
+                if (x < 0 || y < 0 || x >= MAP_CELL_W || y >= MAP_CELL_H) {
+                    continue;
+                }
+                int cell = x + y * MAP_CELL_W;
+                if (!Map.In_Radar(cell)) {
+                    continue;
+                }
+                if (found == attempt) {
+                    return cell;
+                }
+                ++found;
+            }
+        }
+    }
+    return -1;
+}
+
+FootClass* SpawnFoot(String const& typeName, int ownerHouse, int attempt, int baseCell)
+{
+    if (ownerHouse < HOUSE_FIRST || ownerHouse >= HOUSE_COUNT) {
+        return NULL;
+    }
+    if (HouseClass::As_Pointer((HousesType)ownerHouse) == NULL) {
+        return NULL;
+    }
+    int cell = FindSpawnCell(baseCell, attempt);
+    if (cell < 0) {
+        return NULL;
+    }
+    ObjectClass* obj = NULL;
+    InfantryType infantry = InfantryTypeClass::From_Name(typeName.c_str());
+    if (infantry != INFANTRY_NONE) {
+        obj = new InfantryClass(infantry, (HousesType)ownerHouse);
+    } else {
+        UnitType unit = UnitTypeClass::From_Name(typeName.c_str());
+        if (unit != UNIT_NONE) {
+            obj = new UnitClass(unit, (HousesType)ownerHouse);
+        } else {
+            VesselType vessel = VesselTypeClass::From_Name(typeName.c_str());
+            if (vessel != VESSEL_NONE) {
+                obj = new VesselClass(vessel, (HousesType)ownerHouse);
+            } else {
+                AircraftType aircraft = AircraftTypeClass::From_Name(typeName.c_str());
+                if (aircraft != AIRCRAFT_NONE) {
+                    obj = new AircraftClass(aircraft, (HousesType)ownerHouse);
+                }
+            }
+        }
+    }
+    if (obj == NULL) {
+        return NULL;
+    }
+    if (!obj->Is_Foot()) {
+        delete obj;
+        return NULL;
+    }
+    FootClass* foot = (FootClass*)obj;
+    ScenarioInit++;
+    bool ok = foot->Unlimbo(Cell_Coord(cell), DIR_N);
+    if (ok && obj->What_Am_I() != RTTI_AIRCRAFT) {
+        foot->Assign_Mission(MISSION_GUARD);
+        foot->Commence();
+    }
+    ScenarioInit--;
+    if (!ok) {
+        delete obj;
+        return NULL;
+    }
+    return foot;
+}
+
+int SpawnTeamMembers(int typeIndex, RuntimeTeamInstance& inst)
+{
+    MS2CompiledTeam const& team = State.teamTypes[typeIndex];
+    int baseCell = -1;
+    if (team.originWaypoint >= 0 && team.originWaypoint < 100) {
+        baseCell = Scen.Waypoint[team.originWaypoint];
+    }
+    if (baseCell < 0) {
+        return 0;
+    }
+    int spawned = 0;
+    for (size_t m = 0; m < team.members.size(); ++m) {
+        for (int c = 0; c < team.members[m].count; ++c) {
+            FootClass* foot = SpawnFoot(team.members[m].type, team.owner, spawned, baseCell);
+            if (foot == NULL) {
+                continue;
+            }
+            inst.members.push_back(foot->As_Target());
+            ++spawned;
+        }
+    }
+    return spawned;
+}
+
+int RecruitTeamMembers(int typeIndex, RuntimeTeamInstance& inst)
+{
+    MS2CompiledTeam const& team = State.teamTypes[typeIndex];
+    HouseClass* house = HouseClass::As_Pointer((HousesType)team.owner);
+    if (house == NULL) {
+        return 0;
+    }
+    int recruited = 0;
+    for (size_t m = 0; m < team.members.size(); ++m) {
+        int wanted = team.members[m].count;
+        for (int i = 0; i < Logic.Count() && wanted > 0; ++i) {
+            ObjectClass* obj = Logic[i];
+            if (!IsLiveObject(obj) || !obj->Is_Foot()) {
+                continue;
+            }
+            if ((int)obj->Owner() != team.owner) {
+                continue;
+            }
+            if (!SameNoCase(String(obj->Class_Of().IniName), team.members[m].type)) {
+                continue;
+            }
+            TARGET target = obj->As_Target();
+            if (TargetInTeam(target)) {
+                continue;
+            }
+            FootClass* foot = (FootClass*)obj;
+            if (!foot->Is_Recruitable(house)) {
+                continue;
+            }
+            inst.members.push_back(target);
+            --wanted;
+            ++recruited;
+        }
+    }
+    return recruited;
+}
+
+void StartTeamInstance(RuntimeTeamInstance const& source, int typeIndex)
+{
+    RuntimeTeamInstance inst = source;
+    inst.typeIndex = typeIndex;
+    inst.active = true;
+    inst.started = false;
+    inst.finished = false;
+    inst.stepIndex = -1;
+    inst.subIndex = 0;
+    inst.begun = false;
+    inst.waitRemaining = 0;
+    inst.stepTicks = 0;
+    inst.leg = 0;
+    inst.serial = (int)State.teamInstances.size();
+    State.teamInstances.push_back(inst);
+    Trace("tick=%d team=%s instance=%d members=%d started", State.tick,
+          State.teamTypes[typeIndex].name.c_str(), inst.serial, (int)inst.members.size());
+}
+
+void TracePresentation(char const* kind, std::vector<int> const& houses, String const& detail)
+{
+    Trace("tick=%d presentation kind=%s houses=%s detail=%s", State.tick, kind, HousesLabel(houses).c_str(),
+          detail.c_str());
+}
+
+void TraceOrder(RuntimeTeamInstance const& inst, MS2CompiledTeam const& team, MS2CompiledOrder const& order,
+                char const* result, char const* reason = NULL, char const* detail = NULL)
+{
+    (void)inst;
+    Trace("tick=%d team=%s step=%d order=%d:%s result=%s%s%s%s%s", State.tick, team.name.c_str(), order.step, order.sub,
+          order.def != NULL ? order.def->name : "?", result, reason != NULL ? " reason=" : "",
+          reason != NULL ? reason : "", detail != NULL ? " " : "", detail != NULL ? detail : "");
+}
+
+bool IsTransportObject(ObjectClass* obj);
+
+/*  Passenger count of a team's transports and the number of its other members still on the map. */
+int TeamPassengerCount(RuntimeTeamInstance const& inst)
+{
+    int total = 0;
+    for (size_t m = 0; m < inst.members.size(); ++m) {
+        ObjectClass* obj = MemberAlive(inst.members[m]);
+        if (obj != NULL && IsTransportObject(obj)) {
+            total += ((TechnoClass*)obj)->How_Many();
+        }
+    }
+    return total;
+}
+
+int TeamFootOnMap(RuntimeTeamInstance const& inst)
+{
+    int total = 0;
+    for (size_t m = 0; m < inst.members.size(); ++m) {
+        ObjectClass* obj = MemberAlive(inst.members[m]);
+        if (obj == NULL || IsTransportObject(obj)) {
+            continue;
+        }
+        if (MemberOnMap(inst.members[m]) != NULL) {
+            ++total;
+        }
+    }
+    return total;
+}
+
+void IssueTeamMove(RuntimeTeamInstance const& inst, int cell)
+{
+    for (size_t m = 0; m < inst.members.size(); ++m) {
+        FootClass* foot = MemberOnMap(inst.members[m]);
+        if (foot == NULL) {
+            continue;
+        }
+        foot->Assign_Mission(MISSION_MOVE);
+        foot->Assign_Destination(::As_Target((CELL)cell));
+    }
+}
+
+bool TeamInsideRegion(RuntimeTeamInstance const& inst, int regionIndex)
+{
+    bool any = false;
+    for (size_t m = 0; m < inst.members.size(); ++m) {
+        FootClass* foot = MemberOnMap(inst.members[m]);
+        if (foot == NULL) {
+            continue;
+        }
+        any = true;
+        if (!CellInRegion(regionIndex, Coord_Cell(foot->Center_Coord()))) {
+            return false;
+        }
+    }
+    return any;
+}
+
+bool TeamAtCell(RuntimeTeamInstance const& inst, int cell)
+{
+    bool any = false;
+    for (size_t m = 0; m < inst.members.size(); ++m) {
+        FootClass* foot = MemberOnMap(inst.members[m]);
+        if (foot == NULL) {
+            continue;
+        }
+        any = true;
+        if (Coord_Cell(foot->Center_Coord()) != cell && Coord_Cell(foot->Coord) != cell) {
+            return false;
+        }
+    }
+    return any;
+}
+
+bool HostileRemains(int ownerHouse, String const& quarry, int regionIndex)
+{
+    for (int i = 0; i < Logic.Count(); ++i) {
+        ObjectClass* obj = Logic[i];
+        if (!IsLiveObject(obj) || !obj->Is_Techno() || !IsCompletedBuilding(obj)) {
+            continue;
+        }
+        if (!HousesHostile(ownerHouse, (int)obj->Owner())) {
+            continue;
+        }
+        if (!MatchesQuarry(obj, quarry)) {
+            continue;
+        }
+        if (regionIndex >= 0 && !CellInRegion(regionIndex, ObjectCenterCell(obj))) {
+            continue;
+        }
+        return true;
+    }
+    return false;
+}
+
+bool CellEnterable(RuntimeTeamInstance const& inst, int cell)
+{
+    for (size_t m = 0; m < inst.members.size(); ++m) {
+        FootClass* foot = MemberOnMap(inst.members[m]);
+        if (foot != NULL) {
+            return foot->Can_Enter_Cell((CELL)cell) != MOVE_NO;
+        }
+    }
+    return true;
+}
+
+bool IsTransportObject(ObjectClass* obj)
+{
+    return obj != NULL && obj->What_Am_I() == RTTI_UNIT && ((UnitClass*)obj)->Class->Max_Passengers() > 0;
+}
+
+enum OrderOutcome { OUTCOME_RUNNING, OUTCOME_STEP_DONE, OUTCOME_SET_DONE, OUTCOME_GOTO };
+
+OrderOutcome TickOrder(RuntimeTeamInstance& inst, MS2CompiledTeam const& team, MS2CompiledOrder const& order)
+{
+    String type = order.def != NULL ? order.def->name : String();
+    PruneTeam(inst);
+    UnlockMembers(inst);
+
+    if (!inst.begun) {
+        inst.begun = true;
+        inst.stepTicks = 0;
+        inst.waitRemaining = 0;
+        if (type == "Move" || type == "Retreat") {
+            int destCell = -1;
+            int regionIndex = -1;
+            if (ValueHas(order.values, "Region")) {
+                regionIndex = RegionIndexByName(ValueOf(order.values, "Region"));
+                destCell = RegionCenterCell(regionIndex);
+                if (destCell >= 0 && !CellEnterable(inst, destCell)) {
+                    destCell = -1;
+                    if (regionIndex >= 0 && regionIndex < (int)State.regions.size()) {
+                        std::vector<int> const& cells = State.regions[regionIndex].cells;
+                        for (size_t c = 0; c < cells.size(); ++c) {
+                            if (CellEnterable(inst, cells[c])) {
+                                destCell = cells[c];
+                                break;
+                            }
+                        }
+                    }
+                }
+            } else if (ValueHas(order.values, "Waypoint")) {
+                int waypoint = ParseInt(ValueOf(order.values, "Waypoint"));
+                if (waypoint >= 0 && waypoint < 100) {
+                    destCell = Scen.Waypoint[waypoint];
+                }
+            }
+            inst.argCell = destCell;
+            inst.argRegion = regionIndex;
+            if (destCell < 0 || destCell >= MAP_CELL_TOTAL || !Map.In_Radar(destCell)
+                || !CellEnterable(inst, destCell)) {
+                TraceOrder(inst, team, order, "unreachable");
+                return OUTCOME_STEP_DONE;
+            }
+            IssueTeamMove(inst, destCell);
+            TraceOrder(inst, team, order, "started");
+        } else if (type == "Wait") {
+            inst.waitRemaining = TicksFromSeconds(ParseInt(ValueOf(order.values, "Seconds")));
+            if (inst.waitRemaining <= 0) {
+                TraceOrder(inst, team, order, "timeout");
+                return OUTCOME_STEP_DONE;
+            }
+        } else if (type == "Guard" || type == "Patrol") {
+            if (type == "Guard") {
+                inst.argRegion = RegionIndexByName(ValueOf(order.values, "Region"));
+                inst.argCell = RegionCenterCell(inst.argRegion);
+                inst.waitRemaining = TicksFromSeconds(ParseInt(ValueOf(order.values, "Seconds")));
+            } else {
+                inst.argRegion = RegionIndexByName(ValueOf(order.values, "From"));
+                inst.argRegion2 = RegionIndexByName(ValueOf(order.values, "To"));
+                inst.leg = 0;
+                inst.argCell = RegionCenterCell(inst.argRegion);
+                inst.argCell2 = RegionCenterCell(inst.argRegion2);
+            }
+            if (inst.argCell < 0 || (type == "Patrol" && inst.argCell2 < 0)) {
+                TraceOrder(inst, team, order, "unreachable");
+                return OUTCOME_STEP_DONE;
+            }
+            for (size_t m = 0; m < inst.members.size(); ++m) {
+                FootClass* foot = MemberOnMap(inst.members[m]);
+                if (foot == NULL) {
+                    continue;
+                }
+                if (type == "Guard" && CellInRegion(inst.argRegion, Coord_Cell(foot->Center_Coord()))) {
+                    foot->Assign_Mission(MISSION_GUARD);
+                    foot->Commence();
+                } else {
+                    foot->Assign_Mission(MISSION_MOVE);
+                    foot->Assign_Destination(::As_Target((CELL)inst.argCell));
+                }
+            }
+            if (type == "Guard" && inst.waitRemaining <= 0) {
+                TraceOrder(inst, team, order, "timeout");
+                return OUTCOME_STEP_DONE;
+            }
+        } else if (type == "Stop") {
+            for (size_t m = 0; m < inst.members.size(); ++m) {
+                FootClass* foot = MemberOnMap(inst.members[m]);
+                if (foot != NULL) {
+                    foot->Assign_Mission(MISSION_STOP);
+                    foot->Commence();
+                }
+            }
+            TraceOrder(inst, team, order, "done");
+            return OUTCOME_SET_DONE;
+        } else if (type == "Hunt") {
+            for (size_t m = 0; m < inst.members.size(); ++m) {
+                FootClass* foot = MemberOnMap(inst.members[m]);
+                if (foot != NULL) {
+                    foot->Assign_Mission(MISSION_HUNT);
+                    foot->Commence();
+                }
+            }
+        } else if (type == "Attack") {
+            inst.argRegion = -1;
+            inst.argTarget = TARGET_NONE;
+            String quarry = ValueHas(order.values, "Quarry") ? ValueOf(order.values, "Quarry") : String("Anything");
+            if (ValueHas(order.values, "Tag")) {
+                int tagIndex = TagIndexByName(ValueOf(order.values, "Tag"));
+                if (tagIndex >= 0) {
+                    RuntimeTag const& tag = State.tags[tagIndex];
+                    if (tag.bound && !tag.dead && IsLiveObject(As_Object(tag.target, true))) {
+                        inst.argTarget = tag.target;
+                    }
+                }
+                if (inst.argTarget == TARGET_NONE) {
+                    TraceOrder(inst, team, order, "done", "no-target");
+                    return OUTCOME_STEP_DONE;
+                }
+                for (size_t m = 0; m < inst.members.size(); ++m) {
+                    FootClass* foot = MemberOnMap(inst.members[m]);
+                    if (foot == NULL) {
+                        continue;
+                    }
+                    bool engineer = false;
+                    if (foot->What_Am_I() == RTTI_INFANTRY) {
+                        InfantryTypeClass const& itype = *(InfantryTypeClass const*)&foot->Class_Of();
+                        engineer = (itype.Type == INFANTRY_RENOVATOR || itype.Type == INFANTRY_THIEF || itype.IsBomber);
+                    }
+                    foot->Assign_Target(inst.argTarget);
+                    if (engineer) {
+                        /*
+                        **  Engineers, thieves and bombers walk into the building and capture it
+                        **  through the native MISSION_CAPTURE path.
+                        */
+                        foot->Assign_Destination(inst.argTarget);
+                        foot->Assign_Mission(MISSION_CAPTURE);
+                    } else {
+                        foot->Assign_Mission(MISSION_ATTACK);
+                    }
+                    foot->Commence();
+                }
+            } else {
+                if (ValueHas(order.values, "Region")) {
+                    inst.argRegion = RegionIndexByName(ValueOf(order.values, "Region"));
+                }
+                if (!HostileRemains(team.owner, quarry, inst.argRegion)) {
+                    TraceOrder(inst, team, order, "done", "no-target");
+                    return OUTCOME_STEP_DONE;
+                }
+                for (size_t m = 0; m < inst.members.size(); ++m) {
+                    FootClass* foot = MemberOnMap(inst.members[m]);
+                    if (foot == NULL) {
+                        continue;
+                    }
+                    foot->Assign_Mission(MISSION_HUNT);
+                    foot->Commence();
+                }
+            }
+        } else if (type == "Deploy") {
+            bool any = false;
+            bool started = false;
+            for (size_t m = 0; m < inst.members.size(); ++m) {
+                FootClass* foot = MemberOnMap(inst.members[m]);
+                if (foot == NULL || foot->What_Am_I() != RTTI_UNIT) {
+                    continue;
+                }
+                if (!SameNoCase(String(foot->Class_Of().IniName), "MCV")) {
+                    continue;
+                }
+                any = true;
+                UnitClass* unit = (UnitClass*)foot;
+                /*  Try_To_Deploy can delete the unit; do not use the pointer again. */
+                if (unit->Try_To_Deploy()) {
+                    started = true;
+                }
+            }
+            if (!any) {
+                TraceOrder(inst, team, order, "done", "no-deployable");
+                return OUTCOME_STEP_DONE;
+            }
+            if (!started) {
+                TraceOrder(inst, team, order, "done", "deploy-failed");
+                return OUTCOME_STEP_DONE;
+            }
+            TraceOrder(inst, team, order, "started");
+        } else if (type == "Unload") {
+            bool transport = false;
+            bool cargo = false;
+            for (size_t m = 0; m < inst.members.size(); ++m) {
+                ObjectClass* obj = MemberAlive(inst.members[m]);
+                if (obj == NULL || !obj->Is_Techno()) {
+                    continue;
+                }
+                TechnoClass* techno = (TechnoClass*)obj;
+                if (!IsTransportObject(obj)) {
+                    continue;
+                }
+                transport = true;
+                if (techno->How_Many() > 0) {
+                    cargo = true;
+                    /*
+                    **  A transport whose door is still open from loading cannot
+                    **  start a new unload cycle (Mission_Unload waits for an
+                    **  opening that will not happen). Wait for the door to close
+                    **  instead of changing the legacy unit code.
+                    */
+                    if (techno->Is_Door_Closed() && techno->Mission != MISSION_UNLOAD) {
+                        techno->Assign_Mission(MISSION_UNLOAD);
+                        techno->Commence();
+                    }
+                }
+            }
+            if (!transport) {
+                TraceOrder(inst, team, order, "done", "no-transport");
+                return OUTCOME_STEP_DONE;
+            }
+            if (!cargo) {
+                char detail[64];
+                snprintf(detail, sizeof(detail), "passengers=%d onmap=%d", TeamPassengerCount(inst), TeamFootOnMap(inst));
+                TraceOrder(inst, team, order, "done", NULL, detail);
+                return OUTCOME_STEP_DONE;
+            }
+        } else if (type == "Load") {
+            TARGET transportTarget = TARGET_NONE;
+            for (size_t m = 0; m < inst.members.size(); ++m) {
+                ObjectClass* obj = MemberAlive(inst.members[m]);
+                if (IsTransportObject(obj)) {
+                    transportTarget = inst.members[m];
+                    break;
+                }
+            }
+            if (transportTarget == TARGET_NONE) {
+                TraceOrder(inst, team, order, "done", "no-transport");
+                return OUTCOME_STEP_DONE;
+            }
+            for (size_t m = 0; m < inst.members.size(); ++m) {
+                if (inst.members[m] == transportTarget) {
+                    continue;
+                }
+                FootClass* foot = MemberOnMap(inst.members[m]);
+                if (foot != NULL) {
+                    foot->Assign_Mission(MISSION_ENTER);
+                    foot->Assign_Destination(transportTarget);
+                    foot->Commence();
+                }
+            }
+        } else if (type == "Goto") {
+            TraceOrder(inst, team, order, "goto");
+            return OUTCOME_GOTO;
+        } else {
+            TraceOrder(inst, team, order, "skipped", "unsupported-order");
+            return OUTCOME_STEP_DONE;
+        }
+    }
+
+    /*  Progress of an order that was issued on this or an earlier tick. */
+    ++inst.stepTicks;
+    if (type == "Deploy") {
+        /*  The order finishes when the MCV has become a building or is gone. */
+        bool remaining = false;
+        for (size_t m = 0; m < inst.members.size(); ++m) {
+            FootClass* foot = MemberOnMap(inst.members[m]);
+            if (foot != NULL && foot->What_Am_I() == RTTI_UNIT
+                && SameNoCase(String(foot->Class_Of().IniName), "MCV")) {
+                remaining = true;
+                break;
+            }
+        }
+        if (remaining) {
+            if (inst.stepTicks >= kMoveTimeoutTicks) {
+                TraceOrder(inst, team, order, "timeout");
+                return OUTCOME_STEP_DONE;
+            }
+            return OUTCOME_RUNNING;
+        }
+        BuildingClass* yard = NULL;
+        for (int i = 0; i < Logic.Count(); ++i) {
+            ObjectClass* obj = Logic[i];
+            if (!IsLiveObject(obj) || obj->What_Am_I() != RTTI_BUILDING) {
+                continue;
+            }
+            BuildingClass* building = (BuildingClass*)obj;
+            if ((int)obj->Owner() == team.owner && building->Class->Type == STRUCT_CONST) {
+                yard = building;
+                break;
+            }
+        }
+        if (yard != NULL) {
+            char detail[64];
+            snprintf(detail, sizeof(detail), "building=%s", yard->Class->IniName);
+            TraceOrder(inst, team, order, "done", NULL, detail);
+        } else {
+            TraceOrder(inst, team, order, "done", "no-building");
+        }
+        return OUTCOME_STEP_DONE;
+    }
+    if (type == "Move" || type == "Retreat") {
+        bool arrived = (inst.argRegion >= 0) ? TeamInsideRegion(inst, inst.argRegion) : TeamAtCell(inst, inst.argCell);
+        if (arrived) {
+            TraceOrder(inst, team, order, type == "Retreat" ? "retreated" : "arrived");
+            return type == "Retreat" ? OUTCOME_SET_DONE : OUTCOME_STEP_DONE;
+        }
+        if (inst.stepTicks >= kMoveTimeoutTicks) {
+            TraceOrder(inst, team, order, "timeout");
+            return OUTCOME_STEP_DONE;
+        }
+        return OUTCOME_RUNNING;
+    }
+    if (type == "Wait" || type == "Guard") {
+        --inst.waitRemaining;
+        if (inst.waitRemaining <= 0) {
+            TraceOrder(inst, team, order, "timeout");
+            return OUTCOME_STEP_DONE;
+        }
+        return OUTCOME_RUNNING;
+    }
+    if (type == "Patrol") {
+        int currentRegion = inst.leg == 0 ? inst.argRegion : inst.argRegion2;
+        int nextCell = inst.leg == 0 ? inst.argCell2 : inst.argCell;
+        if (TeamInsideRegion(inst, currentRegion)) {
+            TraceOrder(inst, team, order, "arrived");
+            inst.leg = 1 - inst.leg;
+            IssueTeamMove(inst, nextCell);
+        }
+        return OUTCOME_RUNNING;
+    }
+    if (type == "Hunt") {
+        if (!HostileRemains(team.owner, "Anything", -1)) {
+            TraceOrder(inst, team, order, "done");
+            return OUTCOME_STEP_DONE;
+        }
+        if (inst.stepTicks >= kAttackTimeoutTicks) {
+            TraceOrder(inst, team, order, "timeout");
+            return OUTCOME_STEP_DONE;
+        }
+        return OUTCOME_RUNNING;
+    }
+    if (type == "Attack") {
+        bool targetRemains = false;
+        if (inst.argTarget != TARGET_NONE) {
+            ObjectClass* target = MemberAlive(inst.argTarget);
+            targetRemains = target != NULL && IsLiveObject(target) && target->Is_Techno()
+                && HousesHostile(team.owner, (int)target->Owner());
+        } else {
+            String quarry = ValueHas(order.values, "Quarry") ? ValueOf(order.values, "Quarry") : String("Anything");
+            targetRemains = HostileRemains(team.owner, quarry, inst.argRegion);
+        }
+        if (!targetRemains) {
+            TraceOrder(inst, team, order, "done");
+            return OUTCOME_STEP_DONE;
+        }
+        if (inst.stepTicks >= kAttackTimeoutTicks) {
+            TraceOrder(inst, team, order, "timeout");
+            return OUTCOME_STEP_DONE;
+        }
+        return OUTCOME_RUNNING;
+    }
+    if (type == "Unload") {
+        bool cargo = false;
+        for (size_t m = 0; m < inst.members.size(); ++m) {
+            ObjectClass* obj = MemberAlive(inst.members[m]);
+            if (obj == NULL || !IsTransportObject(obj)) {
+                continue;
+            }
+            TechnoClass* techno = (TechnoClass*)obj;
+            if (techno->How_Many() <= 0) {
+                continue;
+            }
+            cargo = true;
+            /*  Wait for a door left open by loading to close before unloading. */
+            if (techno->Is_Door_Closed() && techno->Mission != MISSION_UNLOAD) {
+                techno->Assign_Mission(MISSION_UNLOAD);
+                techno->Commence();
+            }
+        }
+        if (!cargo) {
+            char detail[64];
+            snprintf(detail, sizeof(detail), "passengers=%d onmap=%d", TeamPassengerCount(inst), TeamFootOnMap(inst));
+            TraceOrder(inst, team, order, "done", NULL, detail);
+            return OUTCOME_STEP_DONE;
+        }
+        if (inst.stepTicks >= kMoveTimeoutTicks) {
+            TraceOrder(inst, team, order, "timeout");
+            return OUTCOME_STEP_DONE;
+        }
+        return OUTCOME_RUNNING;
+    }
+    if (type == "Load") {
+        bool remaining = false;
+        for (size_t m = 0; m < inst.members.size(); ++m) {
+            ObjectClass* obj = MemberAlive(inst.members[m]);
+            if (obj == NULL || IsTransportObject(obj)) {
+                continue;
+            }
+            if (MemberOnMap(inst.members[m]) != NULL) {
+                remaining = true;
+                break;
+            }
+        }
+        if (!remaining) {
+            char detail[64];
+            snprintf(detail, sizeof(detail), "passengers=%d onmap=%d", TeamPassengerCount(inst), TeamFootOnMap(inst));
+            TraceOrder(inst, team, order, "done", NULL, detail);
+            return OUTCOME_STEP_DONE;
+        }
+        if (inst.stepTicks >= kMoveTimeoutTicks) {
+            TraceOrder(inst, team, order, "timeout");
+            return OUTCOME_STEP_DONE;
+        }
+        return OUTCOME_RUNNING;
+    }
+    /*  Unknown orders always complete in their begin action. */
+    return OUTCOME_STEP_DONE;
+}
+
+void TeamTick(void)
+{
+    for (size_t i = 0; i < State.teamInstances.size(); ++i) {
+        RuntimeTeamInstance& inst = State.teamInstances[i];
+        if (!inst.active || inst.finished) {
+            continue;
+        }
+        int typeIndex = inst.typeIndex;
+        MS2CompiledTeam const& team = State.teamTypes[typeIndex];
+        int setIndex = State.teamOrderSet[typeIndex];
+        if (setIndex < 0 || setIndex >= (int)State.map.orderSets.size()) {
+            inst.finished = true;
+            continue;
+        }
+        MS2CompiledOrderSet const& set = State.map.orderSets[setIndex];
+        if (!inst.started) {
+            inst.started = true;
+            inst.stepIndex = set.steps.empty() ? -1 : 0;
+            inst.subIndex = 0;
+            inst.begun = false;
+        }
+        int hops = 0;
+        while (inst.stepIndex >= 0 && !inst.finished) {
+            if (inst.stepIndex >= (int)set.steps.size()) {
+                inst.finished = true;
+                break;
+            }
+            MS2CompiledOrderStep const& step = set.steps[inst.stepIndex];
+            if (inst.subIndex >= (int)step.orders.size()) {
+                ++inst.stepIndex;
+                inst.subIndex = 0;
+                inst.begun = false;
+                inst.stepTicks = 0;
+                inst.waitRemaining = 0;
+                continue;
+            }
+            MS2CompiledOrder const& order = step.orders[inst.subIndex];
+            OrderOutcome outcome = TickOrder(inst, team, order);
+            if (outcome == OUTCOME_RUNNING) {
+                break;
+            }
+            if (outcome == OUTCOME_STEP_DONE) {
+                ++inst.subIndex;
+                if (inst.subIndex >= (int)step.orders.size()) {
+                    ++inst.stepIndex;
+                    inst.subIndex = 0;
+                }
+                inst.begun = false;
+                inst.stepTicks = 0;
+                inst.waitRemaining = 0;
+                ++hops;
+            } else if (outcome == OUTCOME_SET_DONE) {
+                inst.finished = true;
+                break;
+            } else if (outcome == OUTCOME_GOTO) {
+                int target = ParseInt(ValueOf(order.values, "Step"));
+                int found = -1;
+                for (size_t s = 0; s < set.steps.size(); ++s) {
+                    if (set.steps[s].number == target) {
+                        found = (int)s;
+                        break;
+                    }
+                }
+                ++hops;
+                if (found < 0) {
+                    TraceOrder(inst, team, order, "skipped", "bad-step");
+                    ++inst.stepIndex;
+                    inst.subIndex = 0;
+                } else {
+                    inst.stepIndex = found;
+                    inst.subIndex = 0;
+                }
+                inst.begun = false;
+                inst.stepTicks = 0;
+                inst.waitRemaining = 0;
+            }
+            if (hops > kTeamStepLimit) {
+                TraceOrder(inst, team, order, "skipped", "step-limit");
+                inst.finished = true;
+                break;
+            }
+        }
+    }
+}
+
+char const* CommandKindName(WorldCommand::Kind kind)
+{
+    switch (kind) {
+    case WorldCommand::CREATE_TEAM:
+        return "CreateTeam";
+    case WorldCommand::REINFORCE_TEAM:
+        return "ReinforceTeam";
+    case WorldCommand::DESTROY_TEAM:
+        return "DestroyTeam";
+    case WorldCommand::DESTROY_OBJECT:
+        return "DestroyObject";
+    case WorldCommand::GIVE_CREDITS:
+        return "GiveCredits";
+    case WorldCommand::WIN:
+        return "Win";
+    case WorldCommand::LOSE:
+        return "Lose";
+    }
+    return "?";
+}
+
+void ExecuteWorldCommands(void)
+{
+    std::vector<WorldCommand> queue;
+    queue.swap(State.commandQueue);
+    for (size_t i = 0; i < queue.size(); ++i) {
+        WorldCommand const& cmd = queue[i];
+        char const* reason = NULL;
+        switch (cmd.kind) {
+        case WorldCommand::CREATE_TEAM: {
+            if (cmd.teamIndex < 0 || cmd.teamIndex >= (int)State.teamTypes.size()) {
+                reason = "unresolved-team";
+                break;
+            }
+            MS2CompiledTeam const& team = State.teamTypes[cmd.teamIndex];
+            if (TeamLiveCount(cmd.teamIndex) >= team.maxCount) {
+                reason = "team-max";
+                break;
+            }
+            RuntimeTeamInstance inst;
+            RecruitTeamMembers(cmd.teamIndex, inst);
+            StartTeamInstance(inst, cmd.teamIndex);
+            break;
+        }
+        case WorldCommand::REINFORCE_TEAM: {
+            if (cmd.teamIndex < 0 || cmd.teamIndex >= (int)State.teamTypes.size()) {
+                reason = "unresolved-team";
+                break;
+            }
+            MS2CompiledTeam const& team = State.teamTypes[cmd.teamIndex];
+            if (TeamLiveCount(cmd.teamIndex) >= team.maxCount) {
+                reason = "team-max";
+                break;
+            }
+            RuntimeTeamInstance inst;
+            if (SpawnTeamMembers(cmd.teamIndex, inst) == 0) {
+                reason = "spawn-failed";
+                break;
+            }
+            StartTeamInstance(inst, cmd.teamIndex);
+            break;
+        }
+        case WorldCommand::DESTROY_TEAM: {
+            if (cmd.teamIndex < 0 || cmd.teamIndex >= (int)State.teamTypes.size()) {
+                reason = "unresolved-team";
+                break;
+            }
+            bool kill = SameNoCase(cmd.mode, "Kill");
+            for (size_t t = 0; t < State.teamInstances.size(); ++t) {
+                RuntimeTeamInstance& inst = State.teamInstances[t];
+                if (!inst.active || inst.typeIndex != cmd.teamIndex) {
+                    continue;
+                }
+                for (size_t m = 0; m < inst.members.size(); ++m) {
+                    ObjectClass* obj = MemberAlive(inst.members[m]);
+                    if (obj == NULL) {
+                        continue;
+                    }
+                    if (kill) {
+                        int damage = obj->Strength;
+                        obj->Take_Damage(damage, 0, WARHEAD_AP, 0, true);
+                    } else if (obj->Is_Foot()) {
+                        FootClass* foot = MemberOnMap(inst.members[m]);
+                        if (foot != NULL) {
+                            foot->Assign_Mission(MISSION_STOP);
+                        }
+                    }
+                }
+                inst.members.clear();
+                inst.active = false;
+                inst.finished = true;
+            }
+            break;
+        }
+        case WorldCommand::DESTROY_OBJECT: {
+            if (cmd.tagIndex < 0 || cmd.tagIndex >= (int)State.tags.size()) {
+                reason = "unresolved-tag";
+                break;
+            }
+            RuntimeTag& tag = State.tags[cmd.tagIndex];
+            ObjectClass* obj = (tag.bound && !tag.dead) ? MemberAlive(tag.target) : NULL;
+            if (obj == NULL) {
+                tag.dead = true;
+                reason = "tag-dead";
+                break;
+            }
+            int damage = obj->Strength;
+            obj->Take_Damage(damage, 0, WARHEAD_AP, 0, true);
+            break;
+        }
+        case WorldCommand::GIVE_CREDITS: {
+            int applied = 0;
+            for (size_t h = 0; h < cmd.houses.size(); ++h) {
+                HouseClass* ptr = HouseClass::As_Pointer((HousesType)cmd.houses[h]);
+                if (ptr == NULL) {
+                    continue;
+                }
+                if (cmd.amount >= 0) {
+                    ptr->Refund_Money((unsigned)cmd.amount);
+                } else {
+                    unsigned want = (unsigned)(-(long long)cmd.amount);
+                    int available = ptr->Available_Money();
+                    if (available < 0) {
+                        available = 0;
+                    }
+                    ptr->Spend_Money(std::min<unsigned>(want, (unsigned)available));
+                }
+                ++applied;
+            }
+            if (applied == 0) {
+                reason = "no-house";
+            }
+            break;
+        }
+        case WorldCommand::WIN:
+        case WorldCommand::LOSE: {
+            bool any = false;
+            bool playerWins = false;
+            int playerHouse = PlayerPtr != NULL ? (int)PlayerPtr->Class->House : HOUSE_NONE;
+            for (size_t h = 0; h < cmd.houses.size(); ++h) {
+                if (cmd.houses[h] == playerHouse) {
+                    playerWins = (cmd.kind == WorldCommand::WIN);
+                } else {
+                    playerWins = (cmd.kind == WorldCommand::LOSE);
+                }
+                any = true;
+            }
+            if (!any) {
+                reason = "no-house";
+                break;
+            }
+            PlayerWins = playerWins;
+            PlayerLoses = !playerWins;
+            break;
+        }
+        }
+        if (reason == NULL) {
+            Trace("tick=%d command kind=%s target=%s result=ok", State.tick, CommandKindName(cmd.kind),
+                  cmd.target.c_str());
+        } else {
+            Trace("tick=%d command kind=%s target=%s result=skipped reason=%s", State.tick, CommandKindName(cmd.kind),
+                  cmd.target.c_str(), reason);
+        }
+    }
+}
+
+bool IsPresentationAction(String const& type)
+{
+    return type == "Message" || type == "PlaySound" || type == "PlaySpeech" || type == "PlayMusic"
+        || type == "RevealRegion" || type == "RevealMap";
 }
 
 bool ExecuteAction(RuntimeRule& rule, MS2CompiledOp const& op, String& skipReason)
@@ -1025,10 +2232,158 @@ bool ExecuteAction(RuntimeRule& rule, MS2CompiledOp const& op, String& skipReaso
             skipReason = "no-house";
             return false;
         }
-        PresentationMessage message;
-        message.text = State.messages[messageIndex].text;
-        message.houses = houses;
-        State.presentation.push_back(message);
+        PresentationItem item;
+        item.kind = PresentationItem::MSG;
+        item.detail = State.messages[messageIndex].name;
+        item.houses = houses;
+        State.presentation.push_back(item);
+        TracePresentation("Message", houses, item.detail);
+        return true;
+    }
+
+    if (type == "PlaySound") {
+        String sound = Field(op, "Sound");
+        if (Voc_From_Name(sound.c_str()) == VOC_NONE) {
+            skipReason = "unresolved-sound";
+            return false;
+        }
+        PresentationItem item;
+        item.kind = PresentationItem::SOUND;
+        item.detail = sound;
+        State.presentation.push_back(item);
+        TracePresentation("PlaySound", item.houses, item.detail);
+        return true;
+    }
+
+    if (type == "PlaySpeech") {
+        String speech = Field(op, "Speech");
+        bool found = false;
+        for (int voice = 0; voice < VOX_COUNT && !found; ++voice) {
+            if (SameNoCase(Speech_Name((VoxType)voice), speech)) {
+                found = true;
+            }
+        }
+        if (!found) {
+            skipReason = "unresolved-speech";
+            return false;
+        }
+        PresentationItem item;
+        item.kind = PresentationItem::SPEECH;
+        item.detail = speech;
+        State.presentation.push_back(item);
+        TracePresentation("PlaySpeech", item.houses, item.detail);
+        return true;
+    }
+
+    if (type == "PlayMusic") {
+        String themeName = Field(op, "Theme");
+        bool found = false;
+        for (int theme = 0; theme < THEME_COUNT && !found; ++theme) {
+            if (SameNoCase(Theme.Base_Name((ThemeType)theme), themeName)) {
+                found = true;
+            }
+        }
+        if (!found) {
+            skipReason = "unresolved-theme";
+            return false;
+        }
+        PresentationItem item;
+        item.kind = PresentationItem::MUSIC;
+        item.detail = themeName;
+        State.presentation.push_back(item);
+        TracePresentation("PlayMusic", item.houses, item.detail);
+        return true;
+    }
+
+    if (type == "RevealRegion" || type == "RevealMap") {
+        std::vector<int> houses = HasField(op, "House") ? ResolveFilter(rule, Field(op, "House"), false)
+                                                         : ResolveFilter(rule, "Players", false);
+        if (houses.empty()) {
+            skipReason = "no-house";
+            return false;
+        }
+        PresentationItem item;
+        item.houses = houses;
+        if (type == "RevealRegion") {
+            int regionIndex = RegionIndexOf(op);
+            if (regionIndex < 0) {
+                skipReason = "unresolved-region";
+                return false;
+            }
+            item.kind = PresentationItem::REVEAL_REGION;
+            item.detail = State.regions[regionIndex].name;
+            item.cells = State.regions[regionIndex].cells;
+            State.presentation.push_back(item);
+            TracePresentation("RevealRegion", houses, item.detail);
+        } else {
+            item.kind = PresentationItem::REVEAL_MAP;
+            item.detail = "Map";
+            State.presentation.push_back(item);
+            TracePresentation("RevealMap", houses, item.detail);
+        }
+        return true;
+    }
+
+    if (type == "Win" || type == "Lose") {
+        std::vector<int> houses = ResolveFilter(rule, Field(op, "House"), false);
+        if (houses.empty()) {
+            skipReason = "no-house";
+            return false;
+        }
+        WorldCommand cmd;
+        cmd.kind = (type == "Win") ? WorldCommand::WIN : WorldCommand::LOSE;
+        cmd.houses = houses;
+        cmd.target = Field(op, "House");
+        State.commandQueue.push_back(cmd);
+        return true;
+    }
+
+    if (type == "GiveCredits") {
+        std::vector<int> houses = ResolveFilter(rule, Field(op, "House"), false);
+        if (houses.empty()) {
+            skipReason = "no-house";
+            return false;
+        }
+        WorldCommand cmd;
+        cmd.kind = WorldCommand::GIVE_CREDITS;
+        cmd.houses = houses;
+        cmd.amount = ParseInt(Field(op, "Amount"));
+        cmd.target = Field(op, "House");
+        State.commandQueue.push_back(cmd);
+        return true;
+    }
+
+    if (type == "CreateTeam" || type == "ReinforceTeam" || type == "DestroyTeam") {
+        String teamName = Field(op, "Team");
+        int teamIndex = TeamTypeIndexByName(teamName);
+        if (teamIndex < 0) {
+            skipReason = "unresolved-team";
+            return false;
+        }
+        WorldCommand cmd;
+        cmd.kind = (type == "CreateTeam") ? WorldCommand::CREATE_TEAM
+            : (type == "ReinforceTeam" ? WorldCommand::REINFORCE_TEAM : WorldCommand::DESTROY_TEAM);
+        cmd.teamIndex = teamIndex;
+        cmd.target = teamName;
+        if (type == "DestroyTeam") {
+            cmd.mode = Field(op, "Mode");
+        }
+        State.commandQueue.push_back(cmd);
+        return true;
+    }
+
+    if (type == "DestroyObject") {
+        String tagName = Field(op, "Tag");
+        int tagIndex = TagIndexByName(tagName);
+        if (tagIndex < 0) {
+            skipReason = "unresolved-tag";
+            return false;
+        }
+        WorldCommand cmd;
+        cmd.kind = WorldCommand::DESTROY_OBJECT;
+        cmd.tagIndex = tagIndex;
+        cmd.target = tagName;
+        State.commandQueue.push_back(cmd);
         return true;
     }
 
@@ -1059,6 +2414,8 @@ bool IsSupportedAction(String const& type)
     static char const* const SUPPORTED[] = {
         "SetVariable", "AddVariable", "SetObjective", "StartTimer", "StopTimer", "SetTimer",
         "AddTimer", "EnableRule", "DisableRule", "RearmRule", "Message",
+        "PlaySound", "PlaySpeech", "PlayMusic", "Win", "Lose", "CreateTeam", "ReinforceTeam",
+        "DestroyTeam", "RevealRegion", "RevealMap", "GiveCredits", "DestroyObject",
     };
     for (size_t i = 0; i < ARRAY_SIZE(SUPPORTED); ++i) {
         if (type == SUPPORTED[i]) {
@@ -1073,17 +2430,75 @@ void FlushPresentation(void)
     if (State.presentation.empty()) {
         return;
     }
-    int localHouse = (int)PlayerPtr->Class->House;
-    for (size_t i = 0; i < State.presentation.size(); ++i) {
-        PresentationMessage const& message = State.presentation[i];
-        if (!InHouses(message.houses, localHouse)) {
-            continue;
-        }
-        Session.Messages.Add_Message(NULL, 0, message.text.c_str(), PCOLOR_GREEN,
-                                     TPF_6PT_GRAD | TPF_USE_GRAD_PAL | TPF_FULLSHADOW,
-                                     Rule.MessageDelay * TICKS_PER_MINUTE);
+    std::vector<PresentationItem> items;
+    items.swap(State.presentation);
+    if (PlayerPtr == NULL) {
+        return;
     }
-    State.presentation.clear();
+    int localHouse = (int)PlayerPtr->Class->House;
+    for (size_t i = 0; i < items.size(); ++i) {
+        PresentationItem const& item = items[i];
+        switch (item.kind) {
+        case PresentationItem::MSG: {
+            if (!InHouses(item.houses, localHouse)) {
+                break;
+            }
+            std::map<String, int>::const_iterator it = State.messageIndex.find(Lower(item.detail));
+            if (it == State.messageIndex.end()) {
+                break;
+            }
+            String const& text = State.messages[it->second].text;
+            Session.Messages.Add_Message(NULL, 0, text.c_str(), PCOLOR_GREEN,
+                                         TPF_6PT_GRAD | TPF_USE_GRAD_PAL | TPF_FULLSHADOW,
+                                         Rule.MessageDelay * TICKS_PER_MINUTE);
+            break;
+        }
+        case PresentationItem::SOUND: {
+            VocType voc = Voc_From_Name(item.detail.c_str());
+            if (voc != VOC_NONE) {
+                Sound_Effect(voc, 0, 1, HOUSE_NONE);
+            }
+            break;
+        }
+        case PresentationItem::SPEECH: {
+            for (int voice = 0; voice < VOX_COUNT; ++voice) {
+                if (SameNoCase(Speech_Name((VoxType)voice), item.detail)) {
+                    Speak((VoxType)voice, NULL, 0);
+                    break;
+                }
+            }
+            break;
+        }
+        case PresentationItem::MUSIC: {
+            for (int theme = 0; theme < THEME_COUNT; ++theme) {
+                if (SameNoCase(Theme.Base_Name((ThemeType)theme), item.detail)) {
+                    Theme.Queue_Song((ThemeType)theme);
+                    break;
+                }
+            }
+            break;
+        }
+        case PresentationItem::REVEAL_REGION: {
+            if (!InHouses(item.houses, localHouse) || PlayerPtr->IsVisionary) {
+                break;
+            }
+            for (size_t c = 0; c < item.cells.size(); ++c) {
+                Map.Map_Cell((CELL)item.cells[c], PlayerPtr);
+            }
+            break;
+        }
+        case PresentationItem::REVEAL_MAP: {
+            if (!InHouses(item.houses, localHouse) || PlayerPtr->IsVisionary) {
+                break;
+            }
+            PlayerPtr->IsVisionary = true;
+            for (CELL cell = 0; cell < MAP_CELL_TOTAL; ++cell) {
+                Map.Map_Cell(cell, PlayerPtr);
+            }
+            break;
+        }
+        }
+    }
 }
 
 } // namespace
@@ -1102,6 +2517,12 @@ int MS2_Scenario_Load(char const* mapPath)
     MS2_Scenario_Reset();
     MS2LoadFailed = false;
 
+    /*
+    **  The engine type tables are already built and filled from rules.ini and the
+    **  map overrides when the scenario reaches this point (Init_Game, then
+    **  Read_Scenario_INI). MS2_Compile_Map_File validates the map without touching
+    **  them, so no rule data is reloaded here.
+    */
     MS2CompiledMap compiled;
     int result = MS2_Compile_Map_File(mapPath, compiled, true);
     if (result != 0) {
@@ -1165,11 +2586,20 @@ int MS2_Scenario_Load(char const* mapPath)
         State.objectiveIndex[Lower(objective.name)] = (int)State.objectives.size();
         State.objectives.push_back(objective);
     }
+    for (size_t i = 0; i < compiled.orderSets.size(); ++i) {
+        State.orderSetIndex[Lower(compiled.orderSets[i].name)] = (int)i;
+    }
+    State.teamTypes = compiled.teams;
+    State.teamOrderSet.assign(State.teamTypes.size(), -1);
+    for (size_t i = 0; i < State.teamTypes.size(); ++i) {
+        State.teamTypeIndex[Lower(State.teamTypes[i].name)] = (int)i;
+        State.teamOrderSet[i] = OrderSetIndexByName(State.teamTypes[i].orders);
+    }
     for (size_t i = 0; i < compiled.rules.size(); ++i) {
         MS2CompiledRule const& src = compiled.rules[i];
         for (size_t c = 0; c < src.conditions.size(); ++c) {
             if (src.conditions[c].def == NULL || !IsSupportedCondition(src.conditions[c].def->name)) {
-                printf("%s: error: MS2.Rule.%s/Condition.%d.Type: unsupported in R1 runtime: %s\n", mapPath,
+                printf("%s: error: MS2.Rule.%s/Condition.%d.Type: unsupported in MS2 runtime: %s\n", mapPath,
                        src.name.c_str(), src.conditions[c].number,
                        src.conditions[c].def != NULL ? src.conditions[c].def->name : "?");
                 MS2LoadFailed = true;
@@ -1179,7 +2609,7 @@ int MS2_Scenario_Load(char const* mapPath)
         }
         for (size_t a = 0; a < src.actions.size(); ++a) {
             if (src.actions[a].def == NULL || !IsSupportedAction(src.actions[a].def->name)) {
-                printf("%s: error: MS2.Rule.%s/Action.%d.Type: unsupported in R1 runtime: %s\n", mapPath,
+                printf("%s: error: MS2.Rule.%s/Action.%d.Type: unsupported in MS2 runtime: %s\n", mapPath,
                        src.name.c_str(), src.actions[a].number,
                        src.actions[a].def != NULL ? src.actions[a].def->name : "?");
                 MS2LoadFailed = true;
@@ -1258,6 +2688,26 @@ int MS2_Scenario_Load(char const* mapPath)
         }
     }
 
+    /*  Scenario-start instantiation: Prebuilt teams recruit free matching map units, Max enforced. */
+    for (size_t t = 0; t < State.teamTypes.size(); ++t) {
+        if ((State.teamTypes[t].flags & MS2_TEAM_PREBUILT) == 0) {
+            continue;
+        }
+        if (TeamLiveCount((int)t) >= State.teamTypes[t].maxCount) {
+            Trace("tick=0 command kind=CreateTeam target=%s result=skipped reason=team-max",
+                  State.teamTypes[t].name.c_str());
+            continue;
+        }
+        RuntimeTeamInstance inst;
+        int recruited = RecruitTeamMembers((int)t, inst);
+        if (recruited == 0) {
+            continue;
+        }
+        StartTeamInstance(inst, (int)t);
+        Trace("tick=0 command kind=CreateTeam target=%s result=ok members=%d", State.teamTypes[t].name.c_str(),
+              recruited);
+    }
+
     if (MS2TracePath != NULL && MS2TracePath[0] != '\0') {
         TraceFile = fopen(MS2TracePath, "w");
     }
@@ -1306,7 +2756,6 @@ void MS2_Tick(void)
         return;
     }
     ++State.tick;
-
     /*  1. Advance timers and collect expiry notifications. */
     for (size_t i = 0; i < State.timers.size(); ++i) {
         RuntimeTimer& timer = State.timers[i];
@@ -1403,6 +2852,10 @@ void MS2_Tick(void)
         }
     }
 
+    /*  4b. Apply the ordered world command queue, then advance team orders. */
+    ExecuteWorldCommands();
+    TeamTick();
+
     /*  5. Clear transient state, advance cooldowns, refresh last-cell map. */
     State.tickNotifications.clear();
     State.tickMoves.clear();
@@ -1419,6 +2872,10 @@ void MS2_Tick(void)
         }
     }
     FlushPresentation();
+    if (!State.resultReported && (PlayerWins || PlayerLoses)) {
+        State.resultReported = true;
+        Trace("tick=%d result=%s", State.tick, PlayerWins ? "win" : "lose");
+    }
     if (TraceFile != NULL) {
         fflush(TraceFile);
     }
@@ -1429,4 +2886,12 @@ void MS2_Finish_Scripted_Run(int exitCode)
     CloseTrace();
     fflush(NULL);
     exit(exitCode);
+}
+
+int MS2_Result_State(void)
+{
+    if (!State.active || !State.resultReported) {
+        return 0;
+    }
+    return PlayerWins ? 1 : (PlayerLoses ? 2 : 0);
 }

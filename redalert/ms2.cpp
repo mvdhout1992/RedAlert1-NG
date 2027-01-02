@@ -422,6 +422,18 @@ void Ensure_Tables(void)
     }
     TablesReady = true;
 
+    /*
+    **  Offline validation (--validate-map) runs before Init_Game and needs the
+    **  type name tables, which start empty. Inside a running game Init_Game has
+    **  already built those heaps and filled them from rules.ini and the map
+    **  overrides; clearing and rebuilding them here would zero every type value
+    **  and leave the type pointers held by loaded objects dangling.
+    */
+    if (HouseTypes.Count() > 0 || InfantryTypes.Count() > 0 || UnitTypes.Count() > 0
+        || BuildingTypes.Count() > 0) {
+        return;
+    }
+
     HouseTypes.Set_Heap(HOUSE_COUNT);
     BuildingTypes.Set_Heap(STRUCT_COUNT);
     AircraftTypes.Set_Heap(AIRCRAFT_COUNT);
@@ -561,25 +573,6 @@ struct ObjInfo {
     bool valid;
 };
 
-struct TeamInfo {
-    String name;
-};
-
-struct OrderSetInfo {
-    String name;
-    bool loop;
-    std::set<int> steps;                             /*  existing step numbers */
-    std::map<int, std::vector<String> > stepOrders;  /*  step -> order type names */
-    std::map<int, std::vector<int> > stepSeconds;    /*  Wait/Guard seconds per step */
-    struct GotoRef {
-        int from;
-        int target;
-        String key;
-    };
-    std::vector<GotoRef> gotos;
-    std::set<int> breakSteps; /*  steps with a Wait, Guard (positive seconds) or Stop */
-};
-
 struct ParsedOp {
     OpDef const* def;
     String typeName;
@@ -594,6 +587,50 @@ struct ParsedOp {
         , number(0)
     {
     }
+};
+
+struct TeamMemberInfo {
+    String type;
+    int count;
+    TeamMemberInfo()
+        : count(0)
+    {
+    }
+};
+
+struct TeamInfo {
+    String name;
+    int owner;
+    int originWaypoint;
+    std::vector<TeamMemberInfo> members;
+    int maxCount;
+    int priority;
+    unsigned flags;
+    String orders;
+    TeamInfo()
+        : owner(0)
+        , originWaypoint(WAYPT_HOME)
+        , maxCount(1)
+        , priority(0)
+        , flags(0)
+    {
+    }
+};
+
+struct OrderSetInfo {
+    String name;
+    bool loop;
+    std::set<int> steps;                             /*  existing step numbers */
+    std::map<int, std::vector<String> > stepOrders;  /*  step -> order type names */
+    std::map<int, std::vector<ParsedOp> > stepOps;    /*  step -> parsed orders */
+    std::map<int, std::vector<int> > stepSeconds;    /*  Wait/Guard seconds per step */
+    struct GotoRef {
+        int from;
+        int target;
+        String key;
+    };
+    std::vector<GotoRef> gotos;
+    std::set<int> breakSteps; /*  steps with a Wait, Guard (positive seconds) or Stop */
 };
 
 struct RuleFieldSet {
@@ -1949,7 +1986,10 @@ void Validator::PassOrderSets(void)
                     continue;
                 }
                 ResolveOperation(op, CAT_ORDER, NULL);
+                op.number = stepNumber;
+                op.prefix = prefix;
                 info.stepOrders[stepNumber].push_back(Lower(op.def->name));
+                info.stepOps[stepNumber].push_back(op);
                 if (SameNoCase(op.def->name, "Goto")) {
                     std::map<String, String>::const_iterator it = op.values.find("Step");
                     int target = 0;
@@ -2043,9 +2083,14 @@ void Validator::PassTeams(void)
             String const& value = entry.value;
             if (SameNoCase(entry.key, "Owner")) {
                 ResolveHouse(body, entry.key, value, true);
+                HousesType ownerHouse = HouseTypeClass::From_Name(value.c_str());
+                if (ownerHouse != HOUSE_NONE) {
+                    info.owner = (int)ownerHouse;
+                }
             } else if (SameNoCase(entry.key, "Origin")) {
                 if (SameNoCase(value, "Home")) {
                     /*  Home is waypoint 98 (WAYPT_HOME). */
+                    info.originWaypoint = WAYPT_HOME;
                 } else if (value.size() > 9 && SameNoCase(value.substr(0, 9), "Waypoint=")) {
                     int number;
                     if (!ParseInt32(Trim(value.substr(9)), number)) {
@@ -2055,6 +2100,8 @@ void Validator::PassTeams(void)
                               Fmt("waypoint %d is outside the waypoint range 0..99", number));
                     } else if (!WaypointDefined(number)) {
                         Error(body, entry.key, Fmt("waypoint %d is not defined in [Waypoints]", number));
+                    } else {
+                        info.originWaypoint = number;
                     }
                 } else {
                     Error(body, entry.key, Fmt("Origin must be Home or Waypoint=<n>, got '%s'", value.c_str()));
@@ -2094,14 +2141,19 @@ void Validator::PassTeams(void)
                     }
                     if (!IsObjectTypeName(typeName)) {
                         Error(body, entry.key, Fmt("unknown type '%s' in Members", typeName.c_str()));
+                    } else if (quantity >= 1) {
+                        TeamMemberInfo member;
+                        member.type = typeName;
+                        member.count = quantity;
+                        info.members.push_back(member);
                     }
                 }
             } else if (SameNoCase(entry.key, "Max")) {
                 bool ok = true, bounds = false;
-                ParseIntValue(body, entry.key, "Max", value, 1, 2147483647, ok, bounds);
+                info.maxCount = ParseIntValue(body, entry.key, "Max", value, 1, 2147483647, ok, bounds);
             } else if (SameNoCase(entry.key, "Priority")) {
                 bool ok = true, bounds = false;
-                ParseIntValue(body, entry.key, "Priority", value, -2147483647 - 1, 2147483647, ok, bounds);
+                info.priority = ParseIntValue(body, entry.key, "Priority", value, -2147483647 - 1, 2147483647, ok, bounds);
             } else if (SameNoCase(entry.key, "Flags")) {
                 std::vector<String> tokens = Split(value, ',');
                 for (size_t t = 0; t < tokens.size(); ++t) {
@@ -2109,6 +2161,16 @@ void Validator::PassTeams(void)
                     if (flag.empty() || FindEnumValue(flagsEnum, flag) >= 0 || SameNoCase(flag, "Reinforcable")) {
                         if (flag.empty()) {
                             Error(body, entry.key, "empty team flag");
+                        } else if (SameNoCase(flag, "Recruitable")) {
+                            info.flags |= MS2_TEAM_RECRUITABLE;
+                        } else if (SameNoCase(flag, "Prebuilt")) {
+                            info.flags |= MS2_TEAM_PREBUILT;
+                        } else if (SameNoCase(flag, "Autocreate")) {
+                            info.flags |= MS2_TEAM_AUTOCREATE;
+                        } else if (SameNoCase(flag, "Suicide")) {
+                            info.flags |= MS2_TEAM_SUICIDE;
+                        } else if (SameNoCase(flag, "RoundAbout")) {
+                            info.flags |= MS2_TEAM_ROUNDABOUT;
                         }
                         continue;
                     }
@@ -2118,6 +2180,7 @@ void Validator::PassTeams(void)
                 }
             } else if (SameNoCase(entry.key, "Orders")) {
                 ResolveReference(body, entry.key, "orderSet", value);
+                info.orders = value;
             } else {
                 Error(body, entry.key,
                       Fmt("unknown key '%s' for team (expected %s)", entry.key.c_str(), JoinEnum(FindEnumIndex("teamBodyField")).c_str()));
@@ -2129,6 +2192,7 @@ void Validator::PassTeams(void)
                 Error(body, REQUIRED[r], Fmt("missing required key %s for team '%s'", REQUIRED[r], named.name.c_str()));
             }
         }
+        teamInfo[low] = info;
     }
 }
 
@@ -2788,6 +2852,54 @@ void Validator::BuildCompiled(MS2CompiledMap& out) const
         objective.name = objectiveOrder[i].name;
         objective.initial = it->second.initial;
         out.objectives.push_back(objective);
+    }
+    for (size_t i = 0; i < orderSetOrder.size(); ++i) {
+        String low = Lower(orderSetOrder[i].name);
+        std::map<String, OrderSetInfo>::const_iterator it = orderSetInfo.find(low);
+        if (it == orderSetInfo.end()) {
+            continue;
+        }
+        MS2CompiledOrderSet set;
+        set.name = orderSetOrder[i].name;
+        set.loop = it->second.loop;
+        for (std::map<int, std::vector<ParsedOp> >::const_iterator s = it->second.stepOps.begin();
+             s != it->second.stepOps.end(); ++s) {
+            MS2CompiledOrderStep step;
+            step.number = s->first;
+            for (size_t o = 0; o < s->second.size(); ++o) {
+                ParsedOp const& src = s->second[o];
+                MS2CompiledOrder order;
+                order.def = src.def;
+                order.step = s->first;
+                order.sub = (int)o + 1;
+                order.values = src.values;
+                step.orders.push_back(order);
+            }
+            set.steps.push_back(step);
+        }
+        out.orderSets.push_back(set);
+    }
+    for (size_t i = 0; i < teamOrder.size(); ++i) {
+        String low = Lower(teamOrder[i].name);
+        std::map<String, TeamInfo>::const_iterator it = teamInfo.find(low);
+        if (it == teamInfo.end()) {
+            continue;
+        }
+        MS2CompiledTeam team;
+        team.name = teamOrder[i].name;
+        team.owner = it->second.owner;
+        team.originWaypoint = it->second.originWaypoint;
+        for (size_t m = 0; m < it->second.members.size(); ++m) {
+            MS2CompiledTeamMember member;
+            member.type = it->second.members[m].type;
+            member.count = it->second.members[m].count;
+            team.members.push_back(member);
+        }
+        team.maxCount = it->second.maxCount;
+        team.priority = it->second.priority;
+        team.flags = it->second.flags;
+        team.orders = it->second.orders;
+        out.teams.push_back(team);
     }
     for (size_t i = 0; i < rules.size(); ++i) {
         RuleInfo const& src = rules[i];

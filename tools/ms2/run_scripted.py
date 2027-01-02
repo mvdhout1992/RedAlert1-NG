@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Launch a real vanillara Debug session for one scripted R1 map fixture.
+"""Launch a real vanillara Debug session for one scripted R1/R2 map fixture.
 
 The runner copies the map into the game's data directory, writes a temporary
 spawn.ini with IsSinglePlayer=Yes, launches the Debug executable with
@@ -35,6 +35,17 @@ SKIP_ACTION_RE = re.compile(
     r"^tick=(?P<tick>\d+) action rule=(?P<rule>.+) entry=(?P<entry>\S+) result=skipped reason=(?P<reason>.+)$")
 SKIP_RE = re.compile(r"^tick=(?P<tick>\d+) skip rule=(?P<rule>.+) reason=(?P<reason>.+)$")
 DIAG_RE = re.compile(r"(error|warning):")
+TEAM_RE = re.compile(r"^tick=(?P<tick>\d+) team=(?P<team>\S+) instance=(?P<instance>\d+) members=(?P<members>\d+) started$")
+ORDER_RE = re.compile(
+    r"^tick=(?P<tick>\d+) team=(?P<team>\S+) step=(?P<step>\d+) order=(?P<sub>\d+):(?P<order>\S+) "
+    r"result=(?P<result>\S+)(?: reason=(?P<reason>\S+))?(?: (?P<detail>.+))?$")
+COMMAND_RE = re.compile(
+    r"^tick=(?P<tick>\d+) command kind=(?P<kind>\S+) target=(?P<target>\S+) result=(?P<result>ok|skipped)"
+    r"(?: reason=(?P<reason>\S+))?$")
+PRES_RE = re.compile(
+    r"^tick=(?P<tick>\d+) presentation kind=(?P<kind>\S+) houses=(?P<houses>\S*) detail=(?P<detail>\S+)$")
+RESULT_RE = re.compile(r"^tick=(?P<tick>\d+) result=(?P<result>win|lose)$")
+PRESENTATION_ACTIONS = ("Message", "PlaySound", "PlaySpeech", "PlayMusic", "RevealRegion", "RevealMap")
 
 
 def default_data_dir(exe):
@@ -47,6 +58,7 @@ def default_data_dir(exe):
 
 def parse_trace(text):
     fires, actions, skipped_actions, skips = [], [], [], []
+    teams, orders, commands, presentations, results = [], [], [], [], []
     for raw in text.splitlines():
         line = raw.rstrip("\r\n")
         m = FIRE_RE.match(line)
@@ -66,7 +78,86 @@ def parse_trace(text):
         m = SKIP_RE.match(line)
         if m:
             skips.append({"tick": int(m.group("tick")), "rule": m.group("rule"), "reason": m.group("reason")})
-    return {"fires": fires, "actions": actions, "skipped_actions": skipped_actions, "skips": skips}
+            continue
+        m = TEAM_RE.match(line)
+        if m:
+            teams.append({"tick": int(m.group("tick")), "team": m.group("team"),
+                          "instance": int(m.group("instance")), "members": int(m.group("members"))})
+            continue
+        m = ORDER_RE.match(line)
+        if m:
+            record = {"tick": int(m.group("tick")), "team": m.group("team"), "step": int(m.group("step")),
+                      "sub": int(m.group("sub")), "order": m.group("order"), "result": m.group("result")}
+            if m.group("reason") is not None:
+                record["reason"] = m.group("reason")
+            if m.group("detail") is not None:
+                record["detail"] = m.group("detail")
+            orders.append(record)
+            continue
+        m = COMMAND_RE.match(line)
+        if m:
+            record = {"tick": int(m.group("tick")), "kind": m.group("kind"), "target": m.group("target"),
+                      "result": m.group("result")}
+            if m.group("reason") is not None:
+                record["reason"] = m.group("reason")
+            commands.append(record)
+            continue
+        m = PRES_RE.match(line)
+        if m:
+            presentations.append({"tick": int(m.group("tick")), "kind": m.group("kind"),
+                                  "houses": m.group("houses"), "detail": m.group("detail")})
+            continue
+        m = RESULT_RE.match(line)
+        if m:
+            results.append({"tick": int(m.group("tick")), "result": m.group("result")})
+    return {"fires": fires, "actions": actions, "skipped_actions": skipped_actions, "skips": skips,
+            "teams": teams, "orders": orders, "commands": commands, "presentations": presentations,
+            "results": results}
+
+
+def action_type(entry):
+    return entry.rsplit(".", 1)[-1]
+
+
+def simulation_records(trace):
+    """Simulation-relevant records; presentation queue items and presentation actions are excluded."""
+    records = []
+    for rec in trace["fires"]:
+        records.append("%d|fire|%s" % (rec["tick"], rec["rule"]))
+    for rec in trace["actions"]:
+        kind = action_type(rec["entry"])
+        if kind in PRESENTATION_ACTIONS:
+            continue
+        records.append("%d|action|%s|%s" % (rec["tick"], rec["rule"], kind))
+    for rec in trace["skipped_actions"]:
+        kind = action_type(rec["entry"])
+        if kind in PRESENTATION_ACTIONS:
+            continue
+        records.append("%d|skip-action|%s|%s|%s" % (rec["tick"], rec["rule"], kind, rec["reason"]))
+    for rec in trace["teams"]:
+        records.append("%d|team|%s|%d" % (rec["tick"], rec["team"], rec["members"]))
+    for rec in trace["orders"]:
+        records.append("%d|order|%s|%d|%s|%s|%s|%s" % (
+            rec["tick"], rec["team"], rec["step"], rec["order"], rec["result"], rec.get("reason", ""),
+            rec.get("detail", "")))
+    for rec in trace["commands"]:
+        records.append("%d|command|%s|%s|%s|%s" % (
+            rec["tick"], rec["kind"], rec["target"], rec["result"], rec.get("reason", "")))
+    for rec in trace["results"]:
+        records.append("%d|result|%s" % (rec["tick"], rec["result"]))
+    return records
+
+
+def simulation_hash(trace):
+    payload = "\n".join(simulation_records(trace)).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def subset_matches(record, spec):
+    for key, value in spec.items():
+        if record.get(key) != value:
+            return False
+    return True
 
 
 def check_trace_expectations(expect, trace, output, problems):
@@ -105,6 +196,17 @@ def check_trace_expectations(expect, trace, output, problems):
     for token in expect.get("diagnosticsContain", []):
         if token not in output:
             problems.append("diagnostic output does not contain %r" % token)
+    for key, trace_key in (("commands", "commands"), ("orders", "orders"), ("teamStarts", "teams"),
+                           ("presentations", "presentations"), ("results", "results")):
+        for spec in expect.get(key, []):
+            if not any(subset_matches(rec, spec) for rec in trace[trace_key]):
+                problems.append("missing %s record %s" % (key, spec))
+    for spec in expect.get("forbidCommands", []):
+        if any(subset_matches(rec, spec) for rec in trace["commands"]):
+            problems.append("forbidden command record %s occurred" % spec)
+    for spec in expect.get("forbidOrders", []):
+        if any(subset_matches(rec, spec) for rec in trace["orders"]):
+            problems.append("forbidden order record %s occurred" % spec)
 
 
 def safe_rel(path, root):
@@ -139,7 +241,7 @@ def observation_sha256(lines):
 
 def run_game(exe, data, map_path, ticks, trace_path, timeout, observe_path=None, include_trace=True):
     os.makedirs(data, exist_ok=True)
-    map_name = "ms2r1_%s.mpr" % uuid.uuid4().hex[:12]
+    map_name = "ms2fx_%s.mpr" % uuid.uuid4().hex[:12]
     map_target = os.path.join(data, map_name)
     spawn_path = os.path.join(data, "spawn.ini")
     backup = None
@@ -184,6 +286,8 @@ def main(argv=None):
     parser.add_argument("--baseline", default=None, help="legacy baseline JSON to compare against")
     parser.add_argument("--record-baseline", default=None, help="write observed legacy baseline JSON")
     parser.add_argument("--ticks", type=int, default=None, help="simulation ticks to run")
+    parser.add_argument("--expect", choices=["win", "lose"], default=None,
+                        help="require the session to end with this MS2 result")
     parser.add_argument("--data", default=None, help="game data directory (default: build share)")
     parser.add_argument("--timeout", type=float, default=90.0)
     parser.add_argument("-v", "--verbose", action="store_true")
@@ -207,6 +311,9 @@ def main(argv=None):
     if os.path.isfile(expect_path):
         with open(expect_path, "r", encoding="utf-8") as handle:
             expect = json.load(handle)
+
+    if args.expect is not None:
+        expect["expectResult"] = args.expect
 
     baseline = None
     if args.baseline:
@@ -248,6 +355,45 @@ def main(argv=None):
                 if trace_text.strip():
                     problems.append("trace is not empty (%d line(s))" % len(trace_text.splitlines()))
             check_trace_expectations(expect, trace, output, problems)
+            wanted_result = expect.get("expectResult")
+            if wanted_result:
+                if not trace["results"]:
+                    problems.append("no result record in trace, expected %s" % wanted_result)
+                else:
+                    last_result = trace["results"][-1]
+                    if last_result["result"] != wanted_result:
+                        problems.append("result %s at tick %d, expected %s" %
+                                        (last_result["result"], last_result["tick"], wanted_result))
+                    if "resultTick" in expect and last_result["tick"] != expect["resultTick"]:
+                        problems.append("result at tick %d, expected tick %d" %
+                                        (last_result["tick"], expect["resultTick"]))
+                    if len(trace["results"]) != 1:
+                        problems.append("%d result records, expected exactly one" % len(trace["results"]))
+            sim_hash = simulation_hash(trace)
+            free_map = expect.get("presentationFreeMap")
+            if free_map:
+                alt_path = os.path.join(os.path.dirname(map_path), free_map)
+                if not os.path.isfile(alt_path):
+                    problems.append("presentation-free map not found: %s" % alt_path)
+                else:
+                    alt_trace_path = os.path.join(temp_dir, "nopres_trace.log")
+                    alt_code, alt_output, alt_error = run_game(exe, data, alt_path, ticks, alt_trace_path,
+                                                                args.timeout, None)
+                    if alt_error is not None:
+                        problems.append("presentation-free run: %s" % alt_error)
+                    elif alt_code != 0:
+                        problems.append("presentation-free run exited %s" % alt_code)
+                    else:
+                        with open(alt_trace_path, "r", encoding="utf-8", errors="replace") as handle:
+                            alt_trace = parse_trace(handle.read())
+                        alt_hash = simulation_hash(alt_trace)
+                        if alt_hash != sim_hash:
+                            problems.append("simulation hash %s differs from presentation-free run %s" %
+                                            (sim_hash, alt_hash))
+                        if not trace["presentations"]:
+                            problems.append("presentation queue is empty in the main run")
+        else:
+            sim_hash = simulation_hash(trace)
 
         observation_lines = []
         if need_observe:
@@ -290,9 +436,10 @@ def main(argv=None):
         for line in problems:
             print("FAIL %s" % line)
         if args.verbose or not problems:
-            print("map=%s ticks=%d exit=%s fires=%d actions=%d skips=%d trace=%s" %
+            print("map=%s ticks=%d exit=%s fires=%d actions=%d skips=%d orders=%d commands=%d simHash=%s trace=%s" %
                   (safe_rel(map_path, ROOT), ticks, code,
                    len(trace["fires"]), len(trace["actions"]), len(trace["skips"]),
+                   len(trace["orders"]), len(trace["commands"]), sim_hash[:16],
                    safe_rel(trace_path, ROOT) if external_trace else "<temp>"))
             if args.verbose:
                 for rec in trace["fires"]:

@@ -1,0 +1,341 @@
+{
+  "runTicks": 500,
+  "exit": 0,
+  "firesExact": [
+    {
+      "tick": 1,
+      "rule": "Setup"
+    },
+    {
+      "tick": 1,
+      "rule": "Pres"
+    },
+    {
+      "tick": 30,
+      "rule": "Cleanup"
+    },
+    {
+      "tick": 30,
+      "rule": "OverCapTeam"
+    }
+  ],
+  "presentations": [
+    {
+      "tick": 1,
+      "kind": "RevealRegion",
+      "detail": "Near"
+    },
+    {
+      "tick": 1,
+      "kind": "RevealMap",
+      "detail": "Map"
+    },
+    {
+      "tick": 1,
+      "kind": "PlaySound",
+      "detail": "ACKNO"
+    },
+    {
+      "tick": 1,
+      "kind": "PlaySpeech",
+      "detail": "REINFOR1"
+    },
+    {
+      "tick": 1,
+      "kind": "PlayMusic",
+      "detail": "BIGF226M"
+    }
+  ],
+  "commands": [
+    {
+      "tick": 1,
+      "kind": "CreateTeam",
+      "target": "Mover",
+      "result": "ok"
+    },
+    {
+      "tick": 1,
+      "kind": "ReinforceTeam",
+      "target": "Reinf",
+      "result": "ok"
+    },
+    {
+      "tick": 1,
+      "kind": "ReinforceTeam",
+      "target": "Reinf",
+      "result": "skipped",
+      "reason": "team-max"
+    },
+    {
+      "tick": 1,
+      "kind": "GiveCredits",
+      "target": "Greece",
+      "result": "ok"
+    },
+    {
+      "tick": 1,
+      "kind": "DestroyObject",
+      "target": "Target",
+      "result": "ok"
+    },
+    {
+      "tick": 30,
+      "kind": "DestroyTeam",
+      "target": "Victim",
+      "result": "ok"
+    },
+    {
+      "tick": 30,
+      "kind": "DestroyTeam",
+      "target": "Victim2",
+      "result": "ok"
+    },
+    {
+      "tick": 30,
+      "kind": "CreateTeam",
+      "target": "Mover",
+      "result": "skipped",
+      "reason": "team-max"
+    },
+    {
+      "tick": 30,
+      "kind": "GiveCredits",
+      "target": "Greece",
+      "result": "ok"
+    },
+    {
+      "tick": 30,
+      "kind": "ReinforceTeam",
+      "target": "Reinf",
+      "result": "skipped",
+      "reason": "team-max"
+    },
+    {
+      "tick": 1,
+      "kind": "DestroyObject",
+      "target": "Target2",
+      "result": "ok"
+    },
+    {
+      "tick": 1,
+      "kind": "CreateTeam",
+      "target": "Striker",
+      "result": "ok"
+    }
+  ],
+  "teamStarts": [
+    {
+      "tick": 1,
+      "team": "Mover",
+      "members": 1
+    },
+    {
+      "tick": 1,
+      "team": "Reinf",
+      "members": 2
+    },
+    {
+      "tick": 1,
+      "team": "Builder",
+      "members": 1
+    },
+    {
+      "tick": 1,
+      "team": "Transporter",
+      "members": 2
+    },
+    {
+      "tick": 1,
+      "team": "Loader",
+      "members": 1
+    },
+    {
+      "tick": 1,
+      "team": "Striker",
+      "members": 1
+    }
+  ],
+  "orders": [
+    {
+      "tick": 173,
+      "team": "Mover",
+      "step": 1,
+      "order": "Move",
+      "result": "arrived"
+    },
+    {
+      "tick": 202,
+      "team": "Mover",
+      "step": 2,
+      "order": "Wait",
+      "result": "timeout"
+    },
+    {
+      "tick": 216,
+      "team": "Mover",
+      "step": 3,
+      "order": "Guard",
+      "result": "timeout"
+    },
+    {
+      "tick": 216,
+      "team": "Mover",
+      "step": 4,
+      "order": "Stop",
+      "result": "done"
+    },
+    {
+      "tick": 1,
+      "team": "BadMover",
+      "step": 1,
+      "order": "Move",
+      "result": "unreachable"
+    },
+    {
+      "tick": 15,
+      "team": "BadMover",
+      "step": 2,
+      "order": "Wait",
+      "result": "timeout"
+    },
+    {
+      "tick": 15,
+      "team": "BadMover",
+      "step": 3,
+      "order": "Stop",
+      "result": "done"
+    },
+    {
+      "tick": 15,
+      "team": "Looper",
+      "step": 1,
+      "order": "Wait",
+      "result": "timeout"
+    },
+    {
+      "tick": 15,
+      "team": "Looper",
+      "step": 2,
+      "order": "Goto",
+      "result": "goto"
+    },
+    {
+      "tick": 1,
+      "team": "Spinner",
+      "step": 1,
+      "order": "Goto",
+      "result": "skipped",
+      "reason": "step-limit"
+    },
+    {
+      "tick": 21,
+      "team": "Builder",
+      "step": 1,
+      "order": "Deploy",
+      "result": "done",
+      "detail": "building=FACT"
+    },
+    {
+      "tick": 21,
+      "team": "Builder",
+      "step": 2,
+      "order": "Stop",
+      "result": "done"
+    },
+    {
+      "team": "Transporter",
+      "step": 1,
+      "order": "Load",
+      "result": "done",
+      "detail": "passengers=1 onmap=0"
+    },
+    {
+      "team": "Transporter",
+      "step": 2,
+      "order": "Unload",
+      "result": "done",
+      "detail": "passengers=0 onmap=1"
+    },
+    {
+      "team": "Transporter",
+      "step": 3,
+      "order": "Stop",
+      "result": "done"
+    },
+    {
+      "tick": 1,
+      "team": "Loader",
+      "step": 1,
+      "order": "Load",
+      "result": "done",
+      "reason": "no-transport"
+    },
+    {
+      "team": "Hunter",
+      "step": 1,
+      "order": "Hunt",
+      "result": "done"
+    },
+    {
+      "tick": 96,
+      "team": "Retreater",
+      "step": 1,
+      "order": "Retreat",
+      "result": "retreated"
+    },
+    {
+      "tick": 115,
+      "team": "Reinf",
+      "step": 1,
+      "order": "Move",
+      "result": "arrived"
+    },
+    {
+      "tick": 131,
+      "team": "Patroller",
+      "step": 1,
+      "order": "Patrol",
+      "result": "arrived"
+    },
+    {
+      "tick": 422,
+      "team": "Patroller",
+      "step": 1,
+      "order": "Patrol",
+      "result": "arrived"
+    },
+    {
+      "team": "Striker",
+      "step": 1,
+      "order": "Attack",
+      "result": "done"
+    }
+  ],
+  "forbidOrders": [
+    {
+      "team": "Mover",
+      "step": 1,
+      "order": "Move",
+      "result": "timeout"
+    },
+    {
+      "team": "BadMover",
+      "step": 1,
+      "order": "Move",
+      "result": "arrived"
+    },
+    {
+      "team": "Transporter",
+      "step": 1,
+      "order": "Unload",
+      "result": "done"
+    },
+    {
+      "team": "Transporter",
+      "step": 2,
+      "order": "Unload",
+      "result": "done",
+      "detail": "passengers=1 onmap=0"
+    }
+  ]
+}

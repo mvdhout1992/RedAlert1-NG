@@ -1,0 +1,173 @@
+{
+  "runTicks": 2900,
+  "exit": 0,
+  "expectResult": "win",
+  "resultTick": 2810,
+  "presentationFreeMap": "bridgehead_win_nopres.ini",
+  "firesExact": [
+    {
+      "tick": 1,
+      "rule": "BeachContact"
+    },
+    {
+      "tick": 2,
+      "rule": "AutoMoveToBridge"
+    },
+    {
+      "tick": 440,
+      "rule": "BridgeSecured"
+    },
+    {
+      "tick": 441,
+      "rule": "AutoCaptureHQ"
+    },
+    {
+      "tick": 552,
+      "rule": "ForwardHQCaptured"
+    },
+    {
+      "tick": 2701,
+      "rule": "BringRelief"
+    },
+    {
+      "tick": 2701,
+      "rule": "LaunchCounter"
+    },
+    {
+      "tick": 2810,
+      "rule": "MissionWon"
+    }
+  ],
+  "forbidFired": [
+    "ForwardHQLost"
+  ],
+  "presentations": [
+    {
+      "tick": 1,
+      "kind": "Message",
+      "detail": "BeachHeld"
+    },
+    {
+      "tick": 440,
+      "kind": "Message",
+      "detail": "BridgeTaken"
+    },
+    {
+      "tick": 552,
+      "kind": "Message",
+      "detail": "HQCaptured"
+    },
+    {
+      "tick": 2701,
+      "kind": "Message",
+      "detail": "ReliefArrived"
+    },
+    {
+      "tick": 2701,
+      "kind": "Message",
+      "detail": "CounterAttack"
+    },
+    {
+      "tick": 2810,
+      "kind": "Message",
+      "detail": "MissionWon"
+    }
+  ],
+  "commands": [
+    {
+      "tick": 2,
+      "kind": "CreateTeam",
+      "target": "PlayerBridge",
+      "result": "ok"
+    },
+    {
+      "tick": 441,
+      "kind": "CreateTeam",
+      "target": "HQEngineer",
+      "result": "ok"
+    },
+    {
+      "tick": 2701,
+      "kind": "ReinforceTeam",
+      "target": "Relief",
+      "result": "ok"
+    },
+    {
+      "tick": 2701,
+      "kind": "ReinforceTeam",
+      "target": "SovietCounter",
+      "result": "ok"
+    },
+    {
+      "tick": 2810,
+      "kind": "Win",
+      "target": "Players",
+      "result": "ok"
+    }
+  ],
+  "orders": [
+    {
+      "tick": 2,
+      "team": "PlayerBridge",
+      "step": 1,
+      "order": "Move",
+      "result": "started"
+    },
+    {
+      "tick": 463,
+      "team": "PlayerBridge",
+      "step": 1,
+      "order": "Move",
+      "result": "arrived"
+    },
+    {
+      "tick": 552,
+      "team": "HQEngineer",
+      "step": 1,
+      "order": "Attack",
+      "result": "done"
+    },
+    {
+      "tick": 2701,
+      "team": "Relief",
+      "step": 1,
+      "order": "Move",
+      "result": "started"
+    },
+    {
+      "tick": 2701,
+      "team": "SovietCounter",
+      "step": 1,
+      "order": "Move",
+      "result": "started"
+    }
+  ],
+  "teamStarts": [
+    {
+      "tick": 2,
+      "team": "PlayerBridge",
+      "members": 3
+    },
+    {
+      "tick": 441,
+      "team": "HQEngineer",
+      "members": 1
+    },
+    {
+      "tick": 2701,
+      "team": "Relief",
+      "members": 6
+    },
+    {
+      "tick": 2701,
+      "team": "SovietCounter",
+      "members": 6
+    }
+  ],
+  "results": [
+    {
+      "tick": 2810,
+      "result": "win"
+    }
+  ]
+}

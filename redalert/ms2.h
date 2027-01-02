@@ -50,6 +50,7 @@ int MS2_Validate_Map_File(char const* path);
 void MS2_Scenario_Reset(void);
 int MS2_Scenario_Load(char const* mapPath);
 void MS2_Tick(void);
+int MS2_Result_State(void); /*  0 none, 1 win, 2 lose after an MS2 Win/Lose action */
 void MS2_Finish_Scripted_Run(int exitCode);
 void MS2_Notify_ObjectDestroyed(ObjectClass* object, HousesType by);
 void MS2_Notify_ObjectCaptured(ObjectClass* object, HousesType newOwner);

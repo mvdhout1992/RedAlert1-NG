@@ -1,0 +1,69 @@
+{
+  "runTicks": 460,
+  "exit": 0,
+  "expectResult": "lose",
+  "resultTick": 442,
+  "firesExact": [
+    {
+      "tick": 1,
+      "rule": "BeachContact"
+    },
+    {
+      "tick": 2,
+      "rule": "AutoMoveToBridge"
+    },
+    {
+      "tick": 440,
+      "rule": "BridgeSecured"
+    },
+    {
+      "tick": 441,
+      "rule": "AutoDestroyHQ"
+    },
+    {
+      "tick": 442,
+      "rule": "ForwardHQLost"
+    }
+  ],
+  "forbidFired": [
+    "ForwardHQCaptured",
+    "MissionWon"
+  ],
+  "presentations": [
+    {
+      "tick": 1,
+      "kind": "Message",
+      "detail": "BeachHeld"
+    },
+    {
+      "tick": 440,
+      "kind": "Message",
+      "detail": "BridgeTaken"
+    },
+    {
+      "tick": 442,
+      "kind": "Message",
+      "detail": "ForwardHQLost"
+    }
+  ],
+  "commands": [
+    {
+      "tick": 441,
+      "kind": "DestroyObject",
+      "target": "ForwardHQ",
+      "result": "ok"
+    },
+    {
+      "tick": 442,
+      "kind": "Lose",
+      "target": "Players",
+      "result": "ok"
+    }
+  ],
+  "results": [
+    {
+      "tick": 442,
+      "result": "lose"
+    }
+  ]
+}

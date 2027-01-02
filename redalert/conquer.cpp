@@ -247,7 +247,7 @@ void Main_Game(int argc, char* argv[])
             for (int tick = 0; tick < MS2RunTicks; ++tick) {
                 Logic.AI();
                 Frame++;
-                if (!GameActive) {
+                if (!GameActive || MS2_Result_State() != 0) {
                     break;
                 }
             }
