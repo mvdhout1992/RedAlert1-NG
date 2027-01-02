@@ -145,6 +145,8 @@ set(REDALERT_SRC
     tooltip.cpp
     tracker.cpp
     trigger.cpp
+    ms2.cpp
+    ms2_catalogue_generated.cpp
     trigtype.cpp
     txtlabel.cpp
     udata.cpp

@@ -1,0 +1,1047 @@
+{
+  "schema": "ms2-validation-corpus",
+  "schemaVersion": 1,
+  "launchFlags": [
+    "-MINIMIZED",
+    "-NOAUDIO",
+    "-NOINTRO",
+    "-LOCALHOST"
+  ],
+  "errorClasses": {
+    "unknown-version": [
+      "negative/unknown_version.ini",
+      "negative/missing_version.ini"
+    ],
+    "malformed-section": [
+      "negative/malformed_section.ini",
+      "negative/index_wrong_word.ini"
+    ],
+    "duplicate-name": [
+      "negative/duplicate_name.ini"
+    ],
+    "unindexed-body": [
+      "negative/unindexed_body.ini"
+    ],
+    "unresolved-reference": [
+      "negative/unresolved_region.ini",
+      "negative/unresolved_tag.ini",
+      "negative/unresolved_timer.ini",
+      "negative/unresolved_team.ini",
+      "negative/unresolved_rule.ini",
+      "negative/unresolved_objective.ini",
+      "negative/unresolved_message.ini",
+      "negative/unresolved_variable.ini",
+      "negative/unresolved_order_set.ini"
+    ],
+    "wrong-reference-kind": [
+      "negative/wrong_reference_kind.ini"
+    ],
+    "missing-field": [
+      "negative/missing_field.ini"
+    ],
+    "extra-field": [
+      "negative/extra_field.ini",
+      "negative/unknown_condition.ini"
+    ],
+    "bad-numeric-bounds": [
+      "negative/bad_numeric_bounds.ini"
+    ],
+    "empty-region": [
+      "negative/empty_region.ini"
+    ],
+    "out-of-map": [
+      "negative/out_of_map_cell.ini",
+      "negative/waypoint_out_of_range.ini"
+    ],
+    "missing-waypoint": [
+      "negative/missing_waypoint.ini"
+    ],
+    "tag-zero-objects": [
+      "negative/tag_zero_objects.ini"
+    ],
+    "tag-ambiguous-objects": [
+      "negative/tag_ambiguous.ini"
+    ],
+    "tag-cell-trigger": [
+      "negative/tag_cell_trigger.ini"
+    ],
+    "unknown-house": [
+      "negative/unknown_house.ini"
+    ],
+    "unknown-type": [
+      "negative/unknown_type.ini"
+    ],
+    "unknown-sound": [
+      "negative/unknown_sound.ini"
+    ],
+    "unknown-speech": [
+      "negative/unknown_speech.ini"
+    ],
+    "unknown-theme": [
+      "negative/unknown_theme.ini"
+    ],
+    "unknown-movie": [
+      "negative/unknown_movie.ini"
+    ],
+    "unknown-special": [
+      "negative/unknown_special.ini"
+    ],
+    "negated-edge": [
+      "negative/negated_edge.ini"
+    ],
+    "unknown-objective-state": [
+      "negative/unknown_objective_state.ini"
+    ],
+    "terminal-objective-transition": [
+      "negative/terminal_objective_transition.ini"
+    ],
+    "illegal-formation": [
+      "negative/illegal_formation.ini"
+    ],
+    "illegal-quarry": [
+      "negative/illegal_quarry.ini"
+    ],
+    "goto-outside-set": [
+      "negative/goto_outside_set.ini"
+    ],
+    "once-no-trigger": [
+      "negative/once_no_trigger.ini"
+    ],
+    "over-cap": [
+      "negative/over_cap_conditions.ini",
+      "negative/over_cap_actions.ini"
+    ]
+  },
+  "warningClasses": {
+    "order-set-loop": [
+      "positive/bridgehead.ini",
+      "warnings/order_set_loop.ini"
+    ],
+    "repeat-level-no-cooldown": [
+      "warnings/repeat_level_no_cooldown.ini"
+    ],
+    "unreachable-rule": [
+      "warnings/unreachable_rule.ini"
+    ],
+    "rule-enables-self": [
+      "warnings/rule_enables_self.ini"
+    ],
+    "redundant-condition": [
+      "warnings/redundant_condition.ini"
+    ],
+    "missing-for-house-groups": [
+      "warnings/missing_for_house_groups.ini"
+    ],
+    "visible-timer": [
+      "warnings/visible_timer.ini"
+    ],
+    "win-lose-mix": [
+      "warnings/win_lose_mix.ini"
+    ]
+  },
+  "legacyWarningBaseline": [],
+  "fixtures": [
+    {
+      "file": "positive/opt_in.ini",
+      "exit": 0,
+      "legacy": false,
+      "classes": [
+        "positive"
+      ],
+      "diagnostics": []
+    },
+    {
+      "file": "positive/beach_contact_rule.ini",
+      "exit": 0,
+      "legacy": false,
+      "classes": [
+        "positive"
+      ],
+      "diagnostics": []
+    },
+    {
+      "file": "positive/hold_beach_objective.ini",
+      "exit": 0,
+      "legacy": false,
+      "classes": [
+        "positive"
+      ],
+      "diagnostics": []
+    },
+    {
+      "file": "positive/bridgehead.ini",
+      "exit": 0,
+      "legacy": false,
+      "classes": [
+        "positive",
+        "order-set-loop"
+      ],
+      "diagnostics": [
+        {
+          "severity": "warning",
+          "section": "MS2.OrderSet.CounterAttack",
+          "key": "03.Step",
+          "reason": "order set 'CounterAttack' cannot terminate: Goto Step=1 loops back to step 1 without a positive Wait, Guard or Stop (add Loop=yes if intended)"
+        }
+      ]
+    },
+    {
+      "file": "positive/order_set_loop_yes.ini",
+      "exit": 0,
+      "legacy": false,
+      "classes": [
+        "positive"
+      ],
+      "diagnostics": []
+    },
+    {
+      "file": "positive/order_set_bounded_loop.ini",
+      "exit": 0,
+      "legacy": false,
+      "classes": [
+        "positive"
+      ],
+      "diagnostics": []
+    },
+    {
+      "file": "negative/unknown_version.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "unknown-version"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2",
+          "key": "Version",
+          "reason": "unsupported version 2 (expected 1)"
+        }
+      ]
+    },
+    {
+      "file": "negative/missing_version.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "unknown-version"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2",
+          "key": "Version",
+          "reason": "missing required key Version"
+        }
+      ]
+    },
+    {
+      "file": "negative/malformed_section.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "malformed-section"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2",
+          "key": "Bogus",
+          "reason": "unknown key 'Bogus' in [MS2]"
+        }
+      ]
+    },
+    {
+      "file": "negative/index_wrong_word.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "malformed-section"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Regions",
+          "key": "Beach",
+          "reason": "index entry for region 'Beach' must be 'Region', got 'Regions'"
+        }
+      ]
+    },
+    {
+      "file": "negative/duplicate_name.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "duplicate-name"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Regions",
+          "key": "beach",
+          "reason": "duplicate region name 'beach'"
+        }
+      ]
+    },
+    {
+      "file": "negative/unindexed_body.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "unindexed-body"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Region.Ghost",
+          "key": "",
+          "reason": "region 'Ghost' is not listed in [MS2.Regions]"
+        }
+      ]
+    },
+    {
+      "file": "negative/unresolved_region.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "unresolved-reference"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Rule.BeachContact",
+          "key": "Condition.1.Region",
+          "reason": "unresolved region 'Beach2'"
+        }
+      ]
+    },
+    {
+      "file": "negative/unresolved_tag.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "unresolved-reference"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Rule.Watch",
+          "key": "Condition.1.Tag",
+          "reason": "unresolved tag 'ForwardHQ2'"
+        }
+      ]
+    },
+    {
+      "file": "negative/unresolved_timer.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "unresolved-reference"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Rule.Go",
+          "key": "Action.1.Timer",
+          "reason": "unresolved timer 'MissingClock'"
+        }
+      ]
+    },
+    {
+      "file": "negative/unresolved_team.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "unresolved-reference"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Rule.Call",
+          "key": "Action.1.Team",
+          "reason": "unresolved team 'Relief2'"
+        }
+      ]
+    },
+    {
+      "file": "negative/unresolved_rule.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "unresolved-reference"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Rule.Opener",
+          "key": "Action.1.Rule",
+          "reason": "unresolved rule 'GhostRule'"
+        }
+      ]
+    },
+    {
+      "file": "negative/unresolved_objective.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "unresolved-reference"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Rule.Finish",
+          "key": "Action.1.Objective",
+          "reason": "unresolved objective 'GhostObj'"
+        }
+      ]
+    },
+    {
+      "file": "negative/unresolved_message.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "unresolved-reference"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Rule.Say",
+          "key": "Action.1.Message",
+          "reason": "unresolved message 'GhostMsg'"
+        }
+      ]
+    },
+    {
+      "file": "negative/unresolved_variable.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "unresolved-reference"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Rule.Count",
+          "key": "Action.1.Variable",
+          "reason": "unresolved variable 'GhostVar'"
+        }
+      ]
+    },
+    {
+      "file": "negative/unresolved_order_set.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "unresolved-reference"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Team.Relief",
+          "key": "Orders",
+          "reason": "unresolved order set 'GhostOrders'"
+        }
+      ]
+    },
+    {
+      "file": "negative/wrong_reference_kind.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "wrong-reference-kind"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Rule.Wrong",
+          "key": "Condition.1.Type",
+          "reason": "wrong reference kind: 'Win' is an action, not a condition"
+        }
+      ]
+    },
+    {
+      "file": "negative/missing_field.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "missing-field"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Rule.Incomplete",
+          "key": "Condition.1.House",
+          "reason": "missing required field 'House' for condition RegionOccupied"
+        }
+      ]
+    },
+    {
+      "file": "negative/extra_field.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "extra-field"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Rule.Extra",
+          "key": "Condition.1.Bogus",
+          "reason": "unknown field 'Bogus' for condition RegionOccupied"
+        }
+      ]
+    },
+    {
+      "file": "negative/unknown_condition.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "extra-field"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Rule.Odd",
+          "key": "Condition.1.Type",
+          "reason": "unknown condition 'RegionOccupiedX'"
+        }
+      ]
+    },
+    {
+      "file": "negative/bad_numeric_bounds.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "bad-numeric-bounds"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Variables",
+          "key": "Broken",
+          "reason": "bad numeric bounds: Min 5 exceeds Max 1"
+        }
+      ]
+    },
+    {
+      "file": "negative/empty_region.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "empty-region"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Region.Bridge",
+          "key": "",
+          "reason": "region 'Bridge' is empty"
+        }
+      ]
+    },
+    {
+      "file": "negative/out_of_map_cell.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "out-of-map"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Region.Bridge",
+          "key": "Shape.1",
+          "reason": "cell 99999 is outside the playable map"
+        }
+      ]
+    },
+    {
+      "file": "negative/missing_waypoint.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "missing-waypoint"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Region.Bridge",
+          "key": "Shape.1",
+          "reason": "waypoint 55 is not defined in [Waypoints]"
+        }
+      ]
+    },
+    {
+      "file": "negative/waypoint_out_of_range.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "out-of-map"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Region.Bridge",
+          "key": "Shape.1",
+          "reason": "waypoint 120 is outside the waypoint range 0..99"
+        }
+      ]
+    },
+    {
+      "file": "negative/tag_zero_objects.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "tag-zero-objects"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Tags",
+          "key": "ForwardHQ",
+          "reason": "unresolved tag 'ForwardHQ': no pre-placed object at cell 1290 (10,10)"
+        }
+      ]
+    },
+    {
+      "file": "negative/tag_ambiguous.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "tag-ambiguous-objects"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Tags",
+          "key": "ForwardHQ",
+          "reason": "ambiguous tag 'ForwardHQ': 2 pre-placed objects at cell 1586 (50,12)"
+        }
+      ]
+    },
+    {
+      "file": "negative/tag_cell_trigger.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "tag-cell-trigger"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Tags",
+          "key": "ForwardHQ",
+          "reason": "tag 'ForwardHQ' points at a cell trigger at cell 1586 (50,12)"
+        }
+      ]
+    },
+    {
+      "file": "negative/unknown_house.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "unknown-house"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Rule.Visit",
+          "key": "Condition.1.House",
+          "reason": "unknown house 'Narnia'"
+        }
+      ]
+    },
+    {
+      "file": "negative/unknown_type.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "unknown-type"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Team.Relief",
+          "key": "Members",
+          "reason": "unknown type 'E99' in Members"
+        }
+      ]
+    },
+    {
+      "file": "negative/unknown_sound.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "unknown-sound"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Rule.Noise",
+          "key": "Action.1.Sound",
+          "reason": "unknown sound 'ZapZap'"
+        }
+      ]
+    },
+    {
+      "file": "negative/unknown_speech.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "unknown-speech"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Rule.Talk",
+          "key": "Action.1.Speech",
+          "reason": "unknown speech 'NopeSpeech'"
+        }
+      ]
+    },
+    {
+      "file": "negative/unknown_theme.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "unknown-theme"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Rule.Tune",
+          "key": "Action.1.Theme",
+          "reason": "unknown theme 'NoSuchTheme'"
+        }
+      ]
+    },
+    {
+      "file": "negative/unknown_movie.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "unknown-movie"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Rule.Reel",
+          "key": "Action.1.Movie",
+          "reason": "unknown movie 'NoSuchMovie'"
+        }
+      ]
+    },
+    {
+      "file": "negative/unknown_special.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "unknown-special"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Rule.Boom",
+          "key": "Action.1.Special",
+          "reason": "unknown special weapon 'DeathRay'"
+        }
+      ]
+    },
+    {
+      "file": "negative/negated_edge.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "negated-edge"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Rule.NotDead",
+          "key": "Condition.1.Not",
+          "reason": "cannot negate edge condition 'ObjectDestroyed': an edge is not a level test"
+        }
+      ]
+    },
+    {
+      "file": "negative/unknown_objective_state.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "unknown-objective-state"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Rule.Finish",
+          "key": "Action.1.State",
+          "reason": "unknown objective state 'Done'"
+        }
+      ]
+    },
+    {
+      "file": "negative/terminal_objective_transition.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "terminal-objective-transition"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Rule.Flip",
+          "key": "Action.2.State",
+          "reason": "terminal objective transition: objective 'SecureBridge' is set to Complete by Action.1 and cannot change to Failed"
+        }
+      ]
+    },
+    {
+      "file": "negative/illegal_formation.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "illegal-formation"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.OrderSet.HoldBeach",
+          "key": "01.Formation",
+          "reason": "illegal formation 'WedgeX' (expected one of: None, Tight, Loose, WedgeN, WedgeE, WedgeS, WedgeW, LineNS, LineEW)"
+        }
+      ]
+    },
+    {
+      "file": "negative/illegal_quarry.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "illegal-quarry"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.OrderSet.Hunt",
+          "key": "01.Quarry",
+          "reason": "illegal quarry 'Vessels' (expected one of: Anything, Buildings, Harvesters, Infantry, Vehicles, Factories, Defense, Threat, Power, Fakes)"
+        }
+      ]
+    },
+    {
+      "file": "negative/goto_outside_set.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "goto-outside-set"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.OrderSet.Counter",
+          "key": "02.Step",
+          "reason": "Goto Step=5 is outside order set 'Counter': there is no step 5"
+        }
+      ]
+    },
+    {
+      "file": "negative/once_no_trigger.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "once-no-trigger"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Rule.Never",
+          "key": "",
+          "reason": "rule 'Never' has no possible trigger: no edge condition and all conditions are impossible"
+        }
+      ]
+    },
+    {
+      "file": "negative/over_cap_conditions.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "over-cap"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Rule.TooMany",
+          "key": "Condition.33.Type",
+          "reason": "rule 'TooMany' has 33 conditions, exceeds cap 32"
+        }
+      ]
+    },
+    {
+      "file": "negative/over_cap_actions.ini",
+      "exit": 1,
+      "legacy": false,
+      "classes": [
+        "over-cap"
+      ],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "section": "MS2.Rule.TooMany",
+          "key": "Action.33.Type",
+          "reason": "rule 'TooMany' has 33 actions, exceeds cap 32"
+        }
+      ]
+    },
+    {
+      "file": "warnings/repeat_level_no_cooldown.ini",
+      "exit": 0,
+      "legacy": false,
+      "classes": [
+        "repeat-level-no-cooldown"
+      ],
+      "diagnostics": [
+        {
+          "severity": "warning",
+          "section": "MS2.Rule.Every",
+          "key": "CooldownSeconds",
+          "reason": "repeat rule 'Every' has only level conditions and CooldownSeconds=0; it can execute every tick"
+        }
+      ]
+    },
+    {
+      "file": "warnings/unreachable_rule.ini",
+      "exit": 0,
+      "legacy": false,
+      "classes": [
+        "unreachable-rule"
+      ],
+      "diagnostics": [
+        {
+          "severity": "warning",
+          "section": "MS2.Rule.Never",
+          "key": "",
+          "reason": "rule 'Never' is unreachable: no edge condition and all conditions are impossible"
+        }
+      ]
+    },
+    {
+      "file": "warnings/rule_enables_self.ini",
+      "exit": 0,
+      "legacy": false,
+      "classes": [
+        "rule-enables-self"
+      ],
+      "diagnostics": [
+        {
+          "severity": "warning",
+          "section": "MS2.Rule.Door",
+          "key": "Start",
+          "reason": "rule 'Door' can only be enabled by itself"
+        }
+      ]
+    },
+    {
+      "file": "warnings/redundant_condition.ini",
+      "exit": 0,
+      "legacy": false,
+      "classes": [
+        "redundant-condition"
+      ],
+      "diagnostics": [
+        {
+          "severity": "warning",
+          "section": "MS2.Rule.Twice",
+          "key": "Condition.2.Type",
+          "reason": "redundant condition: duplicates Condition.1"
+        },
+        {
+          "severity": "warning",
+          "section": "MS2.Rule.Twice",
+          "key": "Condition.3.Type",
+          "reason": "redundant condition: RegionOccupied is always true with these arguments"
+        }
+      ]
+    },
+    {
+      "file": "warnings/missing_for_house_groups.ini",
+      "exit": 0,
+      "legacy": false,
+      "classes": [
+        "missing-for-house-groups"
+      ],
+      "diagnostics": [
+        {
+          "severity": "warning",
+          "section": "MS2.Rule.Mixed",
+          "key": "For",
+          "reason": "missing For: rule uses house groups Enemies, Players"
+        }
+      ]
+    },
+    {
+      "file": "warnings/visible_timer.ini",
+      "exit": 0,
+      "legacy": false,
+      "classes": [
+        "visible-timer"
+      ],
+      "diagnostics": [
+        {
+          "severity": "warning",
+          "section": "MS2.Timers",
+          "key": "Countdown",
+          "reason": "visible timer 'Countdown' has no display support in this version; it is treated as not visible"
+        }
+      ]
+    },
+    {
+      "file": "warnings/order_set_loop.ini",
+      "exit": 0,
+      "legacy": false,
+      "classes": [
+        "order-set-loop"
+      ],
+      "diagnostics": [
+        {
+          "severity": "warning",
+          "section": "MS2.OrderSet.Counter",
+          "key": "02.Step",
+          "reason": "order set 'Counter' cannot terminate: Goto Step=1 loops back to step 1 without a positive Wait, Guard or Stop (add Loop=yes if intended)"
+        }
+      ]
+    },
+    {
+      "file": "warnings/win_lose_mix.ini",
+      "exit": 0,
+      "legacy": false,
+      "classes": [
+        "win-lose-mix"
+      ],
+      "diagnostics": [
+        {
+          "severity": "warning",
+          "section": "MS2.Rule.SoloWin",
+          "key": "Action.1.House",
+          "reason": "Win mixes group House=Players with concrete house 'Greece' for the same side"
+        }
+      ]
+    },
+    {
+      "file": "legacy/baseline.ini",
+      "exit": 0,
+      "legacy": true,
+      "classes": [
+        "legacy"
+      ],
+      "diagnostics": []
+    },
+    {
+      "file": "legacy/ms2_sections_without_header.ini",
+      "exit": 0,
+      "legacy": true,
+      "classes": [
+        "legacy"
+      ],
+      "diagnostics": []
+    }
+  ]
+}

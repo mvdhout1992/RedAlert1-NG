@@ -61,6 +61,7 @@
 #include "msgbox.h"
 #include "loaddlg.h"
 #include "replay.h"
+#include "ms2.h"
 
 #ifdef NETWORKING
 #include "wsproto.h"
@@ -1376,6 +1377,19 @@ bool Parse_Command_Line(int argc, char* argv[])
             */
             puts(TEXT_OPTIONS);
             return (false);
+        }
+
+        /*
+        **	Developer switch: statically validate a map's MS2 script and exit.
+        **	The next argument is the map path; keep its original spelling.
+        */
+        if (stricmp(string, "--VALIDATE-MAP") == 0) {
+            if (index + 1 >= argc) {
+                puts("--validate-map needs a map file path");
+                return (false);
+            }
+            MS2ValidateMapPath = argv[++index];
+            continue;
         }
 
         bool processed = true;

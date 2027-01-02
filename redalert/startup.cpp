@@ -38,6 +38,7 @@
 #include "crashreport.h"
 #include "language.h"
 #include "settings.h"
+#include "ms2.h"
 #include "common/paths.h"
 #include "common/utfargs.h"
 
@@ -311,6 +312,14 @@ int main(int argc, char* argv[])
     Install_Crash_Handler();
 
     if (Parse_Command_Line(args.ArgC, args.ArgV)) {
+        /*
+        **	Static map validation (--validate-map <map.ini>): report MS2 diagnostics and exit
+        **	without opening a window, sound, network or starting a match.
+        */
+        if (MS2ValidateMapPath != NULL) {
+            return (MS2_Validate_Map_File(MS2ValidateMapPath) == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+        }
+
 
         WinTimerClass::Init(60);
 
