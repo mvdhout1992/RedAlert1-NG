@@ -15,9 +15,14 @@ separate x64 Windows Debug test build with `BUILD_TESTS=ON` built and ran
 entry, and live multiplayer remains a testing gap. Each entry separates
 missing work from a testing gap; where the reason is not recorded it is marked unknown.
 The 2027-01-02 P058 edit adds an opt-in map resize trigger action; the build and replay
-check above was rerun for it. A temporary debug-only engine hook also invoked the production
-resize path on the initialized map during the known replay (bounds logged to
-`build/p058-verify.log`), then was restored before the clean rebuild and replay pass; the committed P058 tests are helper-only and include no live resize replay.
+check above was rerun for it. The temporary debug-only engine hook described earlier was
+removed before the clean rebuild. A standard-library regression helper
+(`tools/p058-resize-regression.py`, documented in
+[p058-resize-regression.md](p058-resize-regression.md)) generates isolated
+`ResizePlayableMap=yes` on/off fixtures with the exact timed `sml`/`big` triggers and compares
+per-frame CRCs, requiring common frames before 90 and after 270 and a first mismatch at or
+after frame 90 and before frame 270; no production files changed and no live resize replay
+was added to the C++ tests.
 
 ## Rules, expansions, network and spawner
 
@@ -361,6 +366,14 @@ Network layer status: the LAN lobby extension now carries independent `TrueGrayH
 ## Map triggers
 
 ### P058 - Map trigger actions (partial)
+
+- **Timed-trigger regression helper:** `tools/p058-resize-regression.py` generates isolated
+  on/off fixture maps from `--data-dir` using the exact `ResizePlayableMap=yes` and `[Trigs]`
+  `sml`/`big` lines from `build/resize28/gputest.mpr`, reuses `tools/compare-port-replays.py`
+  for candidate self comparisons, and asserts enabled/disabled per-frame CRC divergence
+  starting in frames 90-269 with common frames covering pre-90 and post-270 gameplay (CRC
+  divergence does not prove bounds restore at frame 270). Commands, evidence and limits are in
+  [p058-resize-regression.md](p058-resize-regression.md); production code is unchanged.
 
 - **Support and defaults:** actions 40 and 50-67 are covered; all new map options default
   off. With `[General]`/`[Basic] SecondaryColor=yes`, action 53 stores a separate runtime

@@ -260,4 +260,11 @@ Map resize example: action 46 with packed decimal `Data.Value`; `46,0,0,50593997
 
 Debug test hook (debug builds only, compiled out of release builds): after `Start_Scenario` initialization, environment variable `P058_RESIZE_TEST=<packed value>` calls the shared action 46 production function (`TAction_Map_Resize_Player_View`) with the opt-in resize rule enabled and asserts that each requested resize changes `MapCellX/Y/Width/Height` from the bounds before that step; `P058_RESIZE_LOG=<path>` appends a PASS/FAIL line with before/after bounds. It runs only in offline single-player or skirmish (`GAME_NORMAL`, `GAME_SKIRMISH`), never in network sessions, and skips trigger parsing and trigger dispatch. Drive it with the existing replay comparison tool by comparing the debug build with itself and setting both variables for both runs. Use a centered resize that leaves bases intact, for example packed `808462376` (x=40, y=40, 48x48 on the 128x128 map).
 
+Timed-trigger regression helper: `tools/p058-resize-regression.py` generates isolated
+`ResizePlayableMap=yes` on/off fixtures with the exact `[Trigs]` `sml`/`big` lines, runs
+candidate self comparisons with `tools/compare-port-replays.py`, and asserts per-frame CRC
+divergence beginning at or after frame 90 and before frame 270, with common frames covering
+pre-90 and post-270 gameplay; commands, evidence and limits are in
+[p058-resize-regression.md](p058-resize-regression.md).
+
 Verified debug evidence (recording runs, not playback): `P058_RESIZE_TEST=505939978` alone resized 32,32 64x64 to 10,8 40x30 and the run timed out without a replay (`RECORD.BIN has no replay.bin entry`, exit 1, `build/diag58_run1.log`); this is not a proven crash. `P058_RESIZE_TEST=505939978,1077944352` shrinks to 10,8 40x30 and immediately expands back to 32,32 64x64, both steps logged PASS (`build/diag58_expand.log`), and the two recordings produced 432 identical simulation CRCs (`build/diag58_run2.log`). The centered `808462376` run also passed: 32,32 64x64 to 40,40 48x48 (`build/finalcenter.log`) with 432 identical CRCs (`build/finalcenterrun.log`). Off-center `977019938` (34,36 60x58) passed again in attempt 22 with 432 identical CRCs; the shrink to 10,8 40x30 triggers skirmish elimination during `Logic.AI`, not a proven crash. See [p058-resize-regression.md](p058-resize-regression.md).
