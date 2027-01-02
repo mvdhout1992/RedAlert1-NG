@@ -1,0 +1,1531 @@
+{
+  "actions": {
+    "AddTimer": {
+      "description": "Extend a running timer by a positive Seconds or shorten it by a negative Seconds clamped at zero; keeps running state.",
+      "fields": [
+        {
+          "name": "Timer",
+          "reference": "timer",
+          "required": true,
+          "type": "reference"
+        },
+        {
+          "max": 2147483647,
+          "min": -2147483648,
+          "name": "Seconds",
+          "required": true,
+          "type": "integer"
+        }
+      ],
+      "name": "AddTimer",
+      "priority": "P0"
+    },
+    "AddVariable": {
+      "description": "Add Delta to a variable, clamped to its declared bounds.",
+      "fields": [
+        {
+          "name": "Variable",
+          "reference": "variable",
+          "required": true,
+          "type": "reference"
+        },
+        {
+          "max": 2147483647,
+          "min": -2147483648,
+          "name": "Delta",
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "enum": "houseFilter",
+          "name": "House",
+          "reference": "house",
+          "required": false,
+          "type": "enum"
+        }
+      ],
+      "name": "AddVariable",
+      "priority": "P0"
+    },
+    "Ally": {
+      "description": "Set a diplomatic relation between House and Other; in v1 the host map decides both directions.",
+      "fields": [
+        {
+          "enum": "houseFilter",
+          "name": "House",
+          "reference": "house",
+          "required": true,
+          "type": "enum"
+        },
+        {
+          "enum": "houseFilter",
+          "name": "Other",
+          "reference": "house",
+          "required": true,
+          "type": "enum"
+        }
+      ],
+      "name": "Ally",
+      "priority": "P1"
+    },
+    "ChangeOwner": {
+      "description": "Change one tagged object's owner with normal capture side effects.",
+      "fields": [
+        {
+          "name": "Tag",
+          "reference": "tag",
+          "required": true,
+          "type": "reference"
+        },
+        {
+          "enum": "houseFilter",
+          "name": "To",
+          "reference": "house",
+          "required": true,
+          "type": "enum"
+        }
+      ],
+      "name": "ChangeOwner",
+      "priority": "P1"
+    },
+    "CreateTeam": {
+      "description": "Create an empty team instance; it recruits free matching units under normal team rules.",
+      "fields": [
+        {
+          "name": "Team",
+          "reference": "team",
+          "required": true,
+          "type": "reference"
+        }
+      ],
+      "name": "CreateTeam",
+      "priority": "P0"
+    },
+    "DeclareWar": {
+      "description": "Set a diplomatic relation between House and Other; in v1 the host map decides both directions.",
+      "fields": [
+        {
+          "enum": "houseFilter",
+          "name": "House",
+          "reference": "house",
+          "required": true,
+          "type": "enum"
+        },
+        {
+          "enum": "houseFilter",
+          "name": "Other",
+          "reference": "house",
+          "required": true,
+          "type": "enum"
+        }
+      ],
+      "name": "DeclareWar",
+      "priority": "P1"
+    },
+    "DestroyObject": {
+      "description": "Destroy the tagged object; buildings take the normal destruction path.",
+      "fields": [
+        {
+          "name": "Tag",
+          "reference": "tag",
+          "required": true,
+          "type": "reference"
+        }
+      ],
+      "name": "DestroyObject",
+      "priority": "P0"
+    },
+    "DestroyTeam": {
+      "description": "Destroy a team: Disband removes team objects and releases members, Kill removes the members too.",
+      "fields": [
+        {
+          "name": "Team",
+          "reference": "team",
+          "required": true,
+          "type": "reference"
+        },
+        {
+          "enum": "destroyTeamMode",
+          "name": "Mode",
+          "required": true,
+          "type": "enum"
+        }
+      ],
+      "name": "DestroyTeam",
+      "priority": "P0"
+    },
+    "DisableRule": {
+      "description": "Make a rule ineligible for evaluation from the next evaluation.",
+      "fields": [
+        {
+          "name": "Rule",
+          "reference": "rule",
+          "required": true,
+          "type": "reference"
+        }
+      ],
+      "name": "DisableRule",
+      "priority": "P0"
+    },
+    "DropZoneFlare": {
+      "description": "Place the existing drop-zone smoke animation at a waypoint or region.",
+      "fields": [
+        {
+          "group": "location",
+          "max": 99,
+          "min": 0,
+          "name": "Waypoint",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "group": "location",
+          "name": "Region",
+          "reference": "region",
+          "required": false,
+          "type": "reference"
+        }
+      ],
+      "name": "DropZoneFlare",
+      "oneOf": [
+        "location"
+      ],
+      "priority": "P1"
+    },
+    "EnableRule": {
+      "description": "Make a rule eligible for evaluation from the next evaluation; does not rearm a fired Once rule.",
+      "fields": [
+        {
+          "name": "Rule",
+          "reference": "rule",
+          "required": true,
+          "type": "reference"
+        }
+      ],
+      "name": "EnableRule",
+      "priority": "P0"
+    },
+    "EvacuateCivilians": {
+      "description": "Trigger the existing civilian evacuation state explicitly.",
+      "fields": [],
+      "name": "EvacuateCivilians",
+      "priority": "P2"
+    },
+    "FireSuperweapon": {
+      "description": "Fire an already available superweapon at a validated Region, Tag or Cell target.",
+      "fields": [
+        {
+          "enum": "houseFilter",
+          "name": "House",
+          "reference": "house",
+          "required": true,
+          "type": "enum"
+        },
+        {
+          "name": "Special",
+          "reference": "special",
+          "required": true,
+          "type": "reference"
+        },
+        {
+          "enum": "fireSuperweaponTarget",
+          "name": "Target",
+          "required": true,
+          "type": "enum"
+        }
+      ],
+      "name": "FireSuperweapon",
+      "priority": "P1"
+    },
+    "GiveCredits": {
+      "description": "Add credits to a house; a negative Amount subtracts, clamped at zero.",
+      "fields": [
+        {
+          "enum": "houseFilter",
+          "name": "House",
+          "reference": "house",
+          "required": true,
+          "type": "enum"
+        },
+        {
+          "max": 2147483647,
+          "min": -2147483648,
+          "name": "Amount",
+          "required": true,
+          "type": "integer"
+        }
+      ],
+      "name": "GiveCredits",
+      "priority": "P0"
+    },
+    "GrantSuperweapon": {
+      "description": "Enable a special weapon for the house either once or with recharge.",
+      "fields": [
+        {
+          "enum": "houseFilter",
+          "name": "House",
+          "reference": "house",
+          "required": true,
+          "type": "enum"
+        },
+        {
+          "name": "Special",
+          "reference": "special",
+          "required": true,
+          "type": "reference"
+        },
+        {
+          "enum": "grantSuperweaponMode",
+          "name": "Mode",
+          "required": true,
+          "type": "enum"
+        }
+      ],
+      "name": "GrantSuperweapon",
+      "priority": "P1"
+    },
+    "GrowShroud": {
+      "description": "Advance shroud by one step for the explicit target house instead of the implicit local player.",
+      "fields": [
+        {
+          "enum": "houseFilter",
+          "name": "House",
+          "reference": "house",
+          "required": false,
+          "type": "enum"
+        }
+      ],
+      "name": "GrowShroud",
+      "priority": "P2"
+    },
+    "Lose": {
+      "description": "End the game with defeat for the matching side; House=Players loses all human players together.",
+      "fields": [
+        {
+          "enum": "houseFilter",
+          "name": "House",
+          "reference": "house",
+          "required": true,
+          "type": "enum"
+        }
+      ],
+      "name": "Lose",
+      "priority": "P0"
+    },
+    "Message": {
+      "description": "Show the named MS2.Messages text to the players of House (default Players); display-only.",
+      "fields": [
+        {
+          "name": "Message",
+          "reference": "message",
+          "required": true,
+          "type": "reference"
+        },
+        {
+          "enum": "houseFilter",
+          "name": "House",
+          "reference": "house",
+          "required": false,
+          "type": "enum"
+        }
+      ],
+      "name": "Message",
+      "priority": "P0"
+    },
+    "PlayMovie": {
+      "description": "Play a single-player movie; rejected in multiplayer because pausing one peer breaks lockstep.",
+      "fields": [
+        {
+          "name": "Movie",
+          "reference": "movie",
+          "required": true,
+          "type": "reference"
+        }
+      ],
+      "name": "PlayMovie",
+      "priority": "P1"
+    },
+    "PlayMusic": {
+      "description": "Queue an existing RA1 theme by validated symbolic name.",
+      "fields": [
+        {
+          "name": "Theme",
+          "reference": "theme",
+          "required": true,
+          "type": "reference"
+        }
+      ],
+      "name": "PlayMusic",
+      "priority": "P0"
+    },
+    "PlaySound": {
+      "description": "Queue an existing RA1 sound by validated symbolic name.",
+      "fields": [
+        {
+          "name": "Sound",
+          "reference": "sound",
+          "required": true,
+          "type": "reference"
+        }
+      ],
+      "name": "PlaySound",
+      "priority": "P0"
+    },
+    "PlaySpeech": {
+      "description": "Queue an existing RA1 EVA speech by validated symbolic name.",
+      "fields": [
+        {
+          "name": "Speech",
+          "reference": "speech",
+          "required": true,
+          "type": "reference"
+        }
+      ],
+      "name": "PlaySpeech",
+      "priority": "P0"
+    },
+    "RearmRule": {
+      "description": "Reset a Once rule to armed.",
+      "fields": [
+        {
+          "name": "Rule",
+          "reference": "rule",
+          "required": true,
+          "type": "reference"
+        }
+      ],
+      "name": "RearmRule",
+      "priority": "P0"
+    },
+    "ReinforceTeam": {
+      "description": "Spawn a full team at the team type's origin and owner and run its order set.",
+      "fields": [
+        {
+          "name": "Team",
+          "reference": "team",
+          "required": true,
+          "type": "reference"
+        }
+      ],
+      "name": "ReinforceTeam",
+      "priority": "P0"
+    },
+    "RevealMap": {
+      "description": "Reveal the whole map for the target human house or houses.",
+      "fields": [
+        {
+          "enum": "houseFilter",
+          "name": "House",
+          "reference": "house",
+          "required": false,
+          "type": "enum"
+        }
+      ],
+      "name": "RevealMap",
+      "priority": "P0"
+    },
+    "RevealRegion": {
+      "description": "Reveal the region's cells for the target human house or houses.",
+      "fields": [
+        {
+          "name": "Region",
+          "reference": "region",
+          "required": true,
+          "type": "reference"
+        },
+        {
+          "enum": "houseFilter",
+          "name": "House",
+          "reference": "house",
+          "required": false,
+          "type": "enum"
+        }
+      ],
+      "name": "RevealRegion",
+      "priority": "P0"
+    },
+    "SetObjective": {
+      "description": "Transition an objective to Hidden, Active, Complete or Failed; terminal states cannot be reopened in v1.",
+      "fields": [
+        {
+          "name": "Objective",
+          "reference": "objective",
+          "required": true,
+          "type": "reference"
+        },
+        {
+          "enum": "objectiveState",
+          "name": "State",
+          "required": true,
+          "type": "enum"
+        }
+      ],
+      "name": "SetObjective",
+      "priority": "P0"
+    },
+    "SetTeamOrders": {
+      "description": "Replace the current orders of live team instances of that team type.",
+      "fields": [
+        {
+          "name": "Team",
+          "reference": "team",
+          "required": true,
+          "type": "reference"
+        },
+        {
+          "name": "OrderSet",
+          "reference": "orderSet",
+          "required": true,
+          "type": "reference"
+        }
+      ],
+      "name": "SetTeamOrders",
+      "priority": "P1"
+    },
+    "SetTimer": {
+      "description": "Set and start a timer; Seconds=0 stops it immediately.",
+      "fields": [
+        {
+          "name": "Timer",
+          "reference": "timer",
+          "required": true,
+          "type": "reference"
+        },
+        {
+          "max": 2147483647,
+          "min": 0,
+          "name": "Seconds",
+          "required": true,
+          "type": "integer"
+        }
+      ],
+      "name": "SetTimer",
+      "priority": "P0"
+    },
+    "SetVariable": {
+      "description": "Set a variable to Value, clamped to its declared bounds.",
+      "fields": [
+        {
+          "name": "Variable",
+          "reference": "variable",
+          "required": true,
+          "type": "reference"
+        },
+        {
+          "max": 2147483647,
+          "min": -2147483648,
+          "name": "Value",
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "enum": "houseFilter",
+          "name": "House",
+          "reference": "house",
+          "required": false,
+          "type": "enum"
+        }
+      ],
+      "name": "SetVariable",
+      "priority": "P0"
+    },
+    "StartTimer": {
+      "description": "Start an idle timer; a no-op when the timer is already at zero.",
+      "fields": [
+        {
+          "name": "Timer",
+          "reference": "timer",
+          "required": true,
+          "type": "reference"
+        }
+      ],
+      "name": "StartTimer",
+      "priority": "P0"
+    },
+    "StopTimer": {
+      "description": "Stop a timer preserving its current value.",
+      "fields": [
+        {
+          "name": "Timer",
+          "reference": "timer",
+          "required": true,
+          "type": "reference"
+        }
+      ],
+      "name": "StopTimer",
+      "priority": "P0"
+    },
+    "Win": {
+      "description": "End the game with victory for the matching side; House=Players wins all human players together.",
+      "fields": [
+        {
+          "enum": "houseFilter",
+          "name": "House",
+          "reference": "house",
+          "required": true,
+          "type": "enum"
+        }
+      ],
+      "name": "Win",
+      "priority": "P0"
+    }
+  },
+  "caps": {
+    "actionsPerOrderStep": 4,
+    "actionsPerRule": 32,
+    "cellsPerRegion": 256,
+    "conditionsPerRule": 32,
+    "memberEntriesPerTeam": 16,
+    "messages": 64,
+    "objectives": 64,
+    "orderSets": 64,
+    "regions": 64,
+    "rules": 256,
+    "stepsPerOrderSet": 64,
+    "tags": 64,
+    "teamTypes": 64,
+    "timers": 32,
+    "variables": 32
+  },
+  "conditions": {
+    "AllBridgesDestroyed": {
+      "description": "The map's live bridge count is zero, including at scenario start.",
+      "fields": [],
+      "kind": "Level",
+      "name": "AllBridgesDestroyed",
+      "priority": "P1"
+    },
+    "AllDestroyed": {
+      "description": "True when no owned objects remain in the category; All includes aircraft and vessels unlike legacy event 11.",
+      "fields": [
+        {
+          "enum": "houseFilter",
+          "name": "House",
+          "reference": "house",
+          "required": true,
+          "type": "enum"
+        },
+        {
+          "enum": "destroyCategory",
+          "name": "Category",
+          "required": true,
+          "type": "enum"
+        }
+      ],
+      "kind": "Level",
+      "name": "AllDestroyed",
+      "priority": "P0"
+    },
+    "Allied": {
+      "description": "Diplomatic relation: House is allied with Other.",
+      "fields": [
+        {
+          "enum": "houseFilter",
+          "name": "House",
+          "reference": "house",
+          "required": true,
+          "type": "enum"
+        },
+        {
+          "enum": "houseFilter",
+          "name": "Other",
+          "reference": "house",
+          "required": true,
+          "type": "enum"
+        }
+      ],
+      "kind": "Level",
+      "name": "Allied",
+      "priority": "P2"
+    },
+    "AtWar": {
+      "description": "Diplomatic relation: House is at war with Other.",
+      "fields": [
+        {
+          "enum": "houseFilter",
+          "name": "House",
+          "reference": "house",
+          "required": true,
+          "type": "enum"
+        },
+        {
+          "enum": "houseFilter",
+          "name": "Other",
+          "reference": "house",
+          "required": true,
+          "type": "enum"
+        }
+      ],
+      "kind": "Level",
+      "name": "AtWar",
+      "priority": "P2"
+    },
+    "CratePickedUp": {
+      "description": "A crate was picked up by a house matching House or By.",
+      "fields": [
+        {
+          "enum": "houseFilter",
+          "name": "House",
+          "reference": "house",
+          "required": false,
+          "type": "enum"
+        },
+        {
+          "enum": "houseFilter",
+          "name": "By",
+          "reference": "house",
+          "required": false,
+          "type": "enum"
+        }
+      ],
+      "kind": "Edge",
+      "name": "CratePickedUp",
+      "priority": "P1"
+    },
+    "CreditsAtLeast": {
+      "description": "True when the house's available credits are greater than or equal to Amount.",
+      "fields": [
+        {
+          "enum": "houseFilter",
+          "name": "House",
+          "reference": "house",
+          "required": true,
+          "type": "enum"
+        },
+        {
+          "min": 0,
+          "name": "Amount",
+          "required": true,
+          "type": "integer"
+        }
+      ],
+      "kind": "Level",
+      "name": "CreditsAtLeast",
+      "priority": "P0"
+    },
+    "ObjectCaptured": {
+      "description": "The tagged object's owner changed; By filters the new owner.",
+      "fields": [
+        {
+          "name": "Tag",
+          "reference": "tag",
+          "required": true,
+          "type": "reference"
+        },
+        {
+          "enum": "houseFilter",
+          "name": "By",
+          "reference": "house",
+          "required": false,
+          "type": "enum"
+        }
+      ],
+      "kind": "Edge",
+      "name": "ObjectCaptured",
+      "priority": "P0"
+    },
+    "ObjectCount": {
+      "description": "Counts live owned objects, optionally by class and type; completed buildings only, units in transports or limbo excluded.",
+      "fields": [
+        {
+          "enum": "houseFilter",
+          "name": "House",
+          "reference": "house",
+          "required": true,
+          "type": "enum"
+        },
+        {
+          "enum": "objectClass",
+          "name": "Class",
+          "required": false,
+          "type": "enum"
+        },
+        {
+          "name": "Type",
+          "reference": "type",
+          "required": false,
+          "type": "reference"
+        },
+        {
+          "min": 0,
+          "name": "Min",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "min": 0,
+          "name": "Max",
+          "required": false,
+          "type": "integer"
+        }
+      ],
+      "kind": "Level",
+      "name": "ObjectCount",
+      "priority": "P0"
+    },
+    "ObjectDestroyed": {
+      "description": "The tagged object died this tick by any damage, sell or script destruction; By filters the credited house when known.",
+      "fields": [
+        {
+          "name": "Tag",
+          "reference": "tag",
+          "required": true,
+          "type": "reference"
+        },
+        {
+          "enum": "houseFilter",
+          "name": "By",
+          "reference": "house",
+          "required": false,
+          "type": "enum"
+        }
+      ],
+      "kind": "Edge",
+      "name": "ObjectDestroyed",
+      "priority": "P0"
+    },
+    "ObjectHealthBelow": {
+      "description": "The tagged object crossed from at-or-above to below Percent of max strength; fires once per crossing.",
+      "fields": [
+        {
+          "name": "Tag",
+          "reference": "tag",
+          "required": true,
+          "type": "reference"
+        },
+        {
+          "max": 100,
+          "min": 1,
+          "name": "Percent",
+          "required": true,
+          "type": "integer"
+        }
+      ],
+      "kind": "Edge",
+      "name": "ObjectHealthBelow",
+      "priority": "P1"
+    },
+    "ObjectOwnedBy": {
+      "description": "The tagged object is alive and currently owned by a house matching House.",
+      "fields": [
+        {
+          "name": "Tag",
+          "reference": "tag",
+          "required": true,
+          "type": "reference"
+        },
+        {
+          "enum": "houseFilter",
+          "name": "House",
+          "reference": "house",
+          "required": true,
+          "type": "enum"
+        }
+      ],
+      "kind": "Level",
+      "name": "ObjectOwnedBy",
+      "priority": "P0"
+    },
+    "ObjectiveState": {
+      "description": "The named objective is in the given state: Hidden, Active, Complete or Failed.",
+      "fields": [
+        {
+          "name": "Objective",
+          "reference": "objective",
+          "required": true,
+          "type": "reference"
+        },
+        {
+          "enum": "objectiveState",
+          "name": "State",
+          "required": true,
+          "type": "enum"
+        }
+      ],
+      "kind": "Level",
+      "name": "ObjectiveState",
+      "priority": "P0"
+    },
+    "PowerBelow": {
+      "description": "The house's power fraction is below Percent/100; 100 covers legacy low power.",
+      "fields": [
+        {
+          "enum": "houseFilter",
+          "name": "House",
+          "reference": "house",
+          "required": true,
+          "type": "enum"
+        },
+        {
+          "max": 100,
+          "min": 0,
+          "name": "Percent",
+          "required": true,
+          "type": "integer"
+        }
+      ],
+      "kind": "Level",
+      "name": "PowerBelow",
+      "priority": "P1"
+    },
+    "RandomChance": {
+      "description": "Deterministic draw of Percent from the named saved RNG stream, evaluated on the armed tick and used only when a rule is otherwise due.",
+      "fields": [
+        {
+          "max": 100,
+          "min": 1,
+          "name": "Percent",
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "name": "Stream",
+          "reference": "stream",
+          "required": true,
+          "type": "reference"
+        }
+      ],
+      "kind": "Edge",
+      "name": "RandomChance",
+      "priority": "P2"
+    },
+    "RegionClear": {
+      "description": "Shorthand for RegionOccupied with Max=0: true when no matching live object is in the region.",
+      "fields": [
+        {
+          "name": "Region",
+          "reference": "region",
+          "required": true,
+          "type": "reference"
+        },
+        {
+          "enum": "houseFilter",
+          "name": "House",
+          "reference": "house",
+          "required": true,
+          "type": "enum"
+        },
+        {
+          "enum": "objectClass",
+          "name": "Class",
+          "required": false,
+          "type": "enum"
+        }
+      ],
+      "kind": "Level",
+      "name": "RegionClear",
+      "priority": "P0"
+    },
+    "RegionEntered": {
+      "description": "A matching live object's centre cell enters the region from outside; initial presence on the first armed tick counts as entry exactly once.",
+      "fields": [
+        {
+          "name": "Region",
+          "reference": "region",
+          "required": true,
+          "type": "reference"
+        },
+        {
+          "enum": "houseFilter",
+          "name": "House",
+          "reference": "house",
+          "required": true,
+          "type": "enum"
+        },
+        {
+          "enum": "objectClass",
+          "name": "Class",
+          "required": false,
+          "type": "enum"
+        }
+      ],
+      "kind": "Edge",
+      "name": "RegionEntered",
+      "priority": "P0"
+    },
+    "RegionOccupied": {
+      "description": "Count matching live objects whose centre is in the region; true when the count is within Min..Max (default Min=1).",
+      "fields": [
+        {
+          "name": "Region",
+          "reference": "region",
+          "required": true,
+          "type": "reference"
+        },
+        {
+          "enum": "houseFilter",
+          "name": "House",
+          "reference": "house",
+          "required": true,
+          "type": "enum"
+        },
+        {
+          "enum": "objectClass",
+          "name": "Class",
+          "required": false,
+          "type": "enum"
+        },
+        {
+          "min": 0,
+          "name": "Min",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "min": 0,
+          "name": "Max",
+          "required": false,
+          "type": "integer"
+        }
+      ],
+      "kind": "Level",
+      "name": "RegionOccupied",
+      "priority": "P0"
+    },
+    "RuleFired": {
+      "description": "The named rule has fired at least once since scenario start, including while disabled.",
+      "fields": [
+        {
+          "name": "Rule",
+          "reference": "rule",
+          "required": true,
+          "type": "reference"
+        }
+      ],
+      "kind": "Level",
+      "name": "RuleFired",
+      "priority": "P0"
+    },
+    "SpyInfiltrated": {
+      "description": "A spy entered the target building given by Tag or BuildingType; By filters the spy's house.",
+      "fields": [
+        {
+          "group": "target",
+          "name": "Tag",
+          "reference": "tag",
+          "required": false,
+          "type": "reference"
+        },
+        {
+          "group": "target",
+          "name": "BuildingType",
+          "reference": "buildingType",
+          "required": false,
+          "type": "reference"
+        },
+        {
+          "enum": "houseFilter",
+          "name": "By",
+          "reference": "house",
+          "required": false,
+          "type": "enum"
+        }
+      ],
+      "kind": "Edge",
+      "name": "SpyInfiltrated",
+      "oneOf": [
+        "target"
+      ],
+      "priority": "P1"
+    },
+    "SuperweaponFired": {
+      "description": "The named RA1 special weapon was fired by the house.",
+      "fields": [
+        {
+          "enum": "houseFilter",
+          "name": "House",
+          "reference": "house",
+          "required": true,
+          "type": "enum"
+        },
+        {
+          "name": "Special",
+          "reference": "special",
+          "required": true,
+          "type": "reference"
+        }
+      ],
+      "kind": "Edge",
+      "name": "SuperweaponFired",
+      "priority": "P1"
+    },
+    "TagExists": {
+      "description": "The tag currently resolves to a live object.",
+      "fields": [
+        {
+          "name": "Tag",
+          "reference": "tag",
+          "required": true,
+          "type": "reference"
+        }
+      ],
+      "kind": "Level",
+      "name": "TagExists",
+      "priority": "P1"
+    },
+    "TeamCount": {
+      "description": "Counts live team instances of that team type with at least one member; Min=1 means a team exists.",
+      "fields": [
+        {
+          "name": "Team",
+          "reference": "team",
+          "required": true,
+          "type": "reference"
+        },
+        {
+          "min": 0,
+          "name": "Min",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "min": 0,
+          "name": "Max",
+          "required": false,
+          "type": "integer"
+        }
+      ],
+      "kind": "Level",
+      "name": "TeamCount",
+      "priority": "P0"
+    },
+    "TeamLeftMap": {
+      "description": "A live team of that type left the map empty; destruction does not satisfy it.",
+      "fields": [
+        {
+          "name": "Team",
+          "reference": "team",
+          "required": true,
+          "type": "reference"
+        }
+      ],
+      "kind": "Edge",
+      "name": "TeamLeftMap",
+      "priority": "P1"
+    },
+    "Thieved": {
+      "description": "A thief stole credits from the house; unlike legacy event 3 this is an edge.",
+      "fields": [
+        {
+          "enum": "houseFilter",
+          "name": "House",
+          "reference": "house",
+          "required": true,
+          "type": "enum"
+        },
+        {
+          "enum": "houseFilter",
+          "name": "By",
+          "reference": "house",
+          "required": false,
+          "type": "enum"
+        }
+      ],
+      "kind": "Edge",
+      "name": "Thieved",
+      "priority": "P1"
+    },
+    "TimerExpired": {
+      "description": "The named timer transitioned to zero while active this tick.",
+      "fields": [
+        {
+          "name": "Timer",
+          "reference": "timer",
+          "required": true,
+          "type": "reference"
+        }
+      ],
+      "kind": "Edge",
+      "name": "TimerExpired",
+      "priority": "P0"
+    },
+    "VariableCompare": {
+      "description": "Integer comparison of a variable against Value using Op; a house-scoped variable uses House or the rule's For.",
+      "fields": [
+        {
+          "name": "Variable",
+          "reference": "variable",
+          "required": true,
+          "type": "reference"
+        },
+        {
+          "enum": "variableOp",
+          "name": "Op",
+          "required": true,
+          "type": "enum"
+        },
+        {
+          "max": 2147483647,
+          "min": -2147483648,
+          "name": "Value",
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "enum": "houseFilter",
+          "name": "House",
+          "reference": "house",
+          "required": false,
+          "type": "enum"
+        }
+      ],
+      "kind": "Level",
+      "name": "VariableCompare",
+      "priority": "P0"
+    }
+  },
+  "enums": {
+    "destroyCategory": [
+      "Buildings",
+      "Units",
+      "Aircraft",
+      "Vessels",
+      "All"
+    ],
+    "destroyTeamMode": [
+      "Disband",
+      "Kill"
+    ],
+    "fireSuperweaponTarget": [
+      "Region",
+      "Tag",
+      "Cell"
+    ],
+    "formation": [
+      "None",
+      "Tight",
+      "Loose",
+      "WedgeN",
+      "WedgeE",
+      "WedgeS",
+      "WedgeW",
+      "LineNS",
+      "LineEW"
+    ],
+    "grantSuperweaponMode": [
+      "Once",
+      "Recharge"
+    ],
+    "houseFilter": [
+      "Players",
+      "Allies",
+      "Enemies",
+      "Any"
+    ],
+    "objectClass": [
+      "Any",
+      "Infantry",
+      "Unit",
+      "Aircraft",
+      "Building",
+      "Vessel"
+    ],
+    "objectiveState": [
+      "Hidden",
+      "Active",
+      "Complete",
+      "Failed"
+    ],
+    "quarry": [
+      "Anything",
+      "Buildings",
+      "Harvesters",
+      "Infantry",
+      "Vehicles",
+      "Factories",
+      "Defense",
+      "Threat",
+      "Power",
+      "Fakes"
+    ],
+    "teamBodyField": [
+      "Owner",
+      "Origin",
+      "Members",
+      "Max",
+      "Priority",
+      "Flags",
+      "Orders"
+    ],
+    "teamFlags": [
+      "Recruitable",
+      "Prebuilt",
+      "Autocreate",
+      "Suicide",
+      "RoundAbout"
+    ],
+    "variableOp": [
+      "eq",
+      "ne",
+      "lt",
+      "le",
+      "gt",
+      "ge"
+    ]
+  },
+  "orders": {
+    "Attack": {
+      "description": "Attack a matching quarry, enemies in a region, or a tagged object; the step advances when no target remains.",
+      "fields": [
+        {
+          "enum": "quarry",
+          "group": "target",
+          "name": "Quarry",
+          "required": false,
+          "type": "enum"
+        },
+        {
+          "group": "target",
+          "name": "Region",
+          "reference": "region",
+          "required": false,
+          "type": "reference"
+        },
+        {
+          "group": "target",
+          "name": "Tag",
+          "reference": "tag",
+          "required": false,
+          "type": "reference"
+        }
+      ],
+      "name": "Attack",
+      "oneOf": [
+        "target"
+      ],
+      "priority": "P0"
+    },
+    "Capture": {
+      "description": "Send engineers or users to capture the tagged building.",
+      "fields": [
+        {
+          "name": "BuildingTag",
+          "reference": "tag",
+          "required": true,
+          "type": "reference"
+        }
+      ],
+      "name": "Capture",
+      "priority": "P1"
+    },
+    "Deploy": {
+      "description": "Deploy MCVs or unload minelayers; the step advances when finished.",
+      "fields": [],
+      "name": "Deploy",
+      "priority": "P0"
+    },
+    "Escort": {
+      "description": "Follow a tagged object rather than a nearest-friendly heuristic.",
+      "fields": [
+        {
+          "name": "Tag",
+          "reference": "tag",
+          "required": true,
+          "type": "reference"
+        }
+      ],
+      "name": "Escort",
+      "priority": "P1"
+    },
+    "Follow": {
+      "description": "Follow a named team instance or a tagged object.",
+      "fields": [
+        {
+          "group": "follow",
+          "name": "Team",
+          "reference": "team",
+          "required": false,
+          "type": "reference"
+        },
+        {
+          "group": "follow",
+          "name": "Tag",
+          "reference": "tag",
+          "required": false,
+          "type": "reference"
+        }
+      ],
+      "name": "Follow",
+      "oneOf": [
+        "follow"
+      ],
+      "priority": "P1"
+    },
+    "Goto": {
+      "description": "Continue at the named step (1..64, within the order set); backward jumps need a Wait, Guard or terminal step on the cycle unless the set is marked Loop=yes.",
+      "fields": [
+        {
+          "max": 64,
+          "min": 1,
+          "name": "Step",
+          "required": true,
+          "type": "integer"
+        }
+      ],
+      "name": "Goto",
+      "priority": "P0"
+    },
+    "Guard": {
+      "description": "Hold or regroup in the region for the specified simulation seconds.",
+      "fields": [
+        {
+          "name": "Region",
+          "reference": "region",
+          "required": true,
+          "type": "reference"
+        },
+        {
+          "max": 2147483647,
+          "min": 0,
+          "name": "Seconds",
+          "required": true,
+          "type": "integer"
+        }
+      ],
+      "name": "Guard",
+      "priority": "P0"
+    },
+    "Harvest": {
+      "description": "Harvest in a region and return to the nearest refinery.",
+      "fields": [
+        {
+          "name": "Region",
+          "reference": "region",
+          "required": true,
+          "type": "reference"
+        }
+      ],
+      "name": "Harvest",
+      "priority": "P1"
+    },
+    "Hunt": {
+      "description": "Put all members into hunt mode; the step completes when no hunting target remains.",
+      "fields": [],
+      "name": "Hunt",
+      "priority": "P0"
+    },
+    "Load": {
+      "description": "Load non-transport members into a transport member; the step advances when loaded or no transport exists.",
+      "fields": [],
+      "name": "Load",
+      "priority": "P0"
+    },
+    "Move": {
+      "description": "Move the team to a region (deterministic nearest or centre cell) or a waypoint using a named RA1 formation; the step advances on arrival or when the destination is unusable (logged).",
+      "fields": [
+        {
+          "group": "location",
+          "name": "Region",
+          "reference": "region",
+          "required": false,
+          "type": "reference"
+        },
+        {
+          "group": "location",
+          "max": 99,
+          "min": 0,
+          "name": "Waypoint",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "enum": "formation",
+          "name": "Formation",
+          "required": false,
+          "type": "enum"
+        }
+      ],
+      "name": "Move",
+      "oneOf": [
+        "location"
+      ],
+      "priority": "P0"
+    },
+    "Patrol": {
+      "description": "Alternate between two regions engaging threats; runs until stopped or replaced.",
+      "fields": [
+        {
+          "name": "From",
+          "reference": "region",
+          "required": true,
+          "type": "reference"
+        },
+        {
+          "name": "To",
+          "reference": "region",
+          "required": true,
+          "type": "reference"
+        }
+      ],
+      "name": "Patrol",
+      "priority": "P0"
+    },
+    "Repair": {
+      "description": "Send a repair unit or engineer to the tagged building.",
+      "fields": [
+        {
+          "name": "BuildingTag",
+          "reference": "tag",
+          "required": true,
+          "type": "reference"
+        }
+      ],
+      "name": "Repair",
+      "priority": "P1"
+    },
+    "Retreat": {
+      "description": "Move members to the region and leave the team order set when they arrive.",
+      "fields": [
+        {
+          "name": "Region",
+          "reference": "region",
+          "required": true,
+          "type": "reference"
+        }
+      ],
+      "name": "Retreat",
+      "priority": "P0"
+    },
+    "Spy": {
+      "description": "Send a spy into the tagged building, replacing legacy waypoint-cell guessing.",
+      "fields": [
+        {
+          "name": "BuildingTag",
+          "reference": "tag",
+          "required": true,
+          "type": "reference"
+        }
+      ],
+      "name": "Spy",
+      "priority": "P1"
+    },
+    "Stop": {
+      "description": "Stop members and complete the order set.",
+      "fields": [],
+      "name": "Stop",
+      "priority": "P0"
+    },
+    "Unload": {
+      "description": "Unload passengers and loaner transports; the step advances when finished.",
+      "fields": [],
+      "name": "Unload",
+      "priority": "P0"
+    },
+    "Wait": {
+      "description": "Hold position for the given simulation seconds; the step advances on timeout.",
+      "fields": [
+        {
+          "max": 2147483647,
+          "min": 0,
+          "name": "Seconds",
+          "required": true,
+          "type": "integer"
+        }
+      ],
+      "name": "Wait",
+      "priority": "P0"
+    }
+  },
+  "schema": "ms2-catalogue",
+  "schemaVersion": 1
+}

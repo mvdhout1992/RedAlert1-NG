@@ -28,7 +28,7 @@ reviewed.
 
 | Gate | Scope | Phase / guide | Depends on | Status |
 | --- | --- | --- | --- | --- |
-| M1 | Typed catalogue and offline operation checker | Phase 0, slice A | none | Not started |
+| M1 | Typed catalogue and offline operation checker | Phase 0, slice A | none | Ready for review |
 | M2 | Map compiler, validation and `--validate-map` | Phase 0, slice B | M1 | Not started |
 | R1 | Core state, P0 conditions, lifecycle, opt-in | Phase 1, slice A | M2 | Not started |
 | R2 | P0 world actions, teams and P0 orders | Phase 1, slice B | R1 | Not started |

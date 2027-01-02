@@ -562,7 +562,7 @@ a numeric type index. `By` is an optional actor house/group filter.
 | P1 | `TeamLeftMap` | Edge | `Team` | A live team of that type left the map empty; destruction does not satisfy it. |
 | P1 | `AllBridgesDestroyed` | Level | none | The map's live bridge count is zero, including at scenario start. |
 | P1 | `TagExists` | Level | `Tag` | The tag currently resolves to a live object. |
-| P2 | `Allied` / `AtWar` | Level | `House`, `House` | Diplomatic relation between two houses. |
+| P2 | `Allied` / `AtWar` | Level | `House`, `Other` | Diplomatic relation between `House` and `Other`. |
 | P2 | `RandomChance` | Edge (evaluated on armed tick) | `Percent`, `Stream` | Deterministic draw from a named saved RNG stream, used only when a rule is otherwise due. |
 
 Every condition is evaluated as a pure read of the simulation snapshot. No
@@ -598,13 +598,16 @@ back into simulation state.
 | P0 | `DestroyObject` | `Tag` | Destroy the tagged object; if it is a building, the normal destruction path applies. |
 | P1 | `SetTeamOrders` | `Team`, `OrderSet` | Replace the current orders of live team instances of that type. |
 | P1 | `ChangeOwner` | `Tag`, `To` | Change one tagged object's owner, with normal capture side effects. |
-| P1 | `Ally` / `DeclareWar` | `House`, `House` | Set a one-way/two-way relation; host map decides both directions in v1. |
+| P1 | `Ally` / `DeclareWar` | `House`, `Other` | Set a one-way/two-way relation between `House` and `Other`; host map decides both directions in v1. |
 | P1 | `GrantSuperweapon` | `House`, `Special`, `Mode=Once|Recharge` | Enable a special weapon for the house. |
 | P1 | `FireSuperweapon` | `House`, `Special`, `Target=Region|Tag|Cell` | Fire an already available superweapon at a validated target. |
 | P1 | `DropZoneFlare` | `Waypoint` or `Region` | Place the existing drop-zone smoke animation. |
 | P1 | `PlayMovie` | `Movie` | Single-player only; rejected in multiplayer because pausing one peer breaks lockstep. |
 | P2 | `GrowShroud` | `House?` | One shroud step, explicit target house instead of implicit `PlayerPtr`. |
 | P2 | `EvacuateCivilians` | none | Trigger the existing evacuation state explicitly. |
+
+Where an operation names two houses, the fields are `House` and `Other` so
+that field names stay unique within one operation.
 
 Presentation actions (`Message`, sound/speech/music, reveal, movie) are
 restricted by a validation rule: they cannot carry world state and are not
