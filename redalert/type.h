@@ -485,7 +485,7 @@ public:
     **	This specifies the building prerequisites required before an object
     **	of this type can be produced.
     */
-    int Prerequisite;
+    PrerequisiteListClass Prerequisite;
 
     /*
     **	The risk and reward values are used to determine targets and paths

@@ -41,7 +41,10 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "cellpack.h"
 #include "smudge.h"
+
+static char const* const SMUDGE_PACK = "SmudgePack";
 
 HousesType SmudgeClass::ToOwn = HOUSE_NONE;
 
@@ -286,6 +289,23 @@ void SmudgeClass::Read_INI(CCINIClass& ini)
 {
     char buf[128]; // Working string staging buffer.
 
+    /*
+    **	The pack has the exact contents of each cell. The bibs are missing in it, because they come with the
+    **	buildings.
+    */
+    CellPackClass pack;
+    if (NewINIFormat >= CELL_PACK_FORMAT && pack.Read(ini, SMUDGE_PACK, true, true)) {
+        for (CELL cell = 0; cell < MAP_CELL_TOTAL; cell++) {
+            int number = pack.Types[cell];
+            if (number != -1 && number < SmudgeTypes.Count() && Map.In_Radar(cell) && Map[cell].Smudge == SMUDGE_NONE
+                && !SmudgeTypeClass::As_Reference(SmudgeType(number)).IsBib) {
+                Map[cell].Smudge = SmudgeType(number);
+                Map[cell].SmudgeData = pack.Data[cell];
+                Map[cell].Redraw_Objects();
+            }
+        }
+    }
+
     int len = ini.Entry_Count(INI_Name());
     for (int index = 0; index < len; index++) {
         char const* entry = ini.Get_Entry(INI_Name(), index);
@@ -330,6 +350,20 @@ void SmudgeClass::Write_INI(CCINIClass& ini)
     **	First, clear out all existing template data from the ini file.
     */
     ini.Clear(INI_Name());
+    ini.Clear(SMUDGE_PACK);
+
+    if (Written_Map_Format(ini) >= CELL_PACK_FORMAT) {
+        CellPackClass pack;
+        for (CELL cell = 0; cell < MAP_CELL_TOTAL; cell++) {
+            SmudgeType smudge = Map[cell].Smudge;
+            if (smudge != SMUDGE_NONE && !SmudgeTypeClass::As_Reference(smudge).IsBib) {
+                pack.Types[cell] = smudge;
+                pack.Data[cell] = Map[cell].SmudgeData;
+            }
+        }
+        pack.Write(ini, SMUDGE_PACK, true, true);
+        return;
+    }
 
     /*
     **	Find all templates and write them to the file.

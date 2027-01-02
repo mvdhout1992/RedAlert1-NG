@@ -341,7 +341,7 @@ void TeamTypeClass::Destroy_All_Of(void) const
  *   07/13/1995 JLB : Created.                                                                 *
  *   07/21/1995 JLB : Will autocreate team even if no members in field.                        *
  *=============================================================================================*/
-TeamTypeClass const* TeamTypeClass::Suggested_New_Team(HouseClass* house, int, int, int, int, bool alerted)
+TeamTypeClass const* TeamTypeClass::Suggested_New_Team(HouseClass* house, bool alerted)
 // TeamTypeClass const * TeamTypeClass::Suggested_New_Team(HouseClass * house, int atypes, int utypes, int itypes,
 // int vtypes, bool alerted)
 {

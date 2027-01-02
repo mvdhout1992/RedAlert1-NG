@@ -355,7 +355,7 @@ void HouseClass::Debug_Dump(MonoClass* mono) const
     mono->Printf("%5d", (int)RepairTimer);
 
     mono->Set_Cursor(1, 3);
-    mono->Printf("%08X", AScan);
+    mono->Printf("%8d", CurAircraft);
     mono->Set_Cursor(10, 3);
     mono->Printf("%8.8s",
                  (BuildAircraft == AIRCRAFT_NONE) ? " "
@@ -376,7 +376,7 @@ void HouseClass::Debug_Dump(MonoClass* mono) const
     mono->Printf("%5d", (int)AlertTime);
 
     mono->Set_Cursor(1, 5);
-    mono->Printf("%08X", BScan);
+    mono->Printf("%8d", CurBuildings);
     mono->Set_Cursor(10, 5);
     mono->Printf("%8.8s",
                  (BuildStructure == STRUCT_NONE) ? " "
@@ -395,7 +395,7 @@ void HouseClass::Debug_Dump(MonoClass* mono) const
     mono->Printf("%5d", (int)BorrowedTime);
 
     mono->Set_Cursor(1, 7);
-    mono->Printf("%08X", UScan);
+    mono->Printf("%8d", CurUnits);
     mono->Set_Cursor(10, 7);
     mono->Printf("%8.8s", (BuildUnit == UNIT_NONE) ? " " : UnitTypeClass::As_Reference(BuildUnit).Graphic_Name());
     mono->Set_Cursor(21, 7);
@@ -410,7 +410,7 @@ void HouseClass::Debug_Dump(MonoClass* mono) const
     mono->Printf("%5d", (int)Attack);
 
     mono->Set_Cursor(1, 9);
-    mono->Printf("%08X", IScan);
+    mono->Printf("%8d", CurInfantry);
     mono->Set_Cursor(10, 9);
     mono->Printf("%8.8s",
                  (BuildInfantry == INFANTRY_NONE) ? " "
@@ -427,7 +427,7 @@ void HouseClass::Debug_Dump(MonoClass* mono) const
     mono->Printf("%5d", (int)AITimer);
 
     mono->Set_Cursor(1, 11);
-    mono->Printf("%08X", VScan);
+    mono->Printf("%8d", CurVessels);
     mono->Set_Cursor(10, 11);
     mono->Printf("%8.8s",
                  (BuildVessel == VESSEL_NONE) ? " " : VesselTypeClass::As_Reference(BuildVessel).Graphic_Name());
@@ -608,21 +608,6 @@ HouseClass::HouseClass(HousesType house)
     , RepairTimer(0)
     , AlertTime(0)
     , BorrowedTime(0)
-    , BScan(0)
-    , ActiveBScan(0)
-    , OldBScan(0)
-    , UScan(0)
-    , ActiveUScan(0)
-    , OldUScan(0)
-    , IScan(0)
-    , ActiveIScan(0)
-    , OldIScan(0)
-    , AScan(0)
-    , ActiveAScan(0)
-    , OldAScan(0)
-    , VScan(0)
-    , ActiveVScan(0)
-    , OldVScan(0)
     , CreditsSpent(0)
     , HarvestedCredits(0)
     , StolenBuildingsCredits(0)
@@ -733,11 +718,7 @@ HouseClass::HouseClass(HousesType house)
 
     memset(UnitsKilled, '\0', sizeof(UnitsKilled));
     memset(BuildingsKilled, '\0', sizeof(BuildingsKilled));
-    memset(BQuantity, '\0', sizeof(BQuantity));
-    memset(UQuantity, '\0', sizeof(UQuantity));
-    memset(IQuantity, '\0', sizeof(IQuantity));
-    memset(AQuantity, '\0', sizeof(AQuantity));
-    memset(VQuantity, '\0', sizeof(VQuantity));
+    Tracking().Clear();
     strcpy(IniName, Text_String(TXT_COMPUTER)); // Default computer name.
     HouseTriggers[house].Clear();
     memset((void*)&Regions[0], 0x00, sizeof(Regions));
@@ -881,50 +862,58 @@ bool HouseClass::Can_Build(ObjectTypeClass const* type, HousesType house) const
     /*
     **	Perform some equivalency fixups for the building existence flags.
     */
-    int flags = ActiveBScan;
+    TypeSetClass<StructType> flags = Tracking().ActiveBScan;
 
     /*
     **	The computer records prerequisite buildings because it can't relay on the
     **	sidebar to keep track of this information.
     */
     if (!IsHuman) {
-        flags = OldBScan;
+        flags = Tracking().OldBScan;
     }
 
-    int pre = ((TechnoTypeClass const*)type)->Prerequisite;
+    PrerequisiteListClass pre = ((TechnoTypeClass const*)type)->Prerequisite;
 
     /*
     **	Advanced power also serves as a prerequisite for normal power.
     */
-    if (flags & STRUCTF_ADVANCED_POWER)
-        flags |= STRUCTF_POWER;
+    if (flags.Has(STRUCT_ADVANCED_POWER)) {
+        flags.Add(STRUCT_POWER);
+    }
 
     /*
     **	Either tech center counts as a prerequisite.
     */
     if (Session.Type != GAME_NORMAL) {
-        if ((flags & (STRUCTF_SOVIET_TECH | STRUCTF_ADVANCED_TECH)) != 0)
-            flags |= STRUCTF_SOVIET_TECH | STRUCTF_ADVANCED_TECH;
+        if (flags.Has_Any({STRUCT_SOVIET_TECH, STRUCT_ADVANCED_TECH})) {
+            flags.Add(STRUCT_SOVIET_TECH);
+            flags.Add(STRUCT_ADVANCED_TECH);
+        }
     }
 
     int level = Control.TechLevel;
 #ifdef CHEAT_KEYS
     if (Debug_Cheat) {
         level = 98;
-        pre = 0;
+        pre.Clear();
     }
 #endif
 
     // ST - 8/23/2019 4:53PM
     if (DebugUnlockBuildables) {
         level = 98;
-        pre = 0;
+        pre.Clear();
     }
 
     /*
     **	See if the prerequisite requirements have been met.
     */
-    return ((pre & flags) == pre && ((TechnoTypeClass const*)type)->Level <= (unsigned)level);
+    for (int index = 0; index < pre.Count(); index++) {
+        if (!flags.Has(pre[index])) {
+            return (false);
+        }
+    }
+    return (((TechnoTypeClass const*)type)->Level <= (unsigned)level);
 }
 
 /***************************************************************************
@@ -1144,7 +1133,7 @@ void HouseClass::AI(void)
     **	If there are no more buildings to sell, then automatically cancel the
     **	sell mode.
     */
-    if (PlayerPtr == this && !ActiveBScan && Map.IsSellMode) {
+    if (PlayerPtr == this && !Has_Base(Tracking().ActiveBScan) && Map.IsSellMode) {
         Map.Sell_Mode_Control(0);
     }
 
@@ -1174,24 +1163,25 @@ void HouseClass::AI(void)
 
         if (SpeakMaxedDelay == 0 && IsMaxedOut) {
             IsMaxedOut = false;
-            if ((Capacity - Tiberium) < 300 && Capacity > 500 && (ActiveBScan & (STRUCTF_REFINERY | STRUCTF_CONST))) {
+            if ((Capacity - Tiberium) < 300 && Capacity > 500
+                && Tracking().ActiveBScan.Has_Any({STRUCT_REFINERY, STRUCT_CONST})) {
                 Speak(VOX_NEED_MO_CAPACITY);
                 SpeakMaxedDelay = Options.Normalize_Delay(TICKS_PER_MINUTE * Rule.SpeakDelay);
             }
         }
         if (SpeakPowerDelay == 0 && Power_Fraction() < 1) {
-            if (ActiveBScan & STRUCTF_CONST) {
+            if (Tracking().ActiveBScan.Has(STRUCT_CONST)) {
                 Speak(VOX_LOW_POWER);
                 SpeakPowerDelay = Options.Normalize_Delay(TICKS_PER_MINUTE * Rule.SpeakDelay);
                 Map.Flash_Power();
 
                 int text_id = -1;
                 char const* text = NULL;
-                if (BQuantity[STRUCT_AAGUN] > 0) {
+                if (Tracking().BQuantity[STRUCT_AAGUN] > 0) {
                     text = Text_String(TXT_POWER_AAGUN);
                     text_id = TXT_POWER_AAGUN;
                 }
-                if (BQuantity[STRUCT_TESLA] > 0) {
+                if (Tracking().BQuantity[STRUCT_TESLA] > 0) {
                     text = Text_String(TXT_POWER_TESLA);
                     text_id = TXT_POWER_TESLA;
                 }
@@ -1251,32 +1241,23 @@ void HouseClass::AI(void)
 #ifdef FIXIT_VERSION_3 //	For endgame auto-sonar pulse.
     if ((Session.Type != GAME_NORMAL || !IsHuman) && Scen.AutoSonarTimer == 0) {
         //	If house has nothing but subs left, do an automatic sonar pulse to reveal them.
-        if (VQuantity[VESSEL_SS] > 0) //	Includes count of VESSEL_MISSILESUBs. ajw
-        {
+        if (Tracking().VQuantity[VESSEL_SS] + Tracking().VQuantity[VESSEL_MISSILESUB] > 0) {
             int iCount = 0;
             int i;
-            for (i = 0; i != STRUCT_COUNT - 3; ++i) {
-                iCount += BQuantity[i];
-            }
+            iCount += Tracking().BQuantity.Total();
             if (!iCount) {
-                for (i = 0; i != UNIT_RA_COUNT - 3; ++i) {
-                    iCount += UQuantity[i];
-                }
+                iCount += Tracking().UQuantity.Total();
                 if (!iCount) {
                     //	ajw - Found bug - house's civilians are not removed from IQuantity when they die.
                     //	Workaround...
                     for (i = 0; i <= INFANTRY_DOG; ++i) {
-                        iCount += IQuantity[i];
+                        iCount += Tracking().IQuantity[i];
                     }
                     if (!iCount) {
-                        for (i = 0; i != AIRCRAFT_COUNT; ++i) {
-                            iCount += AQuantity[i];
-                        }
+                        iCount += Tracking().AQuantity.Total();
                         if (!iCount) {
-                            for (i = 0; i != VESSEL_RA_COUNT; ++i) {
-                                if (i != VESSEL_SS)
-                                    iCount += VQuantity[i];
-                            }
+                            iCount += Tracking().VQuantity.Total() - Tracking().VQuantity[VESSEL_SS]
+                                      - Tracking().VQuantity[VESSEL_MISSILESUB];
                             if (!iCount) {
                                 //	Do the ping.
                                 for (int index = 0; index < Vessels.Count(); index++) {
@@ -1307,9 +1288,10 @@ void HouseClass::AI(void)
     ** through each object's AI before it will be properly set. In a cooperative
     ** mission the triggers decide the outcome.
     */
-    bool const has_navy_or_aircraft = (ActiveAScan || ActiveVScan) && !Spawner.IsQuickMatch;
-    if (!Uses_Solo_Logic() && !IsDefeated && !ActiveBScan && !UScan && !ActiveIScan && !has_navy_or_aircraft
-        && Frame > 0) {
+    bool const has_navy_or_aircraft =
+        (!Tracking().ActiveAScan.Is_Empty() || !Tracking().ActiveVScan.Is_Empty()) && !Spawner.IsQuickMatch;
+    if (!Uses_Solo_Logic() && !IsDefeated && !Has_Base(Tracking().ActiveBScan) && Tracking().UScan.Is_Empty()
+        && Tracking().ActiveIScan.Is_Empty() && !has_navy_or_aircraft && Frame > 0) {
         MPlayer_Defeated();
     }
 
@@ -1377,7 +1359,7 @@ void HouseClass::AI(void)
         Map.Set_Jammed(this, jammed);
         // Need to add in here where we activate it when only GPS is active.
         if (Map.Is_Radar_Active()) {
-            if (ActiveBScan & STRUCTF_RADAR) {
+            if (Tracking().ActiveBScan.Has(STRUCT_RADAR)) {
                 if (Power_Fraction() < 1 && !gps) {
                     Map.Radar_Activate(0);
                 }
@@ -1388,7 +1370,7 @@ void HouseClass::AI(void)
             }
 
         } else {
-            if (gps || (ActiveBScan & STRUCTF_RADAR)) {
+            if (gps || Tracking().ActiveBScan.Has(STRUCT_RADAR)) {
                 if (Power_Fraction() >= 1 || gps) {
                     Map.Radar_Activate(1);
                 }
@@ -1398,7 +1380,7 @@ void HouseClass::AI(void)
                 }
             }
         }
-        if (!gps && !(ActiveBScan & STRUCTF_RADAR)) {
+        if (!gps && !Tracking().ActiveBScan.Has(STRUCT_RADAR)) {
             Radar = RADAR_NONE;
         } else {
             Radar = (Map.Is_Radar_Active() || Map.Is_Radar_Activating()) ? RADAR_ON : RADAR_OFF;
@@ -1517,7 +1499,7 @@ void HouseClass::Super_Weapon_Handler(void)
     ** Check to see if they have launched the GPS, but subsequently lost their
     ** tech center.  If so, remove the GPS, and shroud the map.
     */
-    if (IsGPSActive && !(ActiveBScan & STRUCTF_ADVANCED_TECH)) {
+    if (IsGPSActive && !Tracking().ActiveBScan.Has(STRUCT_ADVANCED_TECH)) {
         IsGPSActive = false;
 
         /*
@@ -1543,7 +1525,7 @@ void HouseClass::Super_Weapon_Handler(void)
     ** is another good example, because it's a one-shot item.
     */
     if (SuperWeapon[SPC_GPS].Is_Present()) {
-        if (!(ActiveBScan & STRUCTF_ADVANCED_TECH) || IsGPSActive || IsDefeated) {
+        if (!Tracking().ActiveBScan.Has(STRUCT_ADVANCED_TECH) || IsGPSActive || IsDefeated) {
             /*
             **	Remove the missile capability when there is no advanced tech facility.
             */
@@ -1578,7 +1560,7 @@ void HouseClass::Super_Weapon_Handler(void)
         **	If there is no GPS satellite present, but there is a GPS satellite
         **	facility available, then make the GPS satellite available as well.
         */
-        if ((ActiveBScan & STRUCTF_ADVANCED_TECH) != 0 && !IsGPSActive && Control.TechLevel >= Rule.GPSTechLevel
+        if (Tracking().ActiveBScan.Has(STRUCT_ADVANCED_TECH) && !IsGPSActive && Control.TechLevel >= Rule.GPSTechLevel
             && (IsHuman || IQ >= Rule.IQSuperWeapons)) {
 
             bool canfire = false;
@@ -1621,7 +1603,8 @@ void HouseClass::Super_Weapon_Handler(void)
     **	being destroyed is a good example of this.
     */
     if (SuperWeapon[SPC_CHRONOSPHERE].Is_Present()) {
-        if ((!(ActiveBScan & STRUCTF_CHRONOSPHERE) && !SuperWeapon[SPC_CHRONOSPHERE].Is_One_Time()) || IsDefeated) {
+        if ((!Tracking().ActiveBScan.Has(STRUCT_CHRONOSPHERE) && !SuperWeapon[SPC_CHRONOSPHERE].Is_One_Time())
+            || IsDefeated) {
 
             /*
             **	Remove the chronosphere when there is no chronosphere facility.
@@ -1657,7 +1640,7 @@ void HouseClass::Super_Weapon_Handler(void)
         **	If there is no chronosphere present, but there is a chronosphere
         **	facility available, then make the chronosphere available as well.
         */
-        if ((ActiveBScan & STRUCTF_CHRONOSPHERE) &&
+        if (Tracking().ActiveBScan.Has(STRUCT_CHRONOSPHERE) &&
             //			(ActLike == HOUSE_GOOD || Session.Type != GAME_NORMAL) &&
             (unsigned)Control.TechLevel >= BuildingTypeClass::As_Reference(STRUCT_CHRONOSPHERE).Level &&
             //			Control.TechLevel >= Rule.ChronoTechLevel &&
@@ -1690,7 +1673,8 @@ void HouseClass::Super_Weapon_Handler(void)
     **	being destroyed is a good example of this.
     */
     if (SuperWeapon[SPC_IRON_CURTAIN].Is_Present()) {
-        if ((!(ActiveBScan & STRUCTF_IRON_CURTAIN) && !SuperWeapon[SPC_IRON_CURTAIN].Is_One_Time()) || IsDefeated) {
+        if ((!Tracking().ActiveBScan.Has(STRUCT_IRON_CURTAIN) && !SuperWeapon[SPC_IRON_CURTAIN].Is_One_Time())
+            || IsDefeated) {
 
             /*
             **	Remove the iron curtain when there is no iron curtain facility.
@@ -1711,7 +1695,7 @@ void HouseClass::Super_Weapon_Handler(void)
         **	If there is no iron curtain present, but there is an iron curtain
         **	facility available, then make the iron curtain available as well.
         */
-        if ((ActiveBScan & STRUCTF_IRON_CURTAIN)
+        if (Tracking().ActiveBScan.Has(STRUCT_IRON_CURTAIN)
             && (ActLike == HOUSE_USSR || ActLike == HOUSE_UKRAINE || Session.Type != GAME_NORMAL)
             && (IsHuman || IQ >= Rule.IQSuperWeapons)) {
 
@@ -1773,7 +1757,7 @@ void HouseClass::Super_Weapon_Handler(void)
     **	being destroyed is a good example of this.
     */
     if (SuperWeapon[SPC_NUCLEAR_BOMB].Is_Present()) {
-        if ((!(ActiveBScan & STRUCTF_MSLO) && !SuperWeapon[SPC_NUCLEAR_BOMB].Is_One_Time()) || IsDefeated) {
+        if ((!Tracking().ActiveBScan.Has(STRUCT_MSLO) && !SuperWeapon[SPC_NUCLEAR_BOMB].Is_One_Time()) || IsDefeated) {
 
             /*
             **	Remove the nuke when there is no missile silo.
@@ -1803,7 +1787,7 @@ void HouseClass::Super_Weapon_Handler(void)
         **	If there is no nuclear missile present, but there is a missile
         **	silo available, then make the missile available as well.
         */
-        if ((ActiveBScan & STRUCTF_MSLO)
+        if (Tracking().ActiveBScan.Has(STRUCT_MSLO)
             && ((ActLike != HOUSE_USSR && ActLike != HOUSE_UKRAINE) || Session.Type != GAME_NORMAL)
             && (IsHuman || IQ >= Rule.IQSuperWeapons)) {
 
@@ -1829,7 +1813,7 @@ void HouseClass::Super_Weapon_Handler(void)
     }
 
     if (SuperWeapon[SPC_SPY_MISSION].Is_Present()) {
-        if ((ActiveBScan & STRUCTF_AIRSTRIP) == 0) {
+        if (!Tracking().ActiveBScan.Has(STRUCT_AIRSTRIP)) {
             if (SuperWeapon[SPC_SPY_MISSION].Remove()) {
                 if (this == PlayerPtr)
                     Map.Column[1].Flag_To_Redraw();
@@ -1844,7 +1828,7 @@ void HouseClass::Super_Weapon_Handler(void)
             }
         }
     } else {
-        if ((ActiveBScan & STRUCTF_AIRSTRIP) != 0 && !Scen.IsNoSpyPlane
+        if (Tracking().ActiveBScan.Has(STRUCT_AIRSTRIP) && !Scen.IsNoSpyPlane
             && Control.TechLevel >= Rule.SpyPlaneTechLevel) {
             SuperWeapon[SPC_SPY_MISSION].Enable(false, this == PlayerPtr, false);
             // Add to Glyphx multiplayer sidebar. ST - 8/7/2019 10:13AM
@@ -1864,7 +1848,7 @@ void HouseClass::Super_Weapon_Handler(void)
     }
 
     if (SuperWeapon[SPC_PARA_BOMB].Is_Present()) {
-        if ((ActiveBScan & STRUCTF_AIRSTRIP) == 0) {
+        if (!Tracking().ActiveBScan.Has(STRUCT_AIRSTRIP)) {
             if (SuperWeapon[SPC_PARA_BOMB].Remove()) {
                 if (this == PlayerPtr)
                     Map.Column[1].Flag_To_Redraw();
@@ -1876,7 +1860,7 @@ void HouseClass::Super_Weapon_Handler(void)
             }
         }
     } else {
-        if ((ActiveBScan & STRUCTF_AIRSTRIP) != 0 && Control.TechLevel >= Rule.ParaBombTechLevel
+        if (Tracking().ActiveBScan.Has(STRUCT_AIRSTRIP) && Control.TechLevel >= Rule.ParaBombTechLevel
             && (Session.Type == GAME_NORMAL || Rule.IsParabombsInMultiplayer || Spawner.IsParabombsInMultiplayer)) {
             SuperWeapon[SPC_PARA_BOMB].Enable(false, this == PlayerPtr, false);
             // Add to Glyphx multiplayer sidebar. ST - 8/7/2019 10:13AM
@@ -1896,7 +1880,7 @@ void HouseClass::Super_Weapon_Handler(void)
     }
 
     if (SuperWeapon[SPC_PARA_INFANTRY].Is_Present()) {
-        if ((ActiveBScan & STRUCTF_AIRSTRIP) == 0) {
+        if (!Tracking().ActiveBScan.Has(STRUCT_AIRSTRIP)) {
             if (SuperWeapon[SPC_PARA_INFANTRY].Remove()) {
                 if (this == PlayerPtr)
                     Map.Column[1].Flag_To_Redraw();
@@ -1908,7 +1892,7 @@ void HouseClass::Super_Weapon_Handler(void)
             }
         }
     } else {
-        if ((ActiveBScan & STRUCTF_AIRSTRIP) != 0 && Control.TechLevel >= Rule.ParaInfantryTechLevel) {
+        if (Tracking().ActiveBScan.Has(STRUCT_AIRSTRIP) && Control.TechLevel >= Rule.ParaInfantryTechLevel) {
             SuperWeapon[SPC_PARA_INFANTRY].Enable(false, this == PlayerPtr, false);
             // Add to Glyphx multiplayer sidebar. ST - 8/7/2019 10:13AM
             if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
@@ -2492,7 +2476,7 @@ TeamTypeClass const* HouseClass::Suggested_New_Team(bool alertcheck)
 {
     assert(Houses.ID(this) == ID);
 
-    return (TeamTypeClass::Suggested_New_Team(this, AScan, UScan, IScan, VScan, alertcheck));
+    return (TeamTypeClass::Suggested_New_Team(this, alertcheck));
 }
 
 /***********************************************************************************************
@@ -3552,11 +3536,10 @@ bool HouseClass::Does_Enemy_Building_Exist(StructType btype) const
 {
     assert(Houses.ID(this) == ID);
 
-    int bflag = 1L << btype;
     for (HousesType index = HOUSE_FIRST; index < HOUSE_COUNT; index++) {
         HouseClass* house = HouseClass::As_Pointer(index);
 
-        if (house && !Is_Ally(house) && (house->ActiveBScan & bflag) != 0) {
+        if (house && !Is_Ally(house) && house->Tracking().ActiveBScan.Has(btype)) {
             return (true);
         }
     }
@@ -4735,7 +4718,7 @@ BuildingClass* HouseClass::Find_Building(StructType type, ZoneType zone) const
     **	Only scan if we KNOW there is at least one building of the type
     **	requested.
     */
-    if (BQuantity[type] > 0) {
+    if (Tracking().BQuantity[type] > 0) {
 
         /*
         **	Search for a suitable launch site for this missile.
@@ -5039,7 +5022,7 @@ int HouseClass::Expert_AI(void)
     if (Enemy != HOUSE_NONE) {
         HouseClass* h = HouseClass::As_Pointer(Enemy);
 
-        if (h == NULL || !h->IsActive || h->IsDefeated || Is_Ally(h) || h->BScan == 0) {
+        if (h == NULL || !h->IsActive || h->IsDefeated || Is_Ally(h) || !Has_Base(h->Tracking().BScan)) {
             Enemy = HOUSE_NONE;
         }
     }
@@ -5049,7 +5032,7 @@ int HouseClass::Expert_AI(void)
     **	enemy that is closest is picked. However, don't pick an enemy if the
     **	base has not been established yet.
     */
-    if (ActiveBScan && Center && Attack == 0) {
+    if (Has_Base(Tracking().ActiveBScan) && Center && Attack == 0) {
         int close = 0;
         HousesType enemy = HOUSE_NONE;
         int maxunit = 0;
@@ -5339,9 +5322,7 @@ UrgencyType HouseClass::Check_Build_Power(void) const
         **	then consider power building a higher priority.
         */
         if (State == STATE_THREATENED || State == STATE_ATTACKED) {
-            if (BScan | (STRUCTF_CHRONOSPHERE)) {
-                urgency = URGENCY_HIGH;
-            }
+            urgency = URGENCY_HIGH;
         }
     }
     return (urgency);
@@ -5410,8 +5391,8 @@ UrgencyType HouseClass::Check_Fire_Sale(void) const
     **	is basically over at this point.
     */
     if (State != STATE_ATTACKED && CurBuildings
-        && !(ActiveBScan
-             & (STRUCTF_TENT | STRUCTF_BARRACKS | STRUCTF_CONST | STRUCTF_AIRSTRIP | STRUCTF_WEAP | STRUCTF_HELIPAD))) {
+        && !Tracking().ActiveBScan.Has_Any(
+            {STRUCT_TENT, STRUCT_BARRACKS, STRUCT_CONST, STRUCT_AIRSTRIP, STRUCT_WEAP, STRUCT_HELIPAD})) {
         return (URGENCY_CRITICAL);
     }
     return (URGENCY_NONE);
@@ -5805,7 +5786,7 @@ int HouseClass::AI_Base_Defense(void)
     **	If the enemy doesn't have any offensive air capability, then sell off any
     **	SAM sites. Only do this when money is moderately low.
     */
-    if (Available_Money() < 1000 && (ActiveBScan & STRUCTF_SAM)) {
+    if (Available_Money() < 1000 && Tracking().ActiveBScan.Has(STRUCT_SAM)) {
 
         /*
         **	Scan to find if ANY human opponents have aircraft or a helipad. If one
@@ -5817,8 +5798,8 @@ int HouseClass::AI_Base_Defense(void)
             HouseClass* house = HouseClass::As_Pointer(h);
 
             if (house && house->IsActive && house->IsHuman && !Is_Ally(house)) {
-                if ((house->ActiveAScan & (AIRCRAFTF_ORCA | AIRCRAFTF_TRANSPORT | AIRCRAFTF_HELICOPTER))
-                    || (house->ActiveBScan & STRUCTF_HELIPAD)) {
+                if (house->Tracking().ActiveAScan.Has_Any({AIRCRAFT_ORCA, AIRCRAFT_TRANSPORT, AIRCRAFT_HELICOPTER})
+                    || house->Tracking().ActiveBScan.Has(STRUCT_HELIPAD)) {
                     nothreat = false;
                     break;
                 }
@@ -5881,7 +5862,8 @@ int HouseClass::AI_Building(void)
         StructType stype = STRUCT_NONE;
         int money = Available_Money();
         int level = Control.TechLevel;
-        bool hasincome = (BQuantity[STRUCT_REFINERY] > 0 && !IsTiberiumShort && UQuantity[UNIT_HARVESTER] > 0);
+        bool hasincome =
+            (Tracking().BQuantity[STRUCT_REFINERY] > 0 && !IsTiberiumShort && Tracking().UQuantity[UNIT_HARVESTER] > 0);
         BuildingTypeClass const* b = NULL;
         HouseClass const* enemy = NULL;
         if (Enemy != HOUSE_NONE) {
@@ -5898,15 +5880,16 @@ int HouseClass::AI_Building(void)
         if (Can_Build(b, ActLike) && Power <= Drain + Rule.PowerSurplus && b->Cost_Of() < money) {
             choiceptr = BuildChoice.Alloc();
             if (choiceptr != NULL) {
-                *choiceptr = BuildChoiceClass(BQuantity[STRUCT_REFINERY] == 0 ? URGENCY_LOW : URGENCY_MEDIUM, b->Type);
+                *choiceptr = BuildChoiceClass(Tracking().BQuantity[STRUCT_REFINERY] == 0 ? URGENCY_LOW : URGENCY_MEDIUM,
+                                              b->Type);
             }
         } else {
             b = &BuildingTypeClass::As_Reference(STRUCT_POWER);
             if (Can_Build(b, ActLike) && Power <= Drain + Rule.PowerSurplus && b->Cost_Of() < money) {
                 choiceptr = BuildChoice.Alloc();
                 if (choiceptr != NULL) {
-                    *choiceptr =
-                        BuildChoiceClass(BQuantity[STRUCT_REFINERY] == 0 ? URGENCY_LOW : URGENCY_MEDIUM, b->Type);
+                    *choiceptr = BuildChoiceClass(
+                        Tracking().BQuantity[STRUCT_REFINERY] == 0 ? URGENCY_LOW : URGENCY_MEDIUM, b->Type);
                 }
             }
         }
@@ -5914,15 +5897,15 @@ int HouseClass::AI_Building(void)
         /*
         **	Build a refinery if there isn't one already available.
         */
-        unsigned int current = BQuantity[STRUCT_REFINERY];
+        unsigned int current = Tracking().BQuantity[STRUCT_REFINERY];
         if (!IsTiberiumShort && current < Round_Up(Rule.RefineryRatio * fixed(CurBuildings))
             && current < (unsigned)Rule.RefineryLimit) {
             b = &BuildingTypeClass::As_Reference(STRUCT_REFINERY);
             if (Can_Build(b, ActLike) && (money > b->Cost_Of() || hasincome)) {
                 choiceptr = BuildChoice.Alloc();
                 if (choiceptr != NULL) {
-                    *choiceptr =
-                        BuildChoiceClass(BQuantity[STRUCT_REFINERY] == 0 ? URGENCY_HIGH : URGENCY_MEDIUM, b->Type);
+                    *choiceptr = BuildChoiceClass(
+                        Tracking().BQuantity[STRUCT_REFINERY] == 0 ? URGENCY_HIGH : URGENCY_MEDIUM, b->Type);
                 }
             }
         }
@@ -5931,7 +5914,7 @@ int HouseClass::AI_Building(void)
         **	Always make sure there is a barracks available, but only if there
         **	will be sufficient money to train troopers.
         */
-        current = BQuantity[STRUCT_BARRACKS] + BQuantity[STRUCT_TENT];
+        current = Tracking().BQuantity[STRUCT_BARRACKS] + Tracking().BQuantity[STRUCT_TENT];
         if (current < Round_Up(Rule.BarracksRatio * fixed(CurBuildings)) && current < (unsigned)Rule.BarracksLimit
             && (money > 300 || hasincome)) {
             b = &BuildingTypeClass::As_Reference(STRUCT_BARRACKS);
@@ -5954,7 +5937,7 @@ int HouseClass::AI_Building(void)
         /*
         **	Try to build one dog house.
         */
-        current = BQuantity[STRUCT_KENNEL];
+        current = Tracking().BQuantity[STRUCT_KENNEL];
         if (current < 1 && (money > 300 || hasincome)) {
             b = &BuildingTypeClass::As_Reference(STRUCT_KENNEL);
             if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome)) {
@@ -5968,7 +5951,7 @@ int HouseClass::AI_Building(void)
         /*
         **	Try to build one gap generator.
         */
-        current = BQuantity[STRUCT_GAP];
+        current = Tracking().BQuantity[STRUCT_GAP];
         if (current < 1 && Power_Fraction() >= 1 && hasincome) {
             b = &BuildingTypeClass::As_Reference(STRUCT_GAP);
             if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome)) {
@@ -5983,7 +5966,7 @@ int HouseClass::AI_Building(void)
         **	A source of combat vehicles is always needed, but only if there will
         **	be sufficient money to build vehicles.
         */
-        current = BQuantity[STRUCT_WEAP];
+        current = Tracking().BQuantity[STRUCT_WEAP];
         if (current < Round_Up(Rule.WarRatio * fixed(CurBuildings)) && current < (unsigned)Rule.WarLimit
             && (money > 2000 || hasincome)) {
             b = &BuildingTypeClass::As_Reference(STRUCT_WEAP);
@@ -5998,8 +5981,8 @@ int HouseClass::AI_Building(void)
         /*
         **	Always build up some base defense.
         */
-        current = BQuantity[STRUCT_PILLBOX] + BQuantity[STRUCT_CAMOPILLBOX] + BQuantity[STRUCT_TURRET]
-                  + BQuantity[STRUCT_FLAME_TURRET];
+        current = Tracking().BQuantity[STRUCT_PILLBOX] + Tracking().BQuantity[STRUCT_CAMOPILLBOX]
+                  + Tracking().BQuantity[STRUCT_TURRET] + Tracking().BQuantity[STRUCT_FLAME_TURRET];
         if (current < Round_Up(Rule.DefenseRatio * fixed(CurBuildings)) && current < (unsigned)Rule.DefenseLimit) {
             b = &BuildingTypeClass::As_Reference(STRUCT_FLAME_TURRET);
             if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome)) {
@@ -6031,7 +6014,7 @@ int HouseClass::AI_Building(void)
         /*
         **	Build some air defense.
         */
-        current = BQuantity[STRUCT_SAM] + BQuantity[STRUCT_AAGUN];
+        current = Tracking().BQuantity[STRUCT_SAM] + Tracking().BQuantity[STRUCT_AAGUN];
         if (current < Round_Up(Rule.AARatio * fixed(CurBuildings)) && current < (unsigned)Rule.AALimit) {
 
             /*
@@ -6040,14 +6023,14 @@ int HouseClass::AI_Building(void)
             */
             bool airthreat = false;
             int threat_quantity = 0;
-            if (enemy != NULL && enemy->AScan != 0) {
+            if (enemy != NULL && !enemy->Tracking().AScan.Is_Empty()) {
                 airthreat = true;
                 threat_quantity = enemy->CurAircraft;
             }
             if (!airthreat) {
                 for (HousesType house = HOUSE_FIRST; house < HOUSE_COUNT; house++) {
                     HouseClass* h = HouseClass::As_Pointer(house);
-                    if (h != NULL && !Is_Ally(house) && (h->AScan != 0 || Rule.IsNoAirThreatCheck)) {
+                    if (h != NULL && !Is_Ally(house) && (!h->Tracking().AScan.Is_Empty() || Rule.IsNoAirThreatCheck)) {
                         airthreat = true;
                         break;
                     }
@@ -6056,7 +6039,8 @@ int HouseClass::AI_Building(void)
 
             if (airthreat) {
 
-                if (BQuantity[STRUCT_RADAR] == 0 && (!Rule.IsNoAirThreatCheck || BQuantity[STRUCT_WEAP] > 0)) {
+                if (Tracking().BQuantity[STRUCT_RADAR] == 0
+                    && (!Rule.IsNoAirThreatCheck || Tracking().BQuantity[STRUCT_WEAP] > 0)) {
                     b = &BuildingTypeClass::As_Reference(STRUCT_RADAR);
                     if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome)) {
                         choiceptr = BuildChoice.Alloc();
@@ -6089,7 +6073,7 @@ int HouseClass::AI_Building(void)
         /*
         **	Advanced base defense would be good.
         */
-        current = BQuantity[STRUCT_TESLA];
+        current = Tracking().BQuantity[STRUCT_TESLA];
         if (current < Round_Up(Rule.TeslaRatio * fixed(CurBuildings)) && current < (unsigned)Rule.TeslaLimit) {
             b = &BuildingTypeClass::As_Reference(STRUCT_TESLA);
             if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome) && Power_Fraction() >= 1) {
@@ -6103,7 +6087,7 @@ int HouseClass::AI_Building(void)
         /*
         **	Build a tech center as soon as possible.
         */
-        current = BQuantity[STRUCT_ADVANCED_TECH] + BQuantity[STRUCT_SOVIET_TECH];
+        current = Tracking().BQuantity[STRUCT_ADVANCED_TECH] + Tracking().BQuantity[STRUCT_SOVIET_TECH];
         if (current < 1) {
             b = &BuildingTypeClass::As_Reference(STRUCT_ADVANCED_TECH);
             if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome) && Power_Fraction() >= 1) {
@@ -6125,7 +6109,7 @@ int HouseClass::AI_Building(void)
         /*
         **	A helipad would be good.
         */
-        current = BQuantity[STRUCT_HELIPAD];
+        current = Tracking().BQuantity[STRUCT_HELIPAD];
         if (current < Round_Up(Rule.HelipadRatio * fixed(CurBuildings)) && current < (unsigned)Rule.HelipadLimit) {
             b = &BuildingTypeClass::As_Reference(STRUCT_HELIPAD);
             if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome)) {
@@ -6145,7 +6129,7 @@ int HouseClass::AI_Building(void)
         /*
         **	An airstrip would be good.
         */
-        current = BQuantity[STRUCT_AIRSTRIP];
+        current = Tracking().BQuantity[STRUCT_AIRSTRIP];
         if (current < Round_Up(Rule.AirstripRatio * fixed(CurBuildings)) && current < (unsigned)Rule.AirstripLimit) {
             b = &BuildingTypeClass::As_Reference(STRUCT_AIRSTRIP);
             if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome)) {
@@ -6166,7 +6150,7 @@ int HouseClass::AI_Building(void)
         /*
         **	Build a repair bay if there isn't one already available.
         */
-        current = BQuantity[STRUCT_REPAIR];
+        current = Tracking().BQuantity[STRUCT_REPAIR];
         if (current == 0) {
             b = &BuildingTypeClass::As_Reference(STRUCT_REPAIR);
             if (Can_Build(b, ActLike) && b->Cost_Of() < money) {
@@ -6224,8 +6208,8 @@ int HouseClass::AI_Unit(void)
     **	A computer controlled house will try to build a replacement
     **	harvester if possible.
     */
-    if (IQ >= Rule.IQHarvester && !IsTiberiumShort && !IsHuman && BQuantity[STRUCT_REFINERY] > UQuantity[UNIT_HARVESTER]
-        && Difficulty != DIFF_HARD) {
+    if (IQ >= Rule.IQHarvester && !IsTiberiumShort && !IsHuman
+        && Tracking().BQuantity[STRUCT_REFINERY] > Tracking().UQuantity[UNIT_HARVESTER] && Difficulty != DIFF_HARD) {
         if (UnitTypeClass::As_Reference(UNIT_HARVESTER).Level <= (unsigned)Control.TechLevel) {
             BuildUnit = UNIT_HARVESTER;
             return (TICKS_PER_SECOND);
@@ -6553,7 +6537,7 @@ int HouseClass::AI_Infantry(void)
         InfantryType bestlist[INFANTRY_COUNT];
         for (InfantryType utype = INFANTRY_FIRST; utype < INFANTRY_COUNT; utype++) {
 
-            if (utype != INFANTRY_DOG || !(IScan & INFANTRYF_DOG)) {
+            if (utype != INFANTRY_DOG || !Tracking().IScan.Has(INFANTRY_DOG)) {
                 if (counter[utype] > 0 && Can_Build(&InfantryTypeClass::As_Reference(utype), Class->House)
                     && InfantryTypeClass::As_Reference(utype).Cost_Of() <= Available_Money()) {
                     if (bestval == -1 || bestval < counter[utype]) {
@@ -6595,17 +6579,8 @@ int HouseClass::AI_Infantry(void)
             if (Can_Build(&InfantryTypeClass::As_Reference(index), ActLike)
                 && InfantryTypeClass::As_Reference(index).Level <= (unsigned)Control.TechLevel) {
                 typetrack[count].Value = 0;
-#ifdef FIXIT_CSII //	checked - ajw 9/28/98 This looks like a potential bug. It is prob. for save game format           \
-                  //compatibility.
-                int clipindex = index;
-                if (clipindex >= INFANTRY_RA_COUNT)
-                    clipindex -= INFANTRY_RA_COUNT;
-                if ((enemy != NULL && enemy->IQuantity[clipindex] > IQuantity[clipindex])
+                if ((enemy != NULL && enemy->Tracking().IQuantity[index] > Tracking().IQuantity[index])
                     || Available_Money() > Rule.InfantryReserve || CurInfantry < CurBuildings * Rule.InfantryBaseMult) {
-#else
-                if ((enemy != NULL && enemy->IQuantity[index] > IQuantity[index])
-                    || Available_Money() > Rule.InfantryReserve || CurInfantry < CurBuildings * Rule.InfantryBaseMult) {
-#endif
 
                     switch (index) {
                     case INFANTRY_E1:
@@ -6626,12 +6601,12 @@ int HouseClass::AI_Infantry(void)
 
                     case INFANTRY_RENOVATOR:
                         if (CurInfantry > 5) {
-                            typetrack[count].Value = 1 - max(IQuantity[index], 0);
+                            typetrack[count].Value = 1 - max(Tracking().IQuantity[index], 0);
                         }
                         break;
 
                     case INFANTRY_TANYA:
-                        typetrack[count].Value = 1 - max(IQuantity[index], 0);
+                        typetrack[count].Value = 1 - max(Tracking().IQuantity[index], 0);
                         break;
 
                     default:
@@ -6694,28 +6669,32 @@ int HouseClass::AI_Aircraft(void)
 
         if (Can_Build(&AircraftTypeClass::As_Reference(AIRCRAFT_LONGBOW), ActLike)
             && AircraftTypeClass::As_Reference(AIRCRAFT_LONGBOW).Level <= (unsigned)Control.TechLevel
-            && BQuantity[STRUCT_HELIPAD] > AQuantity[AIRCRAFT_LONGBOW] + AQuantity[AIRCRAFT_HIND]) {
+            && Tracking().BQuantity[STRUCT_HELIPAD]
+                   > Tracking().AQuantity[AIRCRAFT_LONGBOW] + Tracking().AQuantity[AIRCRAFT_HIND]) {
             BuildAircraft = AIRCRAFT_LONGBOW;
             return (TICKS_PER_SECOND);
         }
 
         if (Can_Build(&AircraftTypeClass::As_Reference(AIRCRAFT_HIND), ActLike)
             && AircraftTypeClass::As_Reference(AIRCRAFT_HIND).Level <= (unsigned)Control.TechLevel
-            && BQuantity[STRUCT_HELIPAD] > AQuantity[AIRCRAFT_LONGBOW] + AQuantity[AIRCRAFT_HIND]) {
+            && Tracking().BQuantity[STRUCT_HELIPAD]
+                   > Tracking().AQuantity[AIRCRAFT_LONGBOW] + Tracking().AQuantity[AIRCRAFT_HIND]) {
             BuildAircraft = AIRCRAFT_HIND;
             return (TICKS_PER_SECOND);
         }
 
         if (Can_Build(&AircraftTypeClass::As_Reference(AIRCRAFT_MIG), ActLike)
             && AircraftTypeClass::As_Reference(AIRCRAFT_MIG).Level <= (unsigned)Control.TechLevel
-            && BQuantity[STRUCT_AIRSTRIP] > AQuantity[AIRCRAFT_MIG] + AQuantity[AIRCRAFT_YAK]) {
+            && Tracking().BQuantity[STRUCT_AIRSTRIP]
+                   > Tracking().AQuantity[AIRCRAFT_MIG] + Tracking().AQuantity[AIRCRAFT_YAK]) {
             BuildAircraft = AIRCRAFT_MIG;
             return (TICKS_PER_SECOND);
         }
 
         if (Can_Build(&AircraftTypeClass::As_Reference(AIRCRAFT_YAK), ActLike)
             && AircraftTypeClass::As_Reference(AIRCRAFT_YAK).Level <= (unsigned)Control.TechLevel
-            && BQuantity[STRUCT_AIRSTRIP] > AQuantity[AIRCRAFT_MIG] + AQuantity[AIRCRAFT_YAK]) {
+            && Tracking().BQuantity[STRUCT_AIRSTRIP]
+                   > Tracking().AQuantity[AIRCRAFT_MIG] + Tracking().AQuantity[AIRCRAFT_YAK]) {
             BuildAircraft = AIRCRAFT_YAK;
             return (TICKS_PER_SECOND);
         }
@@ -6807,44 +6786,32 @@ void HouseClass::Tracking_Remove(TechnoClass const* techno)
     switch (techno->What_Am_I()) {
     case RTTI_BUILDING:
         CurBuildings--;
-        BQuantity[((BuildingTypeClass const&)techno->Class_Of()).Type]--;
+        Tracking().BQuantity.Adjust(((BuildingTypeClass const&)techno->Class_Of()).Type, -1);
         break;
 
     case RTTI_AIRCRAFT:
         CurAircraft--;
-        AQuantity[((AircraftTypeClass const&)techno->Class_Of()).Type]--;
+        Tracking().AQuantity.Adjust(((AircraftTypeClass const&)techno->Class_Of()).Type, -1);
         break;
 
     case RTTI_INFANTRY:
         CurInfantry--;
         if (!((InfantryClass*)techno)->IsTechnician) {
             type = ((InfantryTypeClass const&)techno->Class_Of()).Type;
-#ifdef FIXIT_CSII //	checked - ajw 9/28/98
-            if (type >= INFANTRY_RA_COUNT)
-                type -= INFANTRY_RA_COUNT;
-#endif
-            IQuantity[type]--;
+            Tracking().IQuantity.Adjust(type, -1);
         }
         break;
 
     case RTTI_UNIT:
         CurUnits--;
         type = ((UnitTypeClass const&)techno->Class_Of()).Type;
-#ifdef FIXIT_CSII //	checked - ajw 9/28/98
-        if (type >= UNIT_RA_COUNT)
-            type -= UNIT_RA_COUNT;
-#endif
-        UQuantity[type]--;
+        Tracking().UQuantity.Adjust(type, -1);
         break;
 
     case RTTI_VESSEL:
         CurVessels--;
         type = ((VesselTypeClass const&)techno->Class_Of()).Type;
-#ifdef FIXIT_CSII //	checked - ajw 9/28/98
-        if (type >= VESSEL_RA_COUNT)
-            type -= VESSEL_RA_COUNT;
-#endif
-        VQuantity[type]--;
+        Tracking().VQuantity.Adjust(type, -1);
         break;
 
     default:
@@ -6877,14 +6844,13 @@ void HouseClass::Tracking_Add(TechnoClass const* techno)
     InfantryType infantry;
     UnitType unit;
     VesselType vessel;
-    int quant;
 
     switch (techno->What_Am_I()) {
     case RTTI_BUILDING:
         CurBuildings++;
         building = ((BuildingTypeClass const&)techno->Class_Of()).Type;
-        BQuantity[building]++;
-        BScan |= (1L << building);
+        Tracking().BQuantity.Adjust(building, 1);
+        Tracking().BScan.Add(building);
         if (Session.Type == GAME_INTERNET || Spawner.Is_Tracking_Statistics()) {
             BuildingTotals.Increment_Unit_Total(techno->Class_Of().ID);
         }
@@ -6893,8 +6859,8 @@ void HouseClass::Tracking_Add(TechnoClass const* techno)
     case RTTI_AIRCRAFT:
         CurAircraft++;
         aircraft = ((AircraftTypeClass const&)techno->Class_Of()).Type;
-        AQuantity[aircraft]++;
-        AScan |= (1L << aircraft);
+        Tracking().AQuantity.Adjust(aircraft, 1);
+        Tracking().AScan.Add(aircraft);
         if (Session.Type == GAME_INTERNET || Spawner.Is_Tracking_Statistics()) {
             AircraftTotals.Increment_Unit_Total(techno->Class_Of().ID);
         }
@@ -6904,34 +6870,20 @@ void HouseClass::Tracking_Add(TechnoClass const* techno)
         CurInfantry++;
         infantry = ((InfantryTypeClass const&)techno->Class_Of()).Type;
         if (!((InfantryClass*)techno)->IsTechnician) {
-#ifdef FIXIT_CSII //	checked - ajw 9/28/98
-            quant = infantry;
-            if (quant >= INFANTRY_RA_COUNT)
-                quant -= INFANTRY_RA_COUNT;
-            IQuantity[quant]++;
-#else
-            IQuantity[infantry]++;
-#endif
+            Tracking().IQuantity.Adjust(infantry, 1);
             if (!((InfantryTypeClass const&)techno->Class_Of()).IsCivilian
                 && (Session.Type == GAME_INTERNET || Spawner.Is_Tracking_Statistics())) {
                 InfantryTotals.Increment_Unit_Total(techno->Class_Of().ID);
             }
-            IScan |= (1L << infantry);
+            Tracking().IScan.Add(infantry);
         }
         break;
 
     case RTTI_UNIT:
         CurUnits++;
         unit = ((UnitTypeClass const&)techno->Class_Of()).Type;
-#ifdef FIXIT_CSII //	checked - ajw 9/28/98
-        quant = unit;
-        if (quant >= UNIT_RA_COUNT)
-            quant -= UNIT_RA_COUNT;
-        UQuantity[quant]++;
-#else
-        UQuantity[unit]++;
-#endif
-        UScan |= (1L << unit);
+        Tracking().UQuantity.Adjust(unit, 1);
+        Tracking().UScan.Add(unit);
         if (Session.Type == GAME_INTERNET || Spawner.Is_Tracking_Statistics()) {
             UnitTotals.Increment_Unit_Total(techno->Class_Of().ID);
         }
@@ -6940,15 +6892,8 @@ void HouseClass::Tracking_Add(TechnoClass const* techno)
     case RTTI_VESSEL:
         CurVessels++;
         vessel = ((VesselTypeClass const&)techno->Class_Of()).Type;
-#ifdef FIXIT_CSII //	checked - ajw 9/28/98
-        quant = vessel;
-        if (quant >= VESSEL_RA_COUNT)
-            quant -= VESSEL_RA_COUNT;
-        VQuantity[quant]++;
-#else
-        VQuantity[vessel]++;
-#endif
-        VScan |= (1L << vessel);
+        Tracking().VQuantity.Adjust(vessel, 1);
+        Tracking().VScan.Add(vessel);
         if (Session.Type == GAME_INTERNET || Spawner.Is_Tracking_Statistics()) {
             VesselTotals.Increment_Unit_Total(techno->Class_Of().ID);
         }
@@ -7174,16 +7119,16 @@ void HouseClass::Recalc_Attributes(void)
         HouseClass* house = Houses.Ptr(index);
 
         if (house != NULL) {
-            house->BScan = 0;
-            house->ActiveBScan = 0;
-            house->IScan = 0;
-            house->ActiveIScan = 0;
-            house->UScan = 0;
-            house->ActiveUScan = 0;
-            house->AScan = 0;
-            house->ActiveAScan = 0;
-            house->VScan = 0;
-            house->ActiveVScan = 0;
+            house->Tracking().BScan.Clear();
+            house->Tracking().ActiveBScan.Clear();
+            house->Tracking().IScan.Clear();
+            house->Tracking().ActiveIScan.Clear();
+            house->Tracking().UScan.Clear();
+            house->Tracking().ActiveUScan.Clear();
+            house->Tracking().AScan.Clear();
+            house->Tracking().ActiveAScan.Clear();
+            house->Tracking().VScan.Clear();
+            house->Tracking().ActiveVScan.Clear();
         }
     }
 
@@ -7193,56 +7138,54 @@ void HouseClass::Recalc_Attributes(void)
     */
     for (index = 0; index < Units.Count(); index++) {
         UnitClass const* unit = Units.Ptr(index);
-        unit->House->UScan |= (1L << unit->Class->Type);
+        unit->House->Tracking().UScan.Add(unit->Class->Type);
         if (unit->IsLocked && (Session.Type != GAME_NORMAL || !unit->House->IsHuman || unit->IsDiscoveredByPlayer)) {
             if (!unit->IsInLimbo) {
-                unit->House->ActiveUScan |= (1L << unit->Class->Type);
+                unit->House->Tracking().ActiveUScan.Add(unit->Class->Type);
             }
         }
     }
     for (index = 0; index < Infantry.Count(); index++) {
         InfantryClass const* infantry = Infantry.Ptr(index);
-        infantry->House->IScan |= (1L << infantry->Class->Type);
+        infantry->House->Tracking().IScan.Add(infantry->Class->Type);
         if (infantry->IsLocked
             && (Session.Type != GAME_NORMAL || !infantry->House->IsHuman || infantry->IsDiscoveredByPlayer)) {
             if (!infantry->IsInLimbo) {
-                infantry->House->ActiveIScan |= (1L << infantry->Class->Type);
-                infantry->House->OldIScan |= (1L << infantry->Class->Type);
+                infantry->House->Tracking().ActiveIScan.Add(infantry->Class->Type);
+                infantry->House->Tracking().OldIScan.Add(infantry->Class->Type);
             }
         }
     }
     for (index = 0; index < Aircraft.Count(); index++) {
         AircraftClass const* aircraft = Aircraft.Ptr(index);
-        aircraft->House->AScan |= (1L << aircraft->Class->Type);
+        aircraft->House->Tracking().AScan.Add(aircraft->Class->Type);
         if (aircraft->IsLocked
             && (Session.Type != GAME_NORMAL || !aircraft->House->IsHuman || aircraft->IsDiscoveredByPlayer)) {
             if (!aircraft->IsInLimbo) {
-                aircraft->House->ActiveAScan |= (1L << aircraft->Class->Type);
-                aircraft->House->OldAScan |= (1L << aircraft->Class->Type);
+                aircraft->House->Tracking().ActiveAScan.Add(aircraft->Class->Type);
+                aircraft->House->Tracking().OldAScan.Add(aircraft->Class->Type);
             }
         }
     }
     for (index = 0; index < Buildings.Count(); index++) {
         BuildingClass const* building = Buildings.Ptr(index);
-        if (building->Class->Type < 32) {
-            building->House->BScan |= (1L << building->Class->Type);
-            if (building->IsLocked
-                && (Session.Type != GAME_NORMAL || !building->House->IsHuman || building->IsDiscoveredByPlayer)) {
-                if (!building->IsInLimbo) {
-                    building->House->ActiveBScan |= (1L << building->Class->Type);
-                    building->House->OldBScan |= (1L << building->Class->Type);
-                }
+        building->House->Tracking().BScan.Add(building->Class->Type);
+        if (building->IsLocked
+            && (Session.Type != GAME_NORMAL || !building->House->IsHuman || building->IsDiscoveredByPlayer)) {
+            if (!building->IsInLimbo) {
+                building->House->Tracking().ActiveBScan.Add(building->Class->Type);
+                building->House->Tracking().OldBScan.Add(building->Class->Type);
             }
         }
     }
     for (index = 0; index < Vessels.Count(); index++) {
         VesselClass const* vessel = Vessels.Ptr(index);
-        vessel->House->VScan |= (1L << vessel->Class->Type);
+        vessel->House->Tracking().VScan.Add(vessel->Class->Type);
         if (vessel->IsLocked
             && (Session.Type != GAME_NORMAL || !vessel->House->IsHuman || vessel->IsDiscoveredByPlayer)) {
             if (!vessel->IsInLimbo) {
-                vessel->House->ActiveVScan |= (1L << vessel->Class->Type);
-                vessel->House->OldVScan |= (1L << vessel->Class->Type);
+                vessel->House->Tracking().ActiveVScan.Add(vessel->Class->Type);
+                vessel->House->Tracking().OldVScan.Add(vessel->Class->Type);
             }
         }
     }
@@ -7405,7 +7348,7 @@ TARGET HouseClass::Find_Juicy_Target(COORDINATE coord) const
  *=============================================================================================*/
 int HouseClass::Get_Quantity(AircraftType aircraft)
 {
-    return (AQuantity[aircraft]);
+    return (Tracking().AQuantity[aircraft]);
 }
 
 /***********************************************************************************************
@@ -7559,6 +7502,34 @@ int HouseClass::Factory_Count(RTTIType rtti) const
     return (0);
 }
 
+static HouseTrackingClass HouseTracking[HOUSE_COUNT];
+
+HouseTrackingClass& HouseClass::Tracking(void)
+{
+    return (HouseTracking[ID]);
+}
+
+HouseTrackingClass const& HouseClass::Tracking(void) const
+{
+    return (HouseTracking[ID]);
+}
+
+/*
+**	Do any of these buildings count as a base? The original game doesn't count its fake buildings, walls,
+**	mines and civilian buildings, so a player who only has those has lost.
+*/
+bool HouseClass::Has_Base(TypeSetClass<StructType> const& buildings)
+{
+    int count = min(BuildingTypes.Count(), (int)buildings.Bits.size() * 32);
+    for (int index = 0; index < count; index++) {
+        StructType type = StructType(index);
+        if (buildings.Has(type) && (type <= STRUCT_TESLA || type >= STRUCT_COUNT)) {
+            return (true);
+        }
+    }
+    return (false);
+}
+
 /***********************************************************************************************
  * HouseClass::Get_Quantity -- Gets the quantity of the building type specified.               *
  *                                                                                             *
@@ -7575,7 +7546,7 @@ int HouseClass::Factory_Count(RTTIType rtti) const
  *=============================================================================================*/
 int HouseClass::Get_Quantity(StructType building)
 {
-    return (BQuantity[building]);
+    return (Tracking().BQuantity[building]);
 }
 
 /***********************************************************************************************
@@ -7758,7 +7729,7 @@ void HouseClass::Write_INI(CCINIClass& ini)
  *=============================================================================================*/
 bool HouseClass::Is_No_YakMig(void) const
 {
-    int quantity = AQuantity[AIRCRAFT_YAK] + AQuantity[AIRCRAFT_MIG];
+    int quantity = Tracking().AQuantity[AIRCRAFT_YAK] + Tracking().AQuantity[AIRCRAFT_MIG];
 
     /*
     **	Adjust the quantity down one if there is an aircraft in production. This will
@@ -7772,7 +7743,7 @@ bool HouseClass::Is_No_YakMig(void) const
         }
     }
 
-    if (quantity >= BQuantity[STRUCT_AIRSTRIP]) {
+    if (quantity >= Tracking().BQuantity[STRUCT_AIRSTRIP]) {
         return (true);
     }
     return (false);

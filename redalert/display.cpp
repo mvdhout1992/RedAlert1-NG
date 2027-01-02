@@ -4563,7 +4563,7 @@ void DisplayClass::Sell_Mode_Control(int control)
 
     if (mode != IsSellMode && !PendingObject) {
         IsRepairMode = false;
-        if (mode && PlayerPtr->BScan) {
+        if (mode && HouseClass::Has_Base(PlayerPtr->Tracking().BScan)) {
             IsSellMode = true;
             Unselect_All();
         } else {
@@ -4609,7 +4609,7 @@ void DisplayClass::Repair_Mode_Control(int control)
 
     if (mode != IsRepairMode && !PendingObject) {
         IsSellMode = false;
-        if (mode && PlayerPtr->BScan) {
+        if (mode && HouseClass::Has_Base(PlayerPtr->Tracking().BScan)) {
             IsRepairMode = true;
             Unselect_All();
         } else {

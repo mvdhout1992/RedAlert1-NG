@@ -37,6 +37,7 @@
 
 #include "ini.h"
 #include "fixed.h"
+#include "typeset.h"
 
 class TriggerTypeClass;
 
@@ -58,7 +59,8 @@ public:
     int Save(FileClass& file, bool withdigest) const;
     int Save(Pipe& pipe, bool withdigest) const;
 
-    int Get_Buildings(char const* section, char const* entry, int defvalue) const;
+    PrerequisiteListClass
+    Get_Buildings(char const* section, char const* entry, PrerequisiteListClass const& defvalue) const;
     UnitType Get_UnitType(char const* section, char const* entry, UnitType defvalue) const;
     AnimType Get_AnimType(char const* section, char const* entry, AnimType defvalue) const;
     ArmorType Get_ArmorType(char const* section, char const* entry, ArmorType defvalue) const;
@@ -79,7 +81,7 @@ public:
     int Get_Owners(char const* section, char const* entry, int defvalue) const;
     CrateType Get_CrateType(char const* section, char const* entry, CrateType defvalue) const;
 
-    bool Put_Buildings(char const* section, char const* entry, int value);
+    bool Put_Buildings(char const* section, char const* entry, PrerequisiteListClass const& value);
     bool Put_AnimType(char const* section, char const* entry, AnimType value);
     bool Put_UnitType(char const* section, char const* entry, UnitType value);
     bool Put_ArmorType(char const* section, char const* entry, ArmorType value);

@@ -334,6 +334,10 @@ Four command line switches let VanillaRA run without getting in the way, for exa
 vanillara -MINIMIZED -NOAUDIO -NOINTRO -LOCALHOST
 ```
 
+`-DUMPTYPES` writes `TYPES.TXT` to the working directory and exits. The file lists every type and rule with the value that the game uses after it has read the rules files. It does not contain the changes of maps or of `mplayer.ini`.
+
+In network games, players can only play together if their rules and their map are the same. The lobby compares `rules.ini`, `aftrmath.ini` and `mplayer.ini`. A player with another version of the map gets the map of the host. Before the first frame, the game compares the rules in use, including the changes of the map. If these differ, the match does not start and each player gets a `TYPES.TXT` to compare. Rules that only change pictures, sounds or messages can differ.
+
 ### Remastered
 
 The build process will produce _Vanilla_TD_ and _Vanilla_RA_ directories in your build directory if you enable them with `-DBUILD_REMASTERTD=ON` and `-DBUILD_REMASTERRA=ON`.

@@ -46,6 +46,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "typetable.h"
 #include "replay.h"
 #include "factory.h"
 #include "xpipe.h"
@@ -206,6 +207,9 @@ static void Put_All(Pipe& pipe, int save_net)
     **	TFixedIHeap class.
     */
     Houses.Save(pipe);
+    for (int index = 0; index < Houses.Count(); index++) {
+        Houses.Ptr(index)->Tracking().Save(pipe);
+    }
     if (!save_net)
         Call_Back();
     TeamTypes.Save(pipe);
@@ -625,6 +629,9 @@ static void Get_All(Straw& straw, int& load_net)
     **	Load the object data.
     */
     Houses.Load(straw);
+    for (int index = 0; index < Houses.Count(); index++) {
+        Houses.Ptr(index)->Tracking().Load(straw);
+    }
     TeamTypes.Load(straw);
     Teams.Load(straw);
     TriggerTypes.Load(straw);
@@ -1082,7 +1089,7 @@ bool Load_Game(const char* file_name)
                            sizeof(Session.Options.ScenarioDescription));
                     memcpy(Session.ScenarioFileName, Scen.ScenarioName, sizeof(Session.ScenarioFileName));
                     Session.ScenarioFileLength = scenario_file.Size();
-                    memcpy(Session.ScenarioDigest, Session.Scenarios[s]->Get_Digest(), sizeof(Session.ScenarioDigest));
+                    File_Fingerprint(Session.Scenarios[s]->Get_Filename(), Session.ScenarioDigest);
                     Session.ScenarioIsOfficial = Session.Scenarios[s]->Get_Official();
                     Scen.Scenario = s;
                     Session.Options.ScenarioIndex = s;

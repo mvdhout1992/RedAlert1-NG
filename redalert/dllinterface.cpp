@@ -4444,8 +4444,8 @@ bool DLLExportClass::Get_Sidebar_State(uint64 player_id, unsigned char* buffer_i
         sidebar->PowerProduced = PlayerPtr->Power;
         sidebar->PowerDrained = PlayerPtr->Drain;
 
-        sidebar->RepairBtnEnabled = PlayerPtr->BScan > 0;
-        sidebar->SellBtnEnabled = PlayerPtr->BScan > 0;
+        sidebar->RepairBtnEnabled = HouseClass::Has_Base(PlayerPtr->Tracking().BScan);
+        sidebar->SellBtnEnabled = HouseClass::Has_Base(PlayerPtr->Tracking().BScan);
         sidebar->RadarMapActive = PlayerPtr->Radar == RADAR_ON;
 
         // A. Get the DestroyedBuildings and DestroyedInfantry stats if they are available at this point

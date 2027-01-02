@@ -183,8 +183,7 @@ public:
     */
     static char const* Name_From_Mission(TeamMissionType order);
     static TeamMissionType Mission_From_Name(char const* name);
-    static TeamTypeClass const*
-    Suggested_New_Team(HouseClass* house, int atypes, int utypes, int itypes, int vtypes, bool alerted);
+    static TeamTypeClass const* Suggested_New_Team(HouseClass* house, bool alerted);
     static TeamTypeClass* From_Name(char const* name);
 
     /*

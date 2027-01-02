@@ -373,48 +373,6 @@ public:
     CDTimerClass<FrameTimerClass> BorrowedTime;
 
     /*
-    **	This is the last working scan bits for buildings. If a building is
-    **	active and owned by this house, it will have a bit set in this element
-    **	that corresponds to the building type number. Since this value is
-    **	accumulated over time, the "New" element contains the under-construction
-    **	version.
-    */
-    unsigned int BScan;
-    unsigned int ActiveBScan;
-    unsigned int OldBScan;
-
-    /*
-    **	This is the last working scan bits for units. For every existing unit
-    **	type owned by this house, a corresponding bit is set in this element. As
-    **	the scan bits are being constructed, they are built into the "New" element
-    **	and then duplicated into the regular element at the end of every logic cycle.
-    */
-    unsigned int UScan;
-    unsigned int ActiveUScan;
-    unsigned int OldUScan;
-
-    /*
-    **	Infantry type existence bits. Similar to unit and building bits.
-    */
-    unsigned int IScan;
-    unsigned int ActiveIScan;
-    unsigned int OldIScan;
-
-    /*
-    **	Aircraft type existence bits. Similar to unit and building bits.
-    */
-    unsigned int AScan;
-    unsigned int ActiveAScan;
-    unsigned int OldAScan;
-
-    /*
-    **	Vessel type existence bits. Similar to unit and building bits.
-    */
-    unsigned int VScan;
-    unsigned int ActiveVScan;
-    unsigned int OldVScan;
-
-    /*
     **	Record of gains and losses for this house during the course of the
     **	scenario.
     */
@@ -586,34 +544,6 @@ public:
     CDTimerClass<FrameTimerClass> ScreenShakeTime;
 
 private:
-    /*
-    **	Tracks number of each building type owned by this house. Even if the
-    **	building is in construction, it will be reflected in this total.
-    */
-#ifdef FIXIT_ANTS
-    int BQuantity[STRUCT_COUNT - 3];
-#ifdef FIXIT_CSII //	checked - ajw 9/28/98
-    int UQuantity[UNIT_RA_COUNT - 3];
-#else
-    int UQuantity[UNIT_COUNT - 3];
-#endif
-#else
-    int BQuantity[STRUCT_COUNT];
-    int UQuantity[UNIT_COUNT];
-#endif
-
-#ifdef FIXIT_CSII //	checked - ajw 9/28/98
-    int IQuantity[INFANTRY_RA_COUNT];
-#else
-    int IQuantity[INFANTRY_COUNT];
-#endif
-    int AQuantity[AIRCRAFT_COUNT];
-#ifdef FIXIT_CSII //	checked - ajw 9/28/98
-    int VQuantity[VESSEL_RA_COUNT];
-#else
-    int VQuantity[VESSEL_COUNT];
-#endif
-
     /*
     **	This timer keeps track of when an all out attack should be performed.
     **	When this timer expires, send most of this house's units in an
@@ -789,6 +719,12 @@ public:
 
     bool Can_Build(ObjectTypeClass const* type, HousesType house) const;
 
+    /*
+    **	The records of what this house owns of each type.
+    */
+    HouseTrackingClass& Tracking(void);
+    HouseTrackingClass const& Tracking(void) const;
+    static bool Has_Base(TypeSetClass<StructType> const& buildings);
     int Get_Quantity(AircraftType aircraft);
     int Get_Quantity(StructType building);
     unsigned char const* Remap_Table(bool blushing = false, RemapType remap = REMAP_NORMAL) const;
@@ -844,7 +780,7 @@ public:
 
     bool Can_Make_Money(void) const
     {
-        return (Available_Money() > 300 || (BScan & STRUCTF_REFINERY));
+        return (Available_Money() > 300 || Tracking().BScan.Has(STRUCT_REFINERY));
     };
 
     static void Init(void);
@@ -1019,52 +955,6 @@ public:
     //	For Internet games only, unchanging name of player when game began.
     //	This name does not get changed to "Computer" if computer takes over for player.
     char InitialName[HOUSE_NAME_MAX];
-#endif
-
-    int QuantityB(int index)
-    {
-        return (BQuantity[index]);
-    }
-#ifdef FIXIT_CSII //	checked - ajw 9/28/98
-    int QuantityU(int index)
-    {
-        if (index >= UNIT_RA_COUNT)
-            index -= UNIT_RA_COUNT;
-        return (UQuantity[index]);
-    }
-    int QuantityI(int index)
-    {
-        if (index >= INFANTRY_RA_COUNT)
-            index -= INFANTRY_RA_COUNT;
-        return (IQuantity[index]);
-    }
-    int QuantityA(int index)
-    {
-        return (AQuantity[index]);
-    }
-    int QuantityV(int index)
-    {
-        if (index >= VESSEL_RA_COUNT)
-            index -= VESSEL_RA_COUNT;
-        return (VQuantity[index]);
-    }
-#else
-    int QuantityU(int index)
-    {
-        return (UQuantity[index]);
-    }
-    int QuantityI(int index)
-    {
-        return (IQuantity[index]);
-    }
-    int QuantityA(int index)
-    {
-        return (AQuantity[index]);
-    }
-    int QuantityV(int index)
-    {
-        return (VQuantity[index]);
-    }
 #endif
 
     /*

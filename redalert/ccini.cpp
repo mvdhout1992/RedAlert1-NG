@@ -1302,19 +1302,22 @@ bool CCINIClass::Put_TerrainType(char const* section, char const* entry, Terrain
  * HISTORY:                                                                                    *
  *   07/11/1996 JLB : Created.                                                                 *
  *=============================================================================================*/
-int CCINIClass::Get_Buildings(char const* section, char const* entry, int defvalue) const
+PrerequisiteListClass
+CCINIClass::Get_Buildings(char const* section, char const* entry, PrerequisiteListClass const& defvalue) const
 {
-    char buffer[128];
-    int pre;
+    char buffer[1024];
+    PrerequisiteListClass pre;
 
     if (Get_String(section, entry, "", buffer, sizeof(buffer))) {
 
-        pre = 0;
+        pre.Clear();
         char* token = strtok(buffer, ",");
         while (token != NULL && *token != '\0') {
             StructType building = BuildingTypeClass::From_Name(token);
             if (building != STRUCT_NONE) {
-                pre |= (1L << building);
+                if (!pre.Add(building)) {
+                    DBG_WARN("[%s] %s has too many buildings, so %s is ignored.", section, entry, token);
+                }
             }
             token = strtok(NULL, ",");
         }
@@ -1347,19 +1350,17 @@ int CCINIClass::Get_Buildings(char const* section, char const* entry, int defval
  * HISTORY:                                                                                    *
  *   07/11/1996 JLB : Created.                                                                 *
  *=============================================================================================*/
-bool CCINIClass::Put_Buildings(char const* section, char const* entry, int value)
+bool CCINIClass::Put_Buildings(char const* section, char const* entry, PrerequisiteListClass const& value)
 {
-    char buffer[128] = "";
-    int maxi = (32 < STRUCT_COUNT) ? 32 : STRUCT_COUNT;
+    char buffer[1024] = "";
 
-    for (StructType index = STRUCT_FIRST; index < maxi; index++) {
-        if ((value & (1L << index)) != 0) {
-
-            if (buffer[0] != '\0') {
-                strcat(buffer, ",");
-            }
-            strcat(buffer, BuildingTypeClass::As_Reference(index).IniName);
-        }
+    for (int index = 0; index < value.Count(); index++) {
+        int length = strlen(buffer);
+        snprintf(&buffer[length],
+                 sizeof(buffer) - length,
+                 "%s%s",
+                 length > 0 ? "," : "",
+                 BuildingTypeClass::As_Reference(value[index]).IniName);
     }
 
     return (Put_String(section, entry, buffer));

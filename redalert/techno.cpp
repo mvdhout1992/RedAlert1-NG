@@ -5180,7 +5180,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
         **	defensive structures.
         */
         if (What_Am_I() == RTTI_BUILDING && ((BuildingClass*)this)->Class->Power) {
-            if (House->BScan & (STRUCTF_ATOWER | STRUCTF_OBELISK)) {
+            if (House->Tracking().BScan.Has_Any({STRUCT_ATOWER, STRUCT_OBELISK})) {
                 value += Techno_Type_Class()->Reward;
             }
         }
@@ -6698,7 +6698,6 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
         , SightRange(0)
         , Cost(0)
         , Level(-1)
-        , Prerequisite(STRUCTF_NONE)
         , Risk(0)
         , Reward(0)
         , MaxSpeed(MPH_IMMOBILE)
@@ -6718,6 +6717,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
         , SecondaryLateral(secondarylateral)
         , Points(0)
     {
+        Prerequisite.Clear();
     }
 
     /***********************************************************************************************

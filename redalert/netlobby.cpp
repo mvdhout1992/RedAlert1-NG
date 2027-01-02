@@ -2,6 +2,7 @@
 #include "netlobby.h"
 #include "lobby.h"
 #include "spawner.h"
+#include "typetable.h"
 #include "version.h"
 #include <stddef.h>
 
@@ -102,7 +103,7 @@ void Update_Hosted_Lobby()
     LobbySettings settings;
     strncpy(settings.Description, mission->Description(), sizeof(settings.Description) - 1);
     strncpy(settings.Filename, mission->Get_Filename(), sizeof(settings.Filename) - 1);
-    strncpy(settings.Digest, mission->Get_Digest(), sizeof(settings.Digest) - 1);
+    File_Fingerprint(mission->Get_Filename(), settings.Digest);
     settings.FileLength = file.Size();
     settings.IsOfficial = mission->Get_Official();
     settings.Starts = 0;

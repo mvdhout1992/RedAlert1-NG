@@ -2390,7 +2390,7 @@ bool RadarClass::Draw_House_Info(void)
         y += (6 * RESFACTOR) + 1;
         // count & print aircraft
         for (i = AIRCRAFT_NONE + 1, count = 0; i < AIRCRAFT_COUNT; i++) {
-            count += ptr->AQuantity[i];
+            count += ptr->Tracking().AQuantity[i];
         }
         sprintf(txt, "%d", count);
         Fancy_Text_Print(txt, RadX + RadOffX, y, color, BLACK, style);
