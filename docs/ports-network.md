@@ -79,10 +79,15 @@ Tracks the assigned classic RedAlert1-NG ports in this worktree, by ID.
   otherwise clamped to `CountMin..CountMax`), `ShowAftermathStatus` (default **no**).
   `AIPlayers` is clamped to leave a human slot: `Rule.MaxPlayers - 1` in skirmish and the
   host lobby's `Rule.MaxPlayers - Session.Players.Count()` in the LAN lobby.
-  `MPDefaultAIDifficulty` is applied only to the initial difficulty slider of a fresh
-  local skirmish in `redalert/nulldlg.cpp` (0 and 2 map to the ends of the five-step fine
-  difficulty slider, 1 to its middle); it never changes the lobby wire state. The LAN
-  lobby always spawns with the original synchronized `AIDifficulty=2`
+  `MPDefaultAIDifficulty` is applied to the initial difficulty slider of a fresh local
+  skirmish in `redalert/nulldlg.cpp` (0 and 2 map to the ends of the five-step fine
+  difficulty slider, 1 to its middle). In the LAN lobby `Update_Hosted_Lobby` gives the
+  host's value to `Lobby.Set_Settings`, and a value other than 2 is negotiated in the
+  separate `NET_LOBBY_EXTENSION` message: the host sends it only to players that announce
+  support in `NET_LOBBY_HELLO` and waits until every player has applied the current
+  revision. The classic `NET_LOBBY_STATE` message and its spawn value `AIDifficulty=2`
+  are unchanged; with difficulty 2 no extension is sent, and a host waiting for an
+  extension cannot start with a player that does not support it
   (`redalert/netlobby.cpp`, `redalert/lobby.cpp`).
   Applied in `redalert/netdlg.cpp`, `redalert/nulldlg.cpp`, `redalert/lobby.cpp`.
   Default rules produce the original behaviour.

@@ -130,21 +130,16 @@ replay was rerun for it.
 
 - **Support and defaults:** adds AI player count, AI difficulty, tech level, unit count and
   `ShowAftermathStatus`; sentinel defaults preserve classic behaviour, and AI count is
-  clamped for a human slot. `AIDifficulty` changes only the initial slider of a fresh local
-  skirmish; the LAN lobby still spawns with fixed `AIDifficulty=2`.
-- **Remaining limitation:** the LAN lobby does not use the new difficulty default, so local
-  skirmish and LAN defaults can disagree. Reason: the sole caller is
-  `redalert/netlobby.cpp:234`, `Start_Lobby_Game`, which passes the literal `2` to
-  `Lobby.Spawn_Settings`; `Spawn_Settings` already clamps that argument. Every peer builds
-  the spawn text locally from replicated lobby state, and AI difficulty is not part of that
-  wire state (see the comment at `netlobby.cpp:229`); the host does not send its spawn text
-  to the others. Reading `Rule.NetworkPorts.MPDefaultAIDifficulty` (negative to 2) in that
-  caller would let peers with different `rules.ini` spawn different difficulties, so the
-  protocol is deliberately unchanged and LAN keeps the classic deterministic `2`.
-- **Next action/test:** if LAN should follow the default, first replicate the chosen
-  difficulty in the lobby wire state (or broadcast the host spawn text), then read it in
-  `Start_Lobby_Game`; until then keep the documented difference. See
-  [ports-network.md](ports-network.md).
+  clamped for a human slot. `AIDifficulty` changes the initial slider of a fresh local
+  skirmish and, through a separately negotiated lobby extension, the LAN lobby host's
+  difficulty. The classic lobby state still means `AIDifficulty=2`.
+- **Remaining limitation:** the LAN extension uses new `NET_LOBBY_HELLO` and
+  `NET_LOBBY_EXTENSION` messages. With difficulty 2 the host sends none, so classic peers
+  are unaffected; with another value the host waits for each player to announce support
+  and apply the current revision, so a player whose build lacks the extension cannot
+  start that game until the difficulty is put back to 2. The class-focused tests are in
+  `tests/lobby.cpp` (`Test_Extension`); the live message handshake is not unit tested.
+  See [ports-network.md](ports-network.md).
 
 ## Replays, saving, statistics and display
 

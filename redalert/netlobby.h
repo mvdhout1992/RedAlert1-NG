@@ -31,6 +31,31 @@ void Send_Lobby();
 void Receive_Lobby_Request(GlobalPacketType const& packet, int length, IPXAddressClass& address);
 
 /*
+** Handles a NET_LOBBY_HELLO message from a player.
+*/
+void Receive_Lobby_Hello(GlobalPacketType const& packet, int length, IPXAddressClass& address);
+
+/*
+** Handles a NET_LOBBY_EXTENSION message from the host. Returns true if the values changed.
+*/
+bool Receive_Lobby_Extension(GlobalPacketType const& packet, int length);
+
+/*
+** True if no extension is active, or every player has applied the current extended revision.
+*/
+bool Lobby_Extension_Synced();
+
+/*
+** Name of the first player that has not applied the current lobby extension, or NULL if all have or none is needed.
+*/
+char const* Lobby_Extension_Waiting_For();
+
+/*
+** Sends this player's extension support to the host, and repeats it until the host starts the game.
+*/
+void Send_Lobby_Hello();
+
+/*
 ** Handles a NET_LOBBY_STATE message, and tells the host that it has arrived. Returns true if the map or the options have
 ** changed.
 */

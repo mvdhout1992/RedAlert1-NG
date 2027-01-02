@@ -217,6 +217,8 @@ typedef enum NetCommandType : int32_t
     NET_LOADGAME,            // start a game by loading a saved game
     NET_LOBBY_STATE,         // The host sends the whole lobby
     NET_LOBBY_REQUEST,       // A player confirms the lobby, or asks the host for a change
+    NET_LOBBY_HELLO,         // A player announces the lobby extensions it supports
+    NET_LOBBY_EXTENSION,     // The host sends extension values for the current lobby revision
     NET_REQ_SCENARIO = 1000, // Reqest that host sends the scenario file to the other players.
     NET_FILE_INFO = 1001,    // Info about the file that is going to be transferred
     NET_FILE_CHUNK = 1002,   // A chunk of scenario

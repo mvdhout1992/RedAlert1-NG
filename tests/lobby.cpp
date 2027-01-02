@@ -479,8 +479,113 @@ static void Test_Network()
     }
 }
 
+static void Test_Extension()
+{
+    /*
+    ** The host applies its configured AI difficulty instead of keeping the classic default.
+    */
+    LobbyClass host;
+    host.Host_Game("Host", 2, 5, LOBBY_SLOTS);
+    LobbySettings settings = Make_Settings();
+    settings.AIDifficulty = 0;
+    host.Set_Settings(settings);
+    CHECK(host.Settings().AIDifficulty == 0);
+    CHECK(host.Has_Extension());
+    CHECK(host.Get_Applied_Extension() == 0);
+
+    /*
+    ** Changing another setting keeps the difficulty.
+    */
+    settings.Credits += 100;
+    host.Set_Settings(settings);
+    CHECK(host.Settings().AIDifficulty == 0);
+    uint32_t const revision = host.Get_Revision();
+    CHECK(revision != 0);
+
+    unsigned char extension[LOBBY_EXTENSION_SIZE];
+    unsigned char state[LOBBY_STATE_SIZE];
+    host.Write_Extension(extension);
+    host.Write_State(state);
+
+    /*
+    ** A guest keeps the classic value until it has applied the host's extension.
+    */
+    LobbyClass guest;
+    CHECK(guest.Read_State(state, sizeof(state)) == LobbyClass::READ_OK);
+    CHECK(guest.Settings().AIDifficulty == 2);
+    CHECK(!guest.Has_Extension());
+    CHECK(guest.Get_Applied_Extension() != revision);
+
+    unsigned char truncated[LOBBY_EXTENSION_SIZE - 1];
+    memcpy(truncated, extension, sizeof(truncated));
+    CHECK(!guest.Apply_Extension(truncated, sizeof(truncated)));
+    CHECK(guest.Settings().AIDifficulty == 2);
+
+    CHECK(guest.Apply_Extension(extension, sizeof(extension)));
+    CHECK(guest.Settings().AIDifficulty == 0);
+    CHECK(guest.Has_Extension());
+    CHECK(guest.Get_Applied_Extension() == revision);
+    CHECK(guest.Spawn_Settings("Host", "A.INI") == host.Spawn_Settings("Host", "A.INI"));
+
+    /*
+    ** The classic defaults are unchanged when the host keeps difficulty 2.
+    */
+    LobbySettings classic = Make_Settings();
+    host.Set_Settings(classic);
+    CHECK(!host.Has_Extension());
+    CHECK(host.Settings().AIDifficulty == 2);
+    host.Write_State(state);
+    LobbyClass classic_guest;
+    CHECK(classic_guest.Read_State(state, sizeof(state)) == LobbyClass::READ_OK);
+    CHECK(classic_guest.Settings().AIDifficulty == 2);
+
+    /*
+    ** An extension for an older revision is rejected and leaves the guest unchanged.
+    */
+    LobbyClass second = Make_Lobby(1);
+    settings = Make_Settings();
+    settings.AIDifficulty = 1;
+    second.Set_Settings(settings);
+    unsigned char old_extension[LOBBY_EXTENSION_SIZE];
+    second.Write_Extension(old_extension);
+    unsigned char old_state[LOBBY_STATE_SIZE];
+    second.Write_State(old_state);
+
+    LobbyClass stale;
+    CHECK(stale.Read_State(old_state, sizeof(old_state)) == LobbyClass::READ_OK);
+    CHECK(stale.Apply_Extension(old_extension, sizeof(old_extension)));
+    CHECK(stale.Settings().AIDifficulty == 1);
+
+    settings.Credits += 50;
+    second.Set_Settings(settings);
+    CHECK(second.Get_Revision() != stale.Get_Revision());
+    second.Write_State(state);
+    CHECK(stale.Read_State(state, sizeof(state)) == LobbyClass::READ_OK);
+    CHECK(stale.Settings().AIDifficulty == 2);
+    CHECK(!stale.Has_Extension());
+    CHECK(!stale.Apply_Extension(old_extension, sizeof(old_extension)));
+    CHECK(stale.Get_Applied_Extension() != stale.Get_Revision());
+
+    /*
+    ** A hello announces support and the applied revision, and rejects other data.
+    */
+    LobbyHello hello;
+    hello.Features = LOBBY_FEATURES_SUPPORTED;
+    hello.AppliedRevision = stale.Get_Revision();
+    unsigned char hello_data[LOBBY_HELLO_SIZE];
+    hello.Write(hello_data);
+    LobbyHello read;
+    CHECK(read.Read(hello_data, sizeof(hello_data)));
+    CHECK(read.Features == LOBBY_FEATURES_SUPPORTED);
+    CHECK(read.AppliedRevision == stale.Get_Revision());
+    CHECK(!read.Read(hello_data, sizeof(hello_data) - 1));
+    hello_data[0] ^= 0xFF;
+    CHECK(!read.Read(hello_data, sizeof(hello_data)));
+}
+
 int main()
 {
+    Test_Extension();
     Test_State();
     Test_Damaged_State();
     Test_Players();

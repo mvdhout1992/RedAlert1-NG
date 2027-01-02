@@ -743,7 +743,8 @@ int IPXManagerClass::Send_Global_Message(GlobalPacketType* buf, int buflen, int 
     //------------------------------------------------------------------------
     // Only the lobby needs the whole packet
     //------------------------------------------------------------------------
-    if (buf->Command != NET_LOBBY_STATE && buf->Command != NET_LOBBY_REQUEST) {
+    if (buf->Command != NET_LOBBY_STATE && buf->Command != NET_LOBBY_REQUEST
+        && buf->Command != NET_LOBBY_HELLO && buf->Command != NET_LOBBY_EXTENSION) {
         int const largest = max(sizeof(buf->ScenarioInfo), sizeof(buf->Message));
         buflen = min(buflen, (int)offsetof(GlobalPacketType, ScenarioInfo) + largest);
     }

@@ -130,6 +130,7 @@ LobbySettings::LobbySettings()
     , TechLevel(0)
     , UnitCount(0)
     , GameSpeed(0)
+    , AIDifficulty(2)
 {
     memset(Description, 0, sizeof(Description));
     memset(Filename, 0, sizeof(Filename));
@@ -183,6 +184,35 @@ bool LobbyRequest::Read(unsigned char const* data, int size)
            && Is_In_Range(Team, LOBBY_NO_TEAM, LOBBY_TEAMS - 1);
 }
 
+LobbyHello::LobbyHello()
+    : Features(0)
+    , AppliedRevision(0)
+{
+}
+
+void LobbyHello::Write(unsigned char* data) const
+{
+    LobbyWriter writer(data);
+    writer.Number(LOBBY_EXTENSION_MAGIC, 4);
+    writer.Number(LOBBY_EXTENSION_VERSION, 1);
+    writer.Number(Features, 1);
+    writer.Number(AppliedRevision, 4);
+    assert(writer.Size() == LOBBY_HELLO_SIZE);
+}
+
+bool LobbyHello::Read(unsigned char const* data, int size)
+{
+    if (size != LOBBY_HELLO_SIZE) {
+        return false;
+    }
+    LobbyReader reader(data);
+    uint32_t const magic = reader.Number(4);
+    unsigned const version = reader.Number(1);
+    Features = (unsigned char)(reader.Number(1) & LOBBY_FEATURES_KNOWN);
+    AppliedRevision = reader.Number(4);
+    return magic == LOBBY_EXTENSION_MAGIC && version == LOBBY_EXTENSION_VERSION;
+}
+
 /*
 ** Everything the players need to know about the settings.
 */
@@ -224,6 +254,9 @@ static void Read_Settings(LobbyReader& reader, LobbySettings& settings)
 
 static bool Are_Same(LobbySettings const& a, LobbySettings const& b)
 {
+    if (a.AIDifficulty != b.AIDifficulty) {
+        return false;
+    }
     unsigned char data[2][LOBBY_STATE_SIZE];
     memset(data, 0, sizeof(data));
 
@@ -237,6 +270,8 @@ static bool Are_Same(LobbySettings const& a, LobbySettings const& b)
 LobbyClass::LobbyClass()
     : Revision(0)
     , SettingsRevision(0)
+    , AppliedExtension(0)
+    , Extended(false)
 {
 }
 
@@ -515,8 +550,48 @@ LobbyClass::ReadResult LobbyClass::Read_State(unsigned char const* data, int siz
     if (Revision != 0 && Is_Newer(Revision, next.Revision)) {
         return READ_OLD;
     }
+    next.AppliedExtension = AppliedExtension;
+    next.Extended = Extended || next.Extended;
+    if (next.Revision == Revision) {
+        next.Current.AIDifficulty = Current.AIDifficulty;
+    }
     *this = next;
     return READ_OK;
+}
+
+void LobbyClass::Write_Extension(unsigned char* data) const
+{
+    LobbyWriter writer(data);
+    writer.Number(LOBBY_EXTENSION_MAGIC, 4);
+    writer.Number(LOBBY_EXTENSION_VERSION, 1);
+    writer.Number(LOBBY_FEATURE_AI_DIFFICULTY, 1);
+    writer.Number(Current.AIDifficulty, 1);
+    writer.Number(0, 1);
+    writer.Number(Revision, 4);
+    assert(writer.Size() == LOBBY_EXTENSION_SIZE);
+}
+
+bool LobbyClass::Apply_Extension(unsigned char const* data, int size)
+{
+    if (size != LOBBY_EXTENSION_SIZE) {
+        return false;
+    }
+    LobbyReader reader(data);
+    uint32_t const magic = reader.Number(4);
+    unsigned const version = reader.Number(1);
+    unsigned const flags = reader.Number(1);
+    int const difficulty = reader.Signed();
+    unsigned const reserved = reader.Number(1);
+    uint32_t const revision = reader.Number(4);
+    if (magic != LOBBY_EXTENSION_MAGIC || version != LOBBY_EXTENSION_VERSION
+        || (flags & LOBBY_FEATURE_AI_DIFFICULTY) == 0 || (flags & ~(unsigned)LOBBY_FEATURES_KNOWN) != 0
+        || !Is_In_Range(difficulty, 0, 2) || reserved != 0 || revision != Revision) {
+        return false;
+    }
+    Current.AIDifficulty = difficulty;
+    AppliedExtension = Revision;
+    Extended = true;
+    return true;
 }
 
 /*
@@ -526,7 +601,8 @@ bool LobbyClass::Is_Valid() const
 {
     if (Revision == 0 || Slots[0].Type != LOBBY_PLAYER || (Current.Options & ~(unsigned)LOBBY_ALL_OPTIONS) != 0
         || !Is_In_Range(Current.TechLevel, 1, 10) || !Is_In_Range(Current.UnitCount, 0, 50)
-        || !Is_In_Range(Current.GameSpeed, 0, 6) || Current.Credits > 1000000000) {
+        || !Is_In_Range(Current.GameSpeed, 0, 6) || !Is_In_Range(Current.AIDifficulty, 0, 2)
+        || Current.Credits > 1000000000) {
         return false;
     }
 

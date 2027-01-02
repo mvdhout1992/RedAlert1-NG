@@ -1867,6 +1867,11 @@ static int Net_Join_Dialog(void)
         Send_Join_Queries(game_index, joinstate, 0, 0, 0, namebuf);
 
         //.....................................................................
+        //	Announce the lobby extensions this player supports, and repeat until the game starts
+        //.....................................................................
+        Send_Lobby_Hello();
+
+        //.....................................................................
         //	Process incoming packets
         //.....................................................................
         event = Get_Join_Responses(&joinstate, &gamelist, &playerlist, join_index, namebuf, &why);
@@ -3073,6 +3078,15 @@ static JoinEventType Get_Join_Responses(JoinStateType* joinstate,
     }
 
     //------------------------------------------------------------------------
+    //	NET_LOBBY_EXTENSION: The host sends extension values for this lobby
+    //------------------------------------------------------------------------
+    else if (Session.GPacket.Command == NET_LOBBY_EXTENSION) {
+        if ((*joinstate) >= JOIN_CONFIRMED && Session.GAddress == Session.HostAddress) {
+            Receive_Lobby_Extension(Session.GPacket, Session.GPacketlen);
+        }
+    }
+
+    //------------------------------------------------------------------------
     //	NET_LOBBY_STATE: The game owner is sending us the players and the game
     // options.
     //------------------------------------------------------------------------
@@ -3234,7 +3248,8 @@ static JoinEventType Get_Join_Responses(JoinStateType* joinstate,
     //------------------------------------------------------------------------
     else if (Session.GPacket.Command == NET_GO) {
         if ((*joinstate) == JOIN_CONFIRMED && Session.GAddress == Session.HostAddress && Lobby.Get_Revision() != 0
-            && Session.GPacket.ResponseTime.LobbyRevision == Lobby.Get_Revision()) {
+            && Session.GPacket.ResponseTime.LobbyRevision == Lobby.Get_Revision()
+            && (!Lobby.Has_Extension() || Lobby.Get_Applied_Extension() == Lobby.Get_Revision())) {
             Session.MaxAhead = Session.GPacket.ResponseTime.OneWay;
             (*joinstate) = JOIN_GAME_START;
             retcode = EV_STATE_CHANGE;
@@ -4384,6 +4399,9 @@ static int Net_New_Dialog(void)
         //.....................................................................
         if (is_starting) {
             char const* waiting_for = Lobby.Waiting_For();
+            if (waiting_for == NULL) {
+                waiting_for = Lobby_Extension_Waiting_For();
+            }
             if (Session.Players.Count() < 2) {
                 is_starting = false;
             } else if (waiting_for == NULL) {
@@ -4463,8 +4481,10 @@ static int Net_New_Dialog(void)
             Session.GPacket.Command = NET_GO;
         Session.GPacket.ResponseTime.OneWay = Session.MaxAhead;
         Session.GPacket.ResponseTime.LobbyRevision = Lobby.Get_Revision();
-        for (i = 1; i < Session.Players.Count(); i++) {
-            Ipx.Send_Global_Message(&Session.GPacket, sizeof(GlobalPacketType), 1, &(Session.Players[i]->Address));
+        if (Lobby_Extension_Synced()) {
+            for (i = 1; i < Session.Players.Count(); i++) {
+                Ipx.Send_Global_Message(&Session.GPacket, sizeof(GlobalPacketType), 1, &(Session.Players[i]->Address));
+            }
         }
         //.....................................................................
         //	Wait for all the ACK's to come in.
@@ -4871,6 +4891,22 @@ static JoinEventType Get_NewGame_Responses(ColorListClass* playerlist, int* colo
     //------------------------------------------------------------------------
     else if (Session.GPacket.Command == NET_LOBBY_REQUEST) {
         Receive_Lobby_Request(Session.GPacket, Session.GPacketlen, Session.GAddress);
+    }
+
+    //------------------------------------------------------------------------
+    //	NET_LOBBY_HELLO: A player announces the lobby extensions it supports
+    //------------------------------------------------------------------------
+    else if (Session.GPacket.Command == NET_LOBBY_HELLO) {
+        Receive_Lobby_Hello(Session.GPacket, Session.GPacketlen, Session.GAddress);
+    }
+
+    //------------------------------------------------------------------------
+    //	NET_LOBBY_EXTENSION: The host sends extension values for this lobby revision
+    //------------------------------------------------------------------------
+    else if (Session.GPacket.Command == NET_LOBBY_EXTENSION) {
+        if (Session.GAddress == Session.HostAddress) {
+            Receive_Lobby_Extension(Session.GPacket, Session.GPacketlen);
+        }
     }
 
     //------------------------------------------------------------------------

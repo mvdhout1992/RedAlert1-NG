@@ -30,6 +30,10 @@ enum
     */
     LOBBY_STATE_SIZE = 411,
     LOBBY_REQUEST_SIZE = 13,
+    LOBBY_HELLO_SIZE = 10,
+    LOBBY_EXTENSION_SIZE = 12,
+    LOBBY_EXTENSION_MAGIC = 0x314C5241,
+    LOBBY_EXTENSION_VERSION = 1,
 };
 
 enum LobbySlotType
@@ -66,6 +70,18 @@ enum LobbyOptionType
     LOBBY_SHORT_GAME = 1 << 15,
     LOBBY_FORCED_ALLIANCES = 1 << 16,
     LOBBY_ALL_OPTIONS = (1 << 17) - 1
+};
+
+/*
+** Negotiated extensions of the lobby protocol. Features are a bit field so that
+** later additions, such as extra colors, only need new bits and fields.
+*/
+enum LobbyFeatureType
+{
+    LOBBY_FEATURE_AI_DIFFICULTY = 1 << 0,
+    LOBBY_FEATURE_EXTRA_COLORS = 1 << 1, // Reserved for the next extension.
+    LOBBY_FEATURES_KNOWN = LOBBY_FEATURE_AI_DIFFICULTY,
+    LOBBY_FEATURES_SUPPORTED = LOBBY_FEATURE_AI_DIFFICULTY
 };
 
 /*
@@ -116,6 +132,7 @@ struct LobbySettings
     int TechLevel;
     int UnitCount;
     int GameSpeed;
+    int AIDifficulty; // Classic value 2 unless the host negotiated the extension.
 };
 
 /*
@@ -136,6 +153,21 @@ struct LobbyRequest
     int Color;
     int Start;
     int Team;
+};
+
+/*
+** What a player tells the host about the extensions it supports, and which
+** extended lobby revision it has applied.
+*/
+struct LobbyHello
+{
+    LobbyHello();
+
+    void Write(unsigned char* data) const;
+    bool Read(unsigned char const* data, int size);
+
+    unsigned char Features;
+    uint32_t AppliedRevision;
 };
 
 class LobbyClass
@@ -215,6 +247,13 @@ public:
     ReadResult Read_State(unsigned char const* data, int size);
 
     /*
+    ** Extension values for the current revision. They travel in their own
+    ** message so that the classic state and packet size stay unchanged.
+    */
+    void Write_Extension(unsigned char* data) const;
+    bool Apply_Extension(unsigned char const* data, int size);
+
+    /*
     ** Slot of a player, or -1.
     */
     int Find_Player(char const* name) const;
@@ -229,6 +268,21 @@ public:
     uint32_t Get_Revision() const
     {
         return Revision;
+    }
+
+    uint32_t Get_Applied_Extension() const
+    {
+        return AppliedExtension;
+    }
+
+    bool Has_Extension() const
+    {
+        return Current.AIDifficulty != 2;
+    }
+
+    bool Is_Extended() const
+    {
+        return Extended;
     }
 
     /*
@@ -261,6 +315,8 @@ private:
 
     uint32_t Revision;         // Goes up with every change. Zero without a lobby.
     uint32_t SettingsRevision; // When the settings last changed. Only the host knows it.
+    uint32_t AppliedExtension; // Revision of the extension values in Current.
+    bool Extended;
     LobbySettings Current;
     LobbySlot Slots[LOBBY_SLOTS];
 };
