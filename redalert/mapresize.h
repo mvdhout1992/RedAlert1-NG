@@ -77,4 +77,6 @@ extern void MapResize_Reset(void);
 extern void MapResize_NotifyResize(void);
 extern void MapResize_ForgetObject(const TechnoClass* obj);
 extern bool MapResize_UpdateObject(const TechnoClass* obj, bool inside, bool& entering, bool& leaving);
+extern void MapResize_ProtectObjects(const MapResizeRect& rect);
+extern bool MapResize_IsProtected(const TechnoClass* obj);
 #endif

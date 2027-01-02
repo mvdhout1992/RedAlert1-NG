@@ -82,6 +82,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "mapresize.h"
 #include "spawnhouse.h"
 #include "spawner.h"
 
@@ -3759,7 +3760,7 @@ bool InfantryClass::Edge_Of_World_AI(void)
     if (Team.Is_Valid() && IsLocked)
         Team->IsLeaveMap = true;
 
-    if (!Team.Is_Valid() && Mission == MISSION_GUARD && !Map.In_Radar(Coord_Cell(Coord))) {
+    if (!Team.Is_Valid() && Mission == MISSION_GUARD && !Map.In_Radar(Coord_Cell(Coord)) && !MapResize_IsProtected(this)) {
         Stun();
         delete this;
         return (true);

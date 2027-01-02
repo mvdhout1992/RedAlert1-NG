@@ -98,6 +98,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "mapresize.h"
 #include "common/settings.h"
 #include "spawnhouse.h"
 #include "keyframe.h"
@@ -582,7 +583,7 @@ void UnitClass::Rotation_AI(void)
  *=============================================================================================*/
 bool UnitClass::Edge_Of_World_AI(void)
 {
-    if (Mission == MISSION_GUARD && !Map.In_Radar(Coord_Cell(Coord)) && IsLocked) {
+    if (Mission == MISSION_GUARD && !Map.In_Radar(Coord_Cell(Coord)) && IsLocked && !MapResize_IsProtected(this)) {
         if (Team.Is_Valid())
             Team->IsLeaveMap = true;
         Stun();

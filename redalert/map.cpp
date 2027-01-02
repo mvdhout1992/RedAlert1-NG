@@ -430,7 +430,7 @@ void MapClass::One_Time(void)
  *=============================================================================================*/
 bool MapResize_Active = false;
 namespace {
-struct MapResizeObjectState { bool Outside; };
+struct MapResizeObjectState { bool Outside; bool Protected; };
 typedef std::map<const TechnoClass*, MapResizeObjectState> MapResizeStateMap;
 MapResizeStateMap& ResizeObjectStates(void)
 {
@@ -461,9 +461,12 @@ bool MapResize_UpdateObject(const TechnoClass* obj, bool inside, bool& entering,
     leaving = false;
     MapResizeStateMap::iterator it = ResizeObjectStates().find(obj);
     if (it == ResizeObjectStates().end()) {
-        MapResizeObjectState st = { !inside };
+        MapResizeObjectState st = { !inside, false };
         ResizeObjectStates().insert(std::make_pair(obj, st));
         return false;
+    }
+    if (inside) {
+        it->second.Protected = false;
     }
     if (it->second.Outside != !inside) {
         it->second.Outside = !inside;
@@ -472,6 +475,38 @@ bool MapResize_UpdateObject(const TechnoClass* obj, bool inside, bool& entering,
         return true;
     }
     return false;
+}
+
+void MapResize_ProtectObjects(const MapResizeRect& rect)
+{
+    for (int i = 0; i < Units.Count(); i++) {
+        TechnoClass* obj = Units.Ptr(i);
+        if (obj == NULL || obj->IsInLimbo || !obj->IsActive) continue;
+        int x = Coord_XCell(obj->Coord);
+        int y = Coord_YCell(obj->Coord);
+        if (!MapResize_InRect(x, y, Map.MapCellX, Map.MapCellY, Map.MapCellWidth, Map.MapCellHeight)) continue;
+        if (MapResize_InRect(x, y, rect.X, rect.Y, rect.Width, rect.Height)) continue;
+        MapResizeObjectState& st = ResizeObjectStates()[obj];
+        st.Protected = true;
+        st.Outside = false;
+    }
+    for (int i = 0; i < Infantry.Count(); i++) {
+        TechnoClass* obj = Infantry.Ptr(i);
+        if (obj == NULL || obj->IsInLimbo || !obj->IsActive) continue;
+        int x = Coord_XCell(obj->Coord);
+        int y = Coord_YCell(obj->Coord);
+        if (!MapResize_InRect(x, y, Map.MapCellX, Map.MapCellY, Map.MapCellWidth, Map.MapCellHeight)) continue;
+        if (MapResize_InRect(x, y, rect.X, rect.Y, rect.Width, rect.Height)) continue;
+        MapResizeObjectState& st = ResizeObjectStates()[obj];
+        st.Protected = true;
+        st.Outside = false;
+    }
+}
+
+bool MapResize_IsProtected(const TechnoClass* obj)
+{
+    MapResizeStateMap::iterator it = ResizeObjectStates().find(obj);
+    return it != ResizeObjectStates().end() && it->second.Protected && it->second.Outside;
 }
 
 bool MapClass::Playable_Contains(COORDINATE coord) const

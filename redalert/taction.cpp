@@ -459,6 +459,7 @@ bool TAction_Map_Resize_Player_View(int value)
     if (!MapResize_Decode(value, Rule.MapPorts.ResizePlayableMap, MAP_CELL_W, MAP_CELL_H, rect)) {
         return (false);
     }
+    MapResize_ProtectObjects(rect);
     Map.Set_Map_Dimensions(rect.X, rect.Y, rect.Width, rect.Height);
     MapResize_NotifyResize();
     for (int y = rect.Y; y < rect.Y + rect.Height; y++) {
