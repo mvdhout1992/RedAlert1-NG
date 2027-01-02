@@ -80,6 +80,7 @@
 
 #include "function.h"
 #include "hotkeys.h"
+#include "ms2.h"
 
 /***********************************************************************************************
  * FootClass::FootClass -- Default constructor for foot class objects.                         *
@@ -1441,6 +1442,7 @@ void FootClass::Per_Cell_Process(PCPType why)
     assert(IsActive);
 
     if (why == PCP_END) {
+        MS2_Notify_ObjectMoved(this, Coord_Cell(Coord));
 
         IsScattering = false;
 

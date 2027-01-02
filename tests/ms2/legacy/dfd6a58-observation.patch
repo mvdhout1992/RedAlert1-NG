@@ -1,0 +1,121 @@
+diff --git a/redalert/conquer.cpp b/redalert/conquer.cpp
+index 3e11e23..875b419 100644
+--- a/redalert/conquer.cpp
++++ b/redalert/conquer.cpp
+@@ -1,3 +1,4 @@
++#include <stdlib.h>
+ //
+ // Copyright 2020 Electronic Arts Inc.
+ //
+@@ -175,6 +176,7 @@ char FormationEvent = 0; // 0 = no event, 1 = formation was toggled
+  * HISTORY:                                                                                    *
+  *   10/01/1994 JLB : Created.                                                                 *
+  *=============================================================================================*/
++extern int R1TempRunTicks;
+ void Main_Game(int argc, char* argv[])
+ {
+     static bool fade = true;
+@@ -239,6 +241,18 @@ void Main_Game(int argc, char* argv[])
+         Start_Replay_Bar();
+ #endif
+
++        if (R1TempRunTicks > 0) {
++            for (int tick = 0; tick < R1TempRunTicks; ++tick) {
++                Logic.AI();
++                Frame++;
++                if (!GameActive) {
++                    break;
++                }
++            }
++            fflush(NULL);
++            exit(0);
++        }
++
+         /*
+         **	Main-loop processing
+         */
+diff --git a/redalert/init.cpp b/redalert/init.cpp
+index cb859b4..c0d1421 100644
+--- a/redalert/init.cpp
++++ b/redalert/init.cpp
+@@ -1333,6 +1333,8 @@ void Anim_Init(void)
+  * HISTORY:                                                                                    *
+  *   03/18/1995 JLB : Created.                                                                 *
+  *=============================================================================================*/
++int R1TempRunTicks = 0;
++
+ bool Parse_Command_Line(int argc, char* argv[])
+ {
+     /*
+@@ -1378,6 +1380,14 @@ bool Parse_Command_Line(int argc, char* argv[])
+             return (false);
+         }
+
++        if (strncmp(string, "--MS2-RUN=", 10) == 0) {
++            R1TempRunTicks = atoi(argv[index] + 10);
++            if (R1TempRunTicks < 0) {
++                R1TempRunTicks = 0;
++            }
++            continue;
++        }
++
+         bool processed = true;
+         unsigned ob = unsigned(Obfuscate(string));
+
+diff --git a/redalert/logic.cpp b/redalert/logic.cpp
+index 6a2dadb..196588a 100644
+--- a/redalert/logic.cpp
++++ b/redalert/logic.cpp
+@@ -38,6 +38,8 @@
+ #include "function.h"
+ #include "factory.h"
+ #include "logic.h"
++#include <stdio.h>
++#include <stdlib.h>
+ #include "vortex.h"
+ #ifndef REMASTER_BUILD
+ #include "planning.h"
+@@ -450,6 +452,43 @@ void LogicClass::AI(void)
+         Scen.AutoSonarTimer = AUTOSONAR_PERIOD;
+     }
+ #endif
++
++    /*
++    **	Observation-only verification hook for the legacy baseline comparison.
++    **	It is inactive unless VANILLARA_LEGACY_OBSERVE names an output file.
++    */
++    {
++        static FILE* observeFile = NULL;
++        static bool observeInit = false;
++        if (!observeInit) {
++            observeInit = true;
++            char const* observePath = getenv("VANILLARA_LEGACY_OBSERVE");
++            if (observePath != NULL && observePath[0] != '\0') {
++                observeFile = fopen(observePath, "w");
++            }
++        }
++        if (observeFile != NULL) {
++            unsigned int globalMask = 0;
++            for (int g = 0; g < 30; ++g) {
++                if (Scen.GlobalFlags[g]) {
++                    globalMask |= (1u << g);
++                }
++            }
++            fprintf(observeFile,
++                    "frame=%d timerActive=%d timer=%d visionary=%d wins=%d loses=%d globals=%08x houses=%d objects=%d triggers=%d logic=%d\n",
++                    Frame,
++                    Scen.MissionTimer.Is_Active() ? 1 : 0,
++                    (int)Scen.MissionTimer,
++                    (PlayerPtr != NULL && PlayerPtr->IsVisionary) ? 1 : 0,
++                    PlayerWins ? 1 : 0,
++                    PlayerLoses ? 1 : 0,
++                    globalMask,
++                    Houses.Count(),
++                    Logic.Count(),
++                    Triggers.Count(),
++                    LogicTriggers.Count());
++        }
++    }
+ }
+
+ /***********************************************************************************************

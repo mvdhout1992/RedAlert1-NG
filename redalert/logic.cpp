@@ -39,6 +39,9 @@
 #include "factory.h"
 #include "logic.h"
 #include "vortex.h"
+#include "ms2.h"
+#include <stdio.h>
+#include <stdlib.h>
 #ifndef REMASTER_BUILD
 #include "planning.h"
 #endif
@@ -450,6 +453,48 @@ void LogicClass::AI(void)
         Scen.AutoSonarTimer = AUTOSONAR_PERIOD;
     }
 #endif
+
+    /*
+    **	MS2 tick phase: after all object and house updates, before the render/network snapshot.
+    */
+    MS2_Tick();
+
+    /*
+    **	Observation-only verification hook for the legacy baseline comparison.
+    **	It is inactive unless VANILLARA_LEGACY_OBSERVE names an output file.
+    */
+    {
+        static FILE* observeFile = NULL;
+        static bool observeInit = false;
+        if (!observeInit) {
+            observeInit = true;
+            char const* observePath = getenv("VANILLARA_LEGACY_OBSERVE");
+            if (observePath != NULL && observePath[0] != '\0') {
+                observeFile = fopen(observePath, "w");
+            }
+        }
+        if (observeFile != NULL) {
+            unsigned int globalMask = 0;
+            for (int g = 0; g < 30; ++g) {
+                if (Scen.GlobalFlags[g]) {
+                    globalMask |= (1u << g);
+                }
+            }
+            fprintf(observeFile,
+                    "frame=%d timerActive=%d timer=%d visionary=%d wins=%d loses=%d globals=%08x houses=%d objects=%d triggers=%d logic=%d\n",
+                    Frame,
+                    Scen.MissionTimer.Is_Active() ? 1 : 0,
+                    (int)Scen.MissionTimer,
+                    (PlayerPtr != NULL && PlayerPtr->IsVisionary) ? 1 : 0,
+                    PlayerWins ? 1 : 0,
+                    PlayerLoses ? 1 : 0,
+                    globalMask,
+                    Houses.Count(),
+                    Logic.Count(),
+                    Triggers.Count(),
+                    LogicTriggers.Count());
+        }
+    }
 }
 
 /***********************************************************************************************

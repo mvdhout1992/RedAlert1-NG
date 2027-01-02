@@ -70,6 +70,7 @@
 #include "carry.h"
 #include "common/framelimit.h"
 #include "common/xstraw.h"
+#include "ms2.h"
 
 extern int PreserveVQAScreen;
 
@@ -568,6 +569,9 @@ bool Read_Scenario(char* name)
             GlyphX_Debug_Print("Failed to load scenario");
         }
 #else
+        if (MS2RunTicks > 0) {
+            MS2_Finish_Scripted_Run(1);
+        }
         GamePalette.Set(FADE_PALETTE_FAST, Call_Back);
         Show_Mouse();
         WWMessageBox().Process(TXT_UNABLE_READ_SCENARIO);
@@ -844,6 +848,7 @@ bool Uses_Solo_Logic(void)
 void Clear_Scenario(void)
 {
     // TCTCTC -- possibly just use in-place new of scenario object?
+    MS2_Scenario_Reset();
     ChronalVortex.Stop();
 
     Scen.MissionTimer = 0;
@@ -2810,6 +2815,15 @@ bool Read_Scenario_INI(char* fname, bool)
 #endif
     }
 #endif
+    /*
+    **	Compile and bind MS2 after all map objects and houses are loaded. A failed
+    **	MS2 validation aborts the scenario load atomically.
+    */
+    if (MS2_Scenario_Load(fname) != 0) {
+        ScenarioInit--;
+        return (false);
+    }
+
     ScenarioInit--;
     return (true);
 }

@@ -64,6 +64,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "ms2.h"
 #include "hotkeys.h"
 #ifndef REMASTER_BUILD
 #include "planning.h"
@@ -240,6 +241,20 @@ void Main_Game(int argc, char* argv[])
 #endif
 
         /*
+        **	Scripted MS2 run: execute exactly the requested number of real simulation ticks.
+        */
+        if (MS2RunTicks > 0) {
+            for (int tick = 0; tick < MS2RunTicks; ++tick) {
+                Logic.AI();
+                Frame++;
+                if (!GameActive) {
+                    break;
+                }
+            }
+            MS2_Finish_Scripted_Run(0);
+        }
+
+        /*
         **	Main-loop processing
         */
         for (;;) {
@@ -373,6 +388,10 @@ void Main_Game(int argc, char* argv[])
             Stop_Playback();
         }
         Map.Hide_Zoom_Layer();
+    }
+
+    if (MS2RunTicks > 0) {
+        MS2_Finish_Scripted_Run(MS2LoadFailed ? 1 : 0);
     }
 
     /*

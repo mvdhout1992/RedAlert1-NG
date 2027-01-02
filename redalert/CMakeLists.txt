@@ -146,6 +146,7 @@ set(REDALERT_SRC
     tracker.cpp
     trigger.cpp
     ms2.cpp
+    ms2_runtime.cpp
     ms2_catalogue_generated.cpp
     trigtype.cpp
     txtlabel.cpp

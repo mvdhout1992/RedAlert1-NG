@@ -1392,6 +1392,21 @@ bool Parse_Command_Line(int argc, char* argv[])
             continue;
         }
 
+        /*
+        **	Developer switches for scripted MS2 runs: trace file and tick limit.
+        */
+        if (strncmp(string, "--MS2-TRACE=", 12) == 0) {
+            MS2TracePath = argv[index] + 12;
+            continue;
+        }
+        if (strncmp(string, "--MS2-RUN=", 10) == 0) {
+            MS2RunTicks = atoi(argv[index] + 10);
+            if (MS2RunTicks < 0) {
+                MS2RunTicks = 0;
+            }
+            continue;
+        }
+
         bool processed = true;
         unsigned ob = unsigned(Obfuscate(string));
 

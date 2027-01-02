@@ -30,7 +30,7 @@ reviewed.
 | --- | --- | --- | --- | --- |
 | M1 | Typed catalogue and offline operation checker | Phase 0, slice A | none | Ready for review |
 | M2 | Map compiler, validation and `--validate-map` | Phase 0, slice B | M1 | Awaiting review |
-| R1 | Core state, P0 conditions, lifecycle, opt-in | Phase 1, slice A | M2 | Not started |
+| R1 | Core state, P0 conditions, lifecycle, opt-in | Phase 1, slice A | M2 | Ready for review |
 | R2 | P0 world actions, teams and P0 orders | Phase 1, slice B | R1 | Not started |
 | R3 | Deterministic saves, lockstep and map digest | Phase 1, slice C | R2 | Not started |
 | R4 | Co-op houses and `Players` | Phase 1, slice D | R3 | Not started |

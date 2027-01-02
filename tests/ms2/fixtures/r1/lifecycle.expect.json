@@ -1,0 +1,167 @@
+{
+  "runTicks": 100,
+  "exit": 0,
+  "rules": {
+    "OnceOnly": {
+      "fires": 1,
+      "ticks": [
+        15
+      ]
+    },
+    "Rearmable": {
+      "fires": 2,
+      "ticks": [
+        15,
+        45
+      ]
+    },
+    "RepeatTick": {
+      "fires": 4,
+      "ticks": [
+        1,
+        31,
+        61,
+        91
+      ]
+    },
+    "DisabledEdge": {
+      "fires": 0,
+      "noActions": true
+    },
+    "DisabledByAction": {
+      "fires": 0,
+      "noActions": true
+    },
+    "Gated": {
+      "fires": 1,
+      "ticks": [
+        45
+      ]
+    },
+    "ManualExpired": {
+      "fires": 1,
+      "ticks": [
+        45
+      ]
+    },
+    "ObjectiveDone": {
+      "fires": 1,
+      "ticks": [
+        31
+      ]
+    },
+    "ObjectiveReopen": {
+      "fires": 1,
+      "ticks": [
+        32
+      ]
+    }
+  },
+  "skips": [
+    {
+      "tick": 15,
+      "rule": "DisabledEdge",
+      "reason": "disabled"
+    },
+    {
+      "tick": 60,
+      "rule": "DisabledByAction",
+      "reason": "disabled"
+    }
+  ],
+  "skippedActions": [
+    {
+      "tick": 32,
+      "rule": "ObjectiveReopen",
+      "entry": "Action.1.SetObjective",
+      "reason": "terminal-objective"
+    }
+  ],
+  "actions": [
+    {
+      "tick": 1,
+      "rule": "RepeatTick",
+      "entry": "Action.1.AddVariable"
+    },
+    {
+      "tick": 15,
+      "rule": "OnceOnly",
+      "entry": "Action.1.AddVariable"
+    },
+    {
+      "tick": 15,
+      "rule": "Rearmable",
+      "entry": "Action.1.AddVariable"
+    },
+    {
+      "tick": 30,
+      "rule": "RearmDriver",
+      "entry": "Action.1.RearmRule"
+    },
+    {
+      "tick": 30,
+      "rule": "EnableGated",
+      "entry": "Action.1.EnableRule"
+    },
+    {
+      "tick": 30,
+      "rule": "StateOps",
+      "entry": "Action.1.SetObjective"
+    },
+    {
+      "tick": 30,
+      "rule": "StateOps",
+      "entry": "Action.2.SetVariable"
+    },
+    {
+      "tick": 30,
+      "rule": "StateOps",
+      "entry": "Action.3.AddVariable"
+    },
+    {
+      "tick": 30,
+      "rule": "StateOps",
+      "entry": "Action.4.StartTimer"
+    },
+    {
+      "tick": 30,
+      "rule": "StateOps",
+      "entry": "Action.5.AddTimer"
+    },
+    {
+      "tick": 30,
+      "rule": "StateOps",
+      "entry": "Action.6.StopTimer"
+    },
+    {
+      "tick": 30,
+      "rule": "StateOps",
+      "entry": "Action.7.StartTimer"
+    },
+    {
+      "tick": 30,
+      "rule": "StateOps",
+      "entry": "Action.8.SetTimer"
+    },
+    {
+      "tick": 30,
+      "rule": "StateOps",
+      "entry": "Action.9.Message"
+    },
+    {
+      "tick": 45,
+      "rule": "Rearmable",
+      "entry": "Action.1.AddVariable"
+    },
+    {
+      "tick": 45,
+      "rule": "Gated",
+      "entry": "Action.1.AddVariable"
+    },
+    {
+      "tick": 45,
+      "rule": "ManualExpired",
+      "entry": "Action.1.AddVariable"
+    }
+  ]
+}

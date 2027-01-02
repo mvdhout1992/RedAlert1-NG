@@ -134,6 +134,7 @@
 #include "common/settings.h"
 #include "spawner.h"
 #include "utracker.h"
+#include "ms2.h"
 #ifndef REMASTER_BUILD
 #include "planning.h"
 #endif
@@ -4076,6 +4077,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
             */
             House = newowner;
             IsOwnedByPlayer = (House == PlayerPtr);
+            MS2_Notify_ObjectCaptured(this, newowner->Class->House);
 
             return (true);
         }
@@ -4213,6 +4215,8 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
     void TechnoClass::Record_The_Kill(TechnoClass * source)
     {
         assert(IsActive);
+
+        MS2_Notify_ObjectDestroyed(this, source != NULL ? source->Owner() : HOUSE_NONE);
 
         int total_recorded = 0;
 

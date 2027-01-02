@@ -1,0 +1,471 @@
+{
+  "schema": "ms2-legacy-baseline",
+  "schemaVersion": 1,
+  "sourceCommit": "dfd6a581bd88977c9b1f0fae2af8ff9bdb5bb8b9",
+  "map": "tests/ms2/legacy/baseline.ini",
+  "runTicks": 220,
+  "observation": "VANILLARA_LEGACY_OBSERVE: one line per LogicClass::AI tick",
+  "observationSha256": "3c99c3438259628a0f813d946ddacb2d67cd346a31033a0031973276b226a8ea",
+  "transitions": [
+    {
+      "tick": 1,
+      "frame": 0,
+      "line": "frame=0 timerActive=0 timer=0 visionary=1 wins=0 loses=0 globals=00000000 houses=28 objects=115 triggers=4 logic=4"
+    },
+    {
+      "tick": 91,
+      "frame": 90,
+      "line": "frame=90 timerActive=1 timer=90 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 92,
+      "frame": 91,
+      "line": "frame=91 timerActive=1 timer=89 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 93,
+      "frame": 92,
+      "line": "frame=92 timerActive=1 timer=88 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 94,
+      "frame": 93,
+      "line": "frame=93 timerActive=1 timer=87 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 95,
+      "frame": 94,
+      "line": "frame=94 timerActive=1 timer=86 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 96,
+      "frame": 95,
+      "line": "frame=95 timerActive=1 timer=85 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 97,
+      "frame": 96,
+      "line": "frame=96 timerActive=1 timer=84 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 98,
+      "frame": 97,
+      "line": "frame=97 timerActive=1 timer=83 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 99,
+      "frame": 98,
+      "line": "frame=98 timerActive=1 timer=82 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 100,
+      "frame": 99,
+      "line": "frame=99 timerActive=1 timer=81 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 101,
+      "frame": 100,
+      "line": "frame=100 timerActive=1 timer=80 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 102,
+      "frame": 101,
+      "line": "frame=101 timerActive=1 timer=79 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 103,
+      "frame": 102,
+      "line": "frame=102 timerActive=1 timer=78 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 104,
+      "frame": 103,
+      "line": "frame=103 timerActive=1 timer=77 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 105,
+      "frame": 104,
+      "line": "frame=104 timerActive=1 timer=76 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 106,
+      "frame": 105,
+      "line": "frame=105 timerActive=1 timer=75 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 107,
+      "frame": 106,
+      "line": "frame=106 timerActive=1 timer=74 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 108,
+      "frame": 107,
+      "line": "frame=107 timerActive=1 timer=73 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 109,
+      "frame": 108,
+      "line": "frame=108 timerActive=1 timer=72 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 110,
+      "frame": 109,
+      "line": "frame=109 timerActive=1 timer=71 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 111,
+      "frame": 110,
+      "line": "frame=110 timerActive=1 timer=70 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 112,
+      "frame": 111,
+      "line": "frame=111 timerActive=1 timer=69 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 113,
+      "frame": 112,
+      "line": "frame=112 timerActive=1 timer=68 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 114,
+      "frame": 113,
+      "line": "frame=113 timerActive=1 timer=67 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 115,
+      "frame": 114,
+      "line": "frame=114 timerActive=1 timer=66 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 116,
+      "frame": 115,
+      "line": "frame=115 timerActive=1 timer=65 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 117,
+      "frame": 116,
+      "line": "frame=116 timerActive=1 timer=64 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 118,
+      "frame": 117,
+      "line": "frame=117 timerActive=1 timer=63 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 119,
+      "frame": 118,
+      "line": "frame=118 timerActive=1 timer=62 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 120,
+      "frame": 119,
+      "line": "frame=119 timerActive=1 timer=61 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 121,
+      "frame": 120,
+      "line": "frame=120 timerActive=1 timer=60 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 122,
+      "frame": 121,
+      "line": "frame=121 timerActive=1 timer=59 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 123,
+      "frame": 122,
+      "line": "frame=122 timerActive=1 timer=58 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 124,
+      "frame": 123,
+      "line": "frame=123 timerActive=1 timer=57 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 125,
+      "frame": 124,
+      "line": "frame=124 timerActive=1 timer=56 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 126,
+      "frame": 125,
+      "line": "frame=125 timerActive=1 timer=55 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 127,
+      "frame": 126,
+      "line": "frame=126 timerActive=1 timer=54 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 128,
+      "frame": 127,
+      "line": "frame=127 timerActive=1 timer=53 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 129,
+      "frame": 128,
+      "line": "frame=128 timerActive=1 timer=52 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 130,
+      "frame": 129,
+      "line": "frame=129 timerActive=1 timer=51 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 131,
+      "frame": 130,
+      "line": "frame=130 timerActive=1 timer=50 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 132,
+      "frame": 131,
+      "line": "frame=131 timerActive=1 timer=49 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 133,
+      "frame": 132,
+      "line": "frame=132 timerActive=1 timer=48 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 134,
+      "frame": 133,
+      "line": "frame=133 timerActive=1 timer=47 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 135,
+      "frame": 134,
+      "line": "frame=134 timerActive=1 timer=46 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 136,
+      "frame": 135,
+      "line": "frame=135 timerActive=1 timer=45 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 137,
+      "frame": 136,
+      "line": "frame=136 timerActive=1 timer=44 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 138,
+      "frame": 137,
+      "line": "frame=137 timerActive=1 timer=43 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 139,
+      "frame": 138,
+      "line": "frame=138 timerActive=1 timer=42 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 140,
+      "frame": 139,
+      "line": "frame=139 timerActive=1 timer=41 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 141,
+      "frame": 140,
+      "line": "frame=140 timerActive=1 timer=40 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 142,
+      "frame": 141,
+      "line": "frame=141 timerActive=1 timer=39 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 143,
+      "frame": 142,
+      "line": "frame=142 timerActive=1 timer=38 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 144,
+      "frame": 143,
+      "line": "frame=143 timerActive=1 timer=37 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 145,
+      "frame": 144,
+      "line": "frame=144 timerActive=1 timer=36 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 146,
+      "frame": 145,
+      "line": "frame=145 timerActive=1 timer=35 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 147,
+      "frame": 146,
+      "line": "frame=146 timerActive=1 timer=34 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 148,
+      "frame": 147,
+      "line": "frame=147 timerActive=1 timer=33 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 149,
+      "frame": 148,
+      "line": "frame=148 timerActive=1 timer=32 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 150,
+      "frame": 149,
+      "line": "frame=149 timerActive=1 timer=31 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 151,
+      "frame": 150,
+      "line": "frame=150 timerActive=1 timer=30 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 152,
+      "frame": 151,
+      "line": "frame=151 timerActive=1 timer=29 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 153,
+      "frame": 152,
+      "line": "frame=152 timerActive=1 timer=28 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 154,
+      "frame": 153,
+      "line": "frame=153 timerActive=1 timer=27 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 155,
+      "frame": 154,
+      "line": "frame=154 timerActive=1 timer=26 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 156,
+      "frame": 155,
+      "line": "frame=155 timerActive=1 timer=25 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 157,
+      "frame": 156,
+      "line": "frame=156 timerActive=1 timer=24 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 158,
+      "frame": 157,
+      "line": "frame=157 timerActive=1 timer=23 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 159,
+      "frame": 158,
+      "line": "frame=158 timerActive=1 timer=22 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 160,
+      "frame": 159,
+      "line": "frame=159 timerActive=1 timer=21 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 161,
+      "frame": 160,
+      "line": "frame=160 timerActive=1 timer=20 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 162,
+      "frame": 161,
+      "line": "frame=161 timerActive=1 timer=19 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 163,
+      "frame": 162,
+      "line": "frame=162 timerActive=1 timer=18 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 164,
+      "frame": 163,
+      "line": "frame=163 timerActive=1 timer=17 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 165,
+      "frame": 164,
+      "line": "frame=164 timerActive=1 timer=16 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 166,
+      "frame": 165,
+      "line": "frame=165 timerActive=1 timer=15 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 167,
+      "frame": 166,
+      "line": "frame=166 timerActive=1 timer=14 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 168,
+      "frame": 167,
+      "line": "frame=167 timerActive=1 timer=13 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 169,
+      "frame": 168,
+      "line": "frame=168 timerActive=1 timer=12 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 170,
+      "frame": 169,
+      "line": "frame=169 timerActive=1 timer=11 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 171,
+      "frame": 170,
+      "line": "frame=170 timerActive=1 timer=10 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 172,
+      "frame": 171,
+      "line": "frame=171 timerActive=1 timer=9 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 173,
+      "frame": 172,
+      "line": "frame=172 timerActive=1 timer=8 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 174,
+      "frame": 173,
+      "line": "frame=173 timerActive=1 timer=7 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 175,
+      "frame": 174,
+      "line": "frame=174 timerActive=1 timer=6 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 176,
+      "frame": 175,
+      "line": "frame=175 timerActive=1 timer=5 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 177,
+      "frame": 176,
+      "line": "frame=176 timerActive=1 timer=4 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 178,
+      "frame": 177,
+      "line": "frame=177 timerActive=1 timer=3 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 179,
+      "frame": 178,
+      "line": "frame=178 timerActive=1 timer=2 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 180,
+      "frame": 179,
+      "line": "frame=179 timerActive=1 timer=1 visionary=1 wins=0 loses=0 globals=00000180 houses=28 objects=115 triggers=1 logic=1"
+    },
+    {
+      "tick": 181,
+      "frame": 180,
+      "line": "frame=180 timerActive=0 timer=0 visionary=1 wins=0 loses=0 globals=00000380 houses=28 objects=115 triggers=0 logic=0"
+    }
+  ]
+}

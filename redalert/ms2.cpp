@@ -10,6 +10,7 @@
 
 #include "function.h"
 #include "ms2.h"
+#include "ms2_runtime.h"
 #include "ms2_catalogue_generated.h"
 
 #include <algorithm>
@@ -19,6 +20,9 @@
 #include <vector>
 
 char const* MS2ValidateMapPath = NULL;
+char const* MS2TracePath = NULL;
+int MS2RunTicks = 0;
+bool MS2LoadFailed = false;
 
 namespace
 {
@@ -542,6 +546,13 @@ struct VarInfo {
 
 struct TimerInfo {
     String name;
+    int seconds;
+    bool startScenario;
+    TimerInfo()
+        : seconds(0)
+        , startScenario(false)
+    {
+    }
 };
 
 struct ObjInfo {
@@ -625,6 +636,7 @@ public:
     }
 
     int Run(void);
+    void BuildCompiled(MS2CompiledMap& out) const;
     bool Enabled(void) const
     {
         return enabled;
@@ -762,6 +774,7 @@ private:
     std::map<String, ObjInfo> objInfo;
     std::map<String, OrderSetInfo> orderSetInfo;
     std::map<String, TeamInfo> teamInfo;
+    std::map<String, String> messageTexts;
     std::vector<RuleInfo> rules;
 
     /*  cross-rule facts gathered while parsing rules */
@@ -1429,9 +1442,11 @@ void Validator::PassTimers(void)
             if (SameNoCase(key, "Seconds")) {
                 secondsSeen = true;
                 bool bounds = false;
-                ParseIntValue("MS2.Timers", named.name, "Seconds", raw, 0, 2147483647, ok, bounds);
+                info.seconds = ParseIntValue("MS2.Timers", named.name, "Seconds", raw, 0, 2147483647, ok, bounds);
             } else if (SameNoCase(key, "Start")) {
-                if (!SameNoCase(raw, "Manual") && !SameNoCase(raw, "Scenario")) {
+                if (SameNoCase(raw, "Scenario")) {
+                    info.startScenario = true;
+                } else if (!SameNoCase(raw, "Manual")) {
                     Error("MS2.Timers", named.name,
                           Fmt("Start must be Manual or Scenario, got '%s'", raw.c_str()));
                 }
@@ -1451,6 +1466,7 @@ void Validator::PassTimers(void)
         if (!secondsSeen) {
             Error("MS2.Timers", named.name, "missing required key Seconds");
         }
+        timerInfo[Lower(named.name)] = info;
     }
 }
 
@@ -1471,6 +1487,7 @@ void Validator::PassMessages(void)
         if (Trim(entry.value).empty()) {
             Error("MS2.Messages", entry.key, Fmt("message '%s' has empty text", entry.key.c_str()));
         }
+        messageTexts[Lower(entry.key)] = Trim(entry.value);
     }
 }
 
@@ -2698,7 +2715,144 @@ int Validator::Run(void)
     return errorCount > 0 ? 1 : 0;
 }
 
+void Validator::BuildCompiled(MS2CompiledMap& out) const
+{
+    out = MS2CompiledMap();
+    out.enabled = true;
+
+    for (size_t i = 0; i < regionOrder.size(); ++i) {
+        String low = Lower(regionOrder[i].name);
+        std::map<String, RegionInfo>::const_iterator it = regionInfo.find(low);
+        if (it == regionInfo.end()) {
+            continue;
+        }
+        MS2CompiledRegion region;
+        region.name = regionOrder[i].name;
+        region.cells = it->second.cells;
+        out.regions.push_back(region);
+    }
+    for (size_t i = 0; i < tagOrder.size(); ++i) {
+        String low = Lower(tagOrder[i].name);
+        std::map<String, TagInfo>::const_iterator it = tagInfo.find(low);
+        if (it == tagInfo.end()) {
+            continue;
+        }
+        MS2CompiledTag tag;
+        tag.name = tagOrder[i].name;
+        tag.cell = it->second.cell;
+        out.tags.push_back(tag);
+    }
+    for (size_t i = 0; i < variableOrder.size(); ++i) {
+        String low = Lower(variableOrder[i].name);
+        std::map<String, VarInfo>::const_iterator it = varInfo.find(low);
+        if (it == varInfo.end()) {
+            continue;
+        }
+        MS2CompiledVariable var;
+        var.name = variableOrder[i].name;
+        var.houseScope = it->second.houseScope;
+        var.initial = it->second.initial;
+        var.minValue = it->second.minValue;
+        var.maxValue = it->second.maxValue;
+        out.variables.push_back(var);
+    }
+    for (size_t i = 0; i < timerOrder.size(); ++i) {
+        String low = Lower(timerOrder[i].name);
+        std::map<String, TimerInfo>::const_iterator it = timerInfo.find(low);
+        if (it == timerInfo.end()) {
+            continue;
+        }
+        MS2CompiledTimer timer;
+        timer.name = timerOrder[i].name;
+        timer.seconds = it->second.seconds;
+        timer.startScenario = it->second.startScenario;
+        out.timers.push_back(timer);
+    }
+    for (size_t i = 0; i < messageOrder.size(); ++i) {
+        String low = Lower(messageOrder[i].name);
+        MS2CompiledMessage message;
+        message.name = messageOrder[i].name;
+        std::map<String, String>::const_iterator it = messageTexts.find(low);
+        if (it != messageTexts.end()) {
+            message.text = it->second;
+        }
+        out.messages.push_back(message);
+    }
+    for (size_t i = 0; i < objectiveOrder.size(); ++i) {
+        String low = Lower(objectiveOrder[i].name);
+        std::map<String, ObjInfo>::const_iterator it = objInfo.find(low);
+        if (it == objInfo.end()) {
+            continue;
+        }
+        MS2CompiledObjective objective;
+        objective.name = objectiveOrder[i].name;
+        objective.initial = it->second.initial;
+        out.objectives.push_back(objective);
+    }
+    for (size_t i = 0; i < rules.size(); ++i) {
+        RuleInfo const& src = rules[i];
+        MS2CompiledRule rule;
+        rule.name = src.named.name;
+        rule.forPresent = src.forPresent;
+        rule.forHouse = src.forHouse;
+        rule.whenAll = src.whenAll;
+        rule.fireOnce = src.fireOnce;
+        rule.cooldownSeconds = src.cooldown;
+        rule.startDisabled = src.startDisabled;
+        rule.priority = src.priority;
+        rule.declarationIndex = (int)i;
+        for (size_t c = 0; c < src.conditions.size(); ++c) {
+            MS2CompiledOp op;
+            op.def = src.conditions[c].def;
+            op.edge = src.conditions[c].def != NULL ? src.conditions[c].def->edge : false;
+            op.negated = src.conditions[c].negated;
+            op.number = src.conditions[c].number;
+            op.values = src.conditions[c].values;
+            rule.conditions.push_back(op);
+        }
+        for (size_t a = 0; a < src.actions.size(); ++a) {
+            MS2CompiledOp op;
+            op.def = src.actions[a].def;
+            op.edge = false;
+            op.negated = false;
+            op.number = src.actions[a].number;
+            op.values = src.actions[a].values;
+            rule.actions.push_back(op);
+        }
+        out.rules.push_back(rule);
+    }
+}
+
 } // namespace
+
+int MS2_Compile_Map_File(char const* path, MS2CompiledMap& out, bool printDiagnostics)
+{
+    out = MS2CompiledMap();
+    if (path == NULL || path[0] == '\0') {
+        return 1;
+    }
+    RawIni ini;
+    String loadError;
+    if (!ini.Load(path, loadError)) {
+        if (printDiagnostics) {
+            printf("%s: error: %s\n", path, loadError.c_str());
+        }
+        return 1;
+    }
+    Validator validator(path, ini);
+    int result = validator.Run();
+    if (!validator.Enabled()) {
+        return 0;
+    }
+    if (printDiagnostics) {
+        validator.PrintDiagnostics(stdout);
+    }
+    if (result != 0) {
+        return 1;
+    }
+    validator.BuildCompiled(out);
+    return 0;
+}
 
 /***********************************************************************************************
  * MS2_Validate_Map_File -- Statically validate the [MS2] sections of one map file.            *

@@ -1,0 +1,5 @@
+{
+  "runTicks": 20,
+  "exit": 1,
+  "diagnosticsContain": ["exceeds cap 32"]
+}
