@@ -233,6 +233,175 @@ static void Hide_Drawing_State(AnimTypeClass* type)
     ((int&)type->LoopEnd) = 0;
 }
 
+/*
+**	Some members point at data in the executable, such as strings and lists. Their addresses
+**	depend on the link layout, so replace them with a token of what they contain.
+*/
+static unsigned long long Fnv1a(unsigned long long hash, void const* data, size_t size)
+{
+    unsigned char const* bytes = (unsigned char const*)data;
+    for (size_t index = 0; index < size; index++) {
+        hash = (hash ^ bytes[index]) * 1099511628211ull;
+    }
+    return hash;
+}
+
+static uintptr_t Stable_Token(unsigned char tag, unsigned long long hash)
+{
+    return ((uintptr_t)tag << (sizeof(uintptr_t) * 8 - 8)) | (uintptr_t)(hash & 0x00FFFFFFFFFFFFFFull);
+}
+
+static uintptr_t Stable_String(char const* text)
+{
+    if (text == NULL) {
+        return 0;
+    }
+    unsigned long long hash = 14695981039346656037ull;
+    for (size_t index = 0; index < 4096 && text[index] != '\0'; index++) {
+        hash = (hash ^ (unsigned char)text[index]) * 1099511628211ull;
+    }
+    return Stable_Token(0xE0, hash);
+}
+
+static uintptr_t Stable_Short_List(short const* list, size_t limit = 4096)
+{
+    if (list == NULL) {
+        return 0;
+    }
+    unsigned long long hash = 14695981039346656037ull;
+    for (size_t index = 0; index < limit; index++) {
+        hash = Fnv1a(hash, &list[index], sizeof(list[index]));
+        if (list[index] == 0x7FFF) {
+            break;
+        }
+    }
+    return Stable_Token(0xE1, hash);
+}
+
+static uintptr_t Stable_Byte_Table(unsigned char const* table)
+{
+    if (table == NULL) {
+        return 0;
+    }
+    return Stable_Token(0xE2, Fnv1a(14695981039346656037ull, table, 256));
+}
+
+static uintptr_t Stable_Do_Controls(DoInfoStruct const* controls)
+{
+    if (controls == NULL) {
+        return 0;
+    }
+    unsigned long long hash = 14695981039346656037ull;
+    for (int index = 0; index < DO_COUNT; index++) {
+        hash = Fnv1a(hash, &controls[index].Frame, sizeof(controls[index].Frame));
+        hash = (hash ^ controls[index].Count) * 1099511628211ull;
+        hash = (hash ^ controls[index].Jump) * 1099511628211ull;
+    }
+    return Stable_Token(0xE3, hash);
+}
+
+template <class T> static void Replace_Field(T const*& field, uintptr_t token)
+{
+    field = (T const*)token;
+}
+
+template <class T> static void Hide_Vtable(T* object)
+{
+    // The class is already known from the typed block, so the vtable address adds nothing.
+    *(void const**)object = NULL;
+}
+
+/*
+**	Reach a member that is not public, without naming its offset.
+*/
+template <class Tag, typename Tag::type Member> struct Member_Access
+{
+    friend typename Tag::type Member_Of(Tag)
+    {
+        return Member;
+    }
+};
+
+struct Terrain_Occupy_Member
+{
+    typedef short const* TerrainTypeClass::*type;
+    friend type Member_Of(Terrain_Occupy_Member);
+};
+template struct Member_Access<Terrain_Occupy_Member, &TerrainTypeClass::Occupy>;
+
+struct Terrain_Overlap_Member
+{
+    typedef short const* TerrainTypeClass::*type;
+    friend type Member_Of(Terrain_Overlap_Member);
+};
+template struct Member_Access<Terrain_Overlap_Member, &TerrainTypeClass::Overlap>;
+
+struct Building_Occupy_Member
+{
+    typedef short const* BuildingTypeClass::*type;
+    friend type Member_Of(Building_Occupy_Member);
+};
+template struct Member_Access<Building_Occupy_Member, &BuildingTypeClass::OccupyList>;
+
+struct Building_Overlap_Member
+{
+    typedef short const* BuildingTypeClass::*type;
+    friend type Member_Of(Building_Overlap_Member);
+};
+template struct Member_Access<Building_Overlap_Member, &BuildingTypeClass::OverlapList>;
+
+struct Map_Array_Member
+{
+    typedef VectorClass<CellClass> MapClass::*type;
+    friend type Member_Of(Map_Array_Member);
+};
+template struct Member_Access<Map_Array_Member, &MapClass::Array>;
+
+template <class T> static void Hide_Layout_State(T*)
+{
+}
+
+static void Hide_Layout_State(WeaponTypeClass* weapon)
+{
+    Replace_Field(weapon->IniName, Stable_String(weapon->IniName));
+}
+
+static void Hide_Layout_State(WarheadTypeClass* warhead)
+{
+    Replace_Field(warhead->IniName, Stable_String(warhead->IniName));
+}
+
+static void Hide_Layout_State(AnimTypeClass* type)
+{
+    Replace_Field(type->VirtualName, Stable_String(type->VirtualName));
+}
+
+static void Hide_Layout_State(TerrainTypeClass* type)
+{
+    short const*& occupy = type->*Member_Of(Terrain_Occupy_Member());
+    short const*& overlap = type->*Member_Of(Terrain_Overlap_Member());
+    Replace_Field(occupy, Stable_Short_List(occupy));
+    Replace_Field(overlap, Stable_Short_List(overlap));
+}
+
+static void Hide_Layout_State(BuildingTypeClass* type)
+{
+    // The sub pen exit list has no REFRESH_EOL terminator; it holds exactly 5 cells.
+    bool fixed = type->Type == STRUCT_SUB_PEN || type->Type == STRUCT_FAKE_PEN;
+    Replace_Field(type->ExitList, Stable_Short_List(type->ExitList, fixed ? 5 : 4096));
+    short const*& occupy = type->*Member_Of(Building_Occupy_Member());
+    short const*& overlap = type->*Member_Of(Building_Overlap_Member());
+    Replace_Field(occupy, Stable_Short_List(occupy));
+    Replace_Field(overlap, Stable_Short_List(overlap));
+}
+
+static void Hide_Layout_State(InfantryTypeClass* type)
+{
+    Replace_Field(type->DoControls, Stable_Do_Controls(type->DoControls));
+    Replace_Field(type->DoControlsVirtual, Stable_Do_Controls(type->DoControlsVirtual));
+    Replace_Field(type->OverrideRemap, Stable_Byte_Table(type->OverrideRemap));
+}
+
 template <class T> static void Add_Objects(char const* name, TFixedIHeapClass<T>& heap)
 {
     int count = heap.Count();
@@ -242,6 +411,8 @@ template <class T> static void Add_Objects(char const* name, TFixedIHeapClass<T>
         static char copy[sizeof(T)];
         memcpy(copy, (void const*)ptr, sizeof(T));
         Hide_Drawing_State((T*)copy);
+        Hide_Layout_State((T*)copy);
+        Hide_Vtable((T*)copy);
         Add_Block(name, heap.ID(ptr), copy, sizeof(T));
     }
     End_Section(name);
@@ -253,6 +424,8 @@ template <class T> static void Add_Types(char const* name, TFixedIHeapClass<T>& 
         static char copy[sizeof(T)];
         memcpy(copy, (void const*)heap.Ptr(index), sizeof(T));
         Hide_Drawing_State((T*)copy);
+        Hide_Layout_State((T*)copy);
+        Hide_Vtable((T*)copy);
         Add_Block(name, index, copy, sizeof(T));
     }
     End_Section(name);
@@ -398,7 +571,11 @@ static void Write_State(void)
     Add_Block("MapSize", 3, &Map.MapCellHeight, sizeof(Map.MapCellHeight));
     Add_Block("TotalValue", 0, &Map.TotalValue, sizeof(Map.TotalValue));
     End_Section("Globals");
-    Add_Block("Map", 0, &Map, sizeof(Map));
+    static char mapcopy[sizeof(MapClass)];
+    memcpy(mapcopy, (void const*)&Map, sizeof(mapcopy));
+    Hide_Vtable((MapClass*)mapcopy);
+    Hide_Vtable(&(((MapClass*)mapcopy)->*Member_Of(Map_Array_Member())));
+    Add_Block("Map", 0, mapcopy, sizeof(mapcopy));
     End_Section("Map");
 
     /*
@@ -420,10 +597,16 @@ static void Write_State(void)
     Add_Block("CrateData", 0, CrateData, sizeof(CrateData[0]) * CRATE_COUNT);
     Add_Block("Ground", 0, Ground, sizeof(GroundType) * LAND_COUNT);
     for (int weapon = 0; weapon < WEAPON_COUNT; weapon++) {
-        Add_Block("Weapon", weapon, WeaponTypeClass::As_Pointer((WeaponType)weapon), sizeof(WeaponTypeClass));
+        static char copy[sizeof(WeaponTypeClass)];
+        memcpy(copy, (void const*)WeaponTypeClass::As_Pointer((WeaponType)weapon), sizeof(copy));
+        Hide_Layout_State((WeaponTypeClass*)copy);
+        Add_Block("Weapon", weapon, copy, sizeof(copy));
     }
     for (int warhead = 0; warhead < WARHEAD_COUNT; warhead++) {
-        Add_Block("Warhead", warhead, WarheadTypeClass::As_Pointer((WarheadType)warhead), sizeof(WarheadTypeClass));
+        static char copy[sizeof(WarheadTypeClass)];
+        memcpy(copy, (void const*)WarheadTypeClass::As_Pointer((WarheadType)warhead), sizeof(copy));
+        Hide_Layout_State((WarheadTypeClass*)copy);
+        Add_Block("Warhead", warhead, copy, sizeof(copy));
     }
     End_Section("Rules");
     Add_Types("HouseType", HouseTypes);

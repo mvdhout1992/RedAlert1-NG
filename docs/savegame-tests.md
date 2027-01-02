@@ -25,6 +25,15 @@ python tests/savegame/run.py --exe build/test-game/Debug/vanillara.exe --data <f
 Each script has `--help`. The test gives orders to random units, so that a mission without a player still has
 battles and production.
 
+## Reference hashes
+
+`tests/savegame/reference.py` compares the reference games with the stored hashes in `tests/savegame/golden`.
+The state hash is independent of the link layout: pointers to code or data in the executable, such as
+vtables, strings, lists and tables, are replaced by a hash of their contents before hashing the state.
+
+When the way the state is hashed changes on purpose, regenerate the stored hashes with `--generate`, after
+checking that the simulation checksums (`sync.*`) and the other unaffected sections did not change.
+
 ## When you add something to the game state
 
 - **Saved games:** objects are saved as raw memory. Give a new member of a saved class that has a constructor
