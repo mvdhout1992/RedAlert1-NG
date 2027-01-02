@@ -56,6 +56,7 @@
 
 #include "function.h"
 #include "spawner.h"
+#include "typetable.h"
 #include "settings.h"
 #include "language.h"
 #include "msgbox.h"
@@ -74,6 +75,8 @@
 #include "common/vqaconfig.h"
 #include "common/winasm.h"
 #include "intro.h"
+
+static bool IsDumpingTypes = false; // Only write the types and the rules to a file?
 
 RemapControlType SidebarScheme;
 
@@ -411,6 +414,10 @@ bool Init_Game(int, char*[])
         NameIDOverride[index] = 0;
     }
 #endif // FIXIT_NAME_OVERRIDE
+
+    if (IsDumpingTypes) {
+        Emergency_Exit(Write_Type_Table(TYPE_TABLE_FILE_NAME) ? EXIT_SUCCESS : EXIT_FAILURE);
+    }
 
     return (true);
 }
@@ -1504,6 +1511,14 @@ bool Parse_Command_Line(int argc, char* argv[])
         */
         if (stricmp(string, "-NOINTRO") == 0) {
             Settings.Startup.NoIntro = true;
+            continue;
+        }
+
+        /*
+        **	Write all types and rules to a file, and exit
+        */
+        if (stricmp(string, "-DUMPTYPES") == 0) {
+            IsDumpingTypes = true;
             continue;
         }
 

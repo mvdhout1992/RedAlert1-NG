@@ -46,6 +46,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "typetable.h"
 #include "replay.h"
 #include "factory.h"
 #include "xpipe.h"
@@ -1082,7 +1083,7 @@ bool Load_Game(const char* file_name)
                            sizeof(Session.Options.ScenarioDescription));
                     memcpy(Session.ScenarioFileName, Scen.ScenarioName, sizeof(Session.ScenarioFileName));
                     Session.ScenarioFileLength = scenario_file.Size();
-                    memcpy(Session.ScenarioDigest, Session.Scenarios[s]->Get_Digest(), sizeof(Session.ScenarioDigest));
+                    File_Fingerprint(Session.Scenarios[s]->Get_Filename(), Session.ScenarioDigest);
                     Session.ScenarioIsOfficial = Session.Scenarios[s]->Get_Official();
                     Scen.Scenario = s;
                     Session.Options.ScenarioIndex = s;
