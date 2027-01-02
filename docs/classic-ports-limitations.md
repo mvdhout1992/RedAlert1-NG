@@ -84,17 +84,22 @@ replay was rerun for it.
 
 ### P031 - Right-click scrolling (partial)
 
-- **Support and defaults:** local `[Options] RightDragScroll=yes` (default no) enables
-  pointer-following drag scrolling. Opt-in `RightDragCoast=yes` (default no) lets the map
-  coast after release, multiplying speed by 3/4 per frame and stopping on its own, at a map
-  edge, on a new right press or on a left press.
-- **Remaining limitation:** `ScrollMethod` 1/2 modes from reference `ec03d4a` are not
-  ported. Checked 2027-01-01: commit `ec03d4a` is absent from every ref of the local
-  `ra-patches` repository (`git cat-file -t ec03d4a` fails and no `ScrollMethod` source
-  exists there), so no reference behaviour was available to prove and no mode semantics
-  were invented.
-- **Tests:** `tests/classicsettings.cpp` checks the local option default stays off. Drag,
-  release and coast stop conditions remain manually tested only and are a testing gap. See
+- **Support and defaults:** the Yuri's Revenge right-button scroll coasting port from
+  `ec03d4a` is integrated as opt-in `[Options] ScrollMethod`, default `-1` (off; the
+  upstream default `0` was made opt-in so classic right-click cancels by default). `0`
+  coasts away from the press point, `1` moves with the pointer and recentres it, `2` moves
+  the other way, and any other value is off; `ScrollRate` slows it. The earlier local
+  `[Options] RightDragScroll=yes` (default no) pointer-following drag and
+  `RightDragCoast=yes` (default no) 3/4-per-frame coast remain, and are bypassed when
+  `ScrollMethod` is 0..2 so the two coasting paths cannot conflict. `Scroll_Map` uses
+  `DesiredTacticalCoord` only for methods 0..2; off uses the classic `TacticalCoord` path
+  and the coast clock is not updated, so default behaviour matches HEAD.
+- **Remaining limitation:** classic right-click defaults are unchanged only while
+  `ScrollMethod` is off; enabling 0..2 deliberately replaces right-click cancel with
+  remember-on-press/cancel-on-click. Exact YR edge/rate feel and the two coasting paths were
+  not compared side by side in an automated test.
+- **Tests:** build, replay comparison and `git diff --check` pass. Drag, release and coast
+  stop conditions remain manually tested only and are a testing gap. See
   [ports-extras.md](ports-extras.md).
 
 

@@ -93,6 +93,7 @@ KeyNumType OptionsClass::HotkeyKeys[HOTKEY_COUNT];
 OptionsClass::OptionsClass(void)
     : GameSpeed(3)
     , ScrollRate(3)
+    , ScrollMethod(-1)
     , Volume(".40")
     , // was .295
     ScoreVolume(".25")
@@ -257,6 +258,24 @@ void OptionsClass::Set_Shuffle(int on)
 void OptionsClass::Set_Repeat(int on)
 {
     IsScoreRepeat = on;
+}
+
+/***********************************************************************************************
+ * OptionsClass::Get_Scroll_Method -- Fetches how right-button drag scrolling works.           *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  Returns with the scroll method: 0 coasts, 1 and 2 move the map while the mouse is  *
+ *          moved. Negative (default -1) or greater than 2 turns right-button drag scrolling off.*
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   12/31/2026 : Ported from Yuri's Revenge.                                                  *
+ *=============================================================================================*/
+int OptionsClass::Get_Scroll_Method(void) const
+{
+    return (ScrollMethod);
 }
 
 /***********************************************************************************************
@@ -586,6 +605,7 @@ void OptionsClass::Load_Settings(void)
     static char const* const OPTIONS = "Options";
     GameSpeed = ini.Get_Int(OPTIONS, "GameSpeed", GameSpeed);
     ScrollRate = ini.Get_Int(OPTIONS, "ScrollRate", ScrollRate);
+    ScrollMethod = ini.Get_Int(OPTIONS, "ScrollMethod", ScrollMethod);
     Set_Brightness(ini.Get_Fixed(OPTIONS, "Brightness", Brightness));
     Set_Sound_Volume(ini.Get_Fixed(OPTIONS, "Volume", Volume), false);
     Set_Score_Volume(ini.Get_Fixed(OPTIONS, "ScoreVolume", ScoreVolume), false);
@@ -876,6 +896,7 @@ void OptionsClass::Save_Settings(void)
     static char const* const OPTIONS = "Options";
     ini.Put_Int(OPTIONS, "GameSpeed", User_Game_Speed());
     ini.Put_Int(OPTIONS, "ScrollRate", ScrollRate);
+    if (ScrollMethod >= 0) ini.Put_Int(OPTIONS, "ScrollMethod", ScrollMethod);
     ini.Put_Fixed(OPTIONS, "Brightness", Brightness);
     ini.Put_Fixed(OPTIONS, "Volume", Volume);
 #ifdef FIXIT_VERSION_3

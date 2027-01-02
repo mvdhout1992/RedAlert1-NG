@@ -14,7 +14,7 @@ changes were checked by reading the code, by focused source checks and by `git d
 | --- | --- | --- |
 | P019 | Oil Pump income and capture bonus | Implemented, optional, default off |
 | P027 | Autosave | Implemented (autosave part); opt-in memory-first saving for autosaves |
-| P031 | Right-button drag scrolling | Implemented as drag-to-scroll and opt-in coasting, default off; `ScrollMethod` modes not done |
+| P031 | Right-button drag scrolling | Partial: default classic right click unchanged; opt-in `ScrollMethod` 0/1/2 coasting and local drag/coast options |
 | P035 | Income from buildings (`ProvidesCredits`) | Implemented, optional per building type, default off |
 | P050 | Long settings lines (up to 1,024 characters) | Implemented |
 | P079 | `Custom1` to `Custom4` theaters | Implemented |
@@ -136,6 +136,15 @@ records the press point on `RIGHTPRESS`, and `DisplayClass::AI` does the per-fra
 while `Keyboard->Down(KN_RMOUSE)` and the cancel on release. All drag state is file-static
 in `redalert/display.cpp` (no new `DisplayClass` data members, vtable unchanged) and is
 reset in `DisplayClass::Init_Theater` when a scenario starts.
+
+The Yuri's Revenge `ScrollMethod` port from `ec03d4a` is another opt-in local option,
+default `-1` (off) to keep classic right click unchanged. With `ScrollMethod=0`, a right
+drag coasts the view away from the press point while held; `1` and `2` drag the view with
+or against the pointer. `ScrollRate` scales all methods. Methods 0..2 replace right-click
+cancel with remember-on-press/cancel-on-plain-click and bypass `RightDragScroll` and
+`RightDragCoast` so the two coasting paths never conflict. `DisplayClass::Scroll_Map` only
+uses `DesiredTacticalCoord` instead of `TacticalCoord` when `ScrollMethod` is 0..2; with
+the default off it runs the classic path unchanged.
 
 Coasting is a second local option, off by default, in the same section:
 

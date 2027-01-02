@@ -957,6 +957,21 @@ void Set_Video_Cursor_Clip(bool clipped)
     clipped;
 }
 
+/*
+** Puts the game mouse at a position, for the scroll methods that put the pointer back on the
+** point where the right button went down.
+*/
+void Set_Video_Mouse(int x, int y)
+{
+    if (MainWindow) {
+        POINT pt;
+        pt.x = x;
+        pt.y = y;
+        ClientToScreen(MainWindow, &pt);
+        SetCursorPos(pt.x, pt.y);
+    }
+}
+
 /***********************************************************************************************
  * SMC::SurfaceMonitorClass -- constructor for surface monitor class                           *
  *                                                                                             *

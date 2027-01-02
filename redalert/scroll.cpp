@@ -61,7 +61,71 @@ ScrollClass::ScrollClass(void)
 {
     Counter = SCROLL_DELAY;
     Inertia = 0;
+    IsScrollCoastTracking = false;
+    IsCoastScrollAllowed = false;
+    IsDragOperation = false;
+    RightPressX = 0;
+    RightPressY = 0;
 }
+
+/***********************************************************************************************
+ * ScrollClass::Init_Clear -- Resets the scroll state for a new scenario.                      *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   12/31/2026 : Added for right-button scroll coasting.                                      *
+ *=============================================================================================*/
+void ScrollClass::Init_Clear(void)
+{
+    HelpClass::Init_Clear();
+    IsScrollCoastTracking = false;
+    IsCoastScrollAllowed = false;
+    IsDragOperation = false;
+    RightPressX = 0;
+    RightPressY = 0;
+}
+
+/***********************************************************************************************
+ * ScrollClass::Start_Scroll_Coast -- Remembers where the right mouse button went down.        *
+ *                                                                                             *
+ *    Called for a right button press on the tactical map. The press is held as a possible    *
+ *    drag until ScrollClass::AI sees the button come back up. If it was dragged, the map has *
+ *    scrolled and the click does nothing. Otherwise it is handled as the usual right click.   *
+ *                                                                                             *
+ * INPUT:   x,y   -- Screen pixel position of the press.                                       *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   12/31/2026 : Ported from Yuri's Revenge's ScrollClass::Mouse_Right_Press.                 *
+ *=============================================================================================*/
+void ScrollClass::Start_Scroll_Coast(int x, int y)
+{
+    RightPressX = x;
+    RightPressY = y;
+    IsScrollCoastTracking = true;
+    IsDragOperation = false;
+    IsCoastScrollAllowed = false;
+}
+
+/* Steps from the scroll tables are paced off the clock, as in OpenTS, rather than off the
+** number of input polls, so that scrolling does not grow faster on fast computers.
+*/
+#define SCROLL_STEPS_PER_SECOND TIMER_SECOND
+#define MAX_SCROLL_STEPS_PER_POLL 1.0
+
+static unsigned int LastScrollPollTick = 0;
+static bool HasScrollPollTick = false;
+static double ScrollStepsFraction = 0.0;
+static double CoastRemainderX = 0.0;
+static double CoastRemainderY = 0.0;
 
 /***********************************************************************************************
  * ScrollClass::AI -- Handles scroll AI processing.                                            *
@@ -113,9 +177,53 @@ void ScrollClass::AI(KeyNumType& input, int x, int y)
     int rate;
 
     /*
+    **	How many of the sixty scroll steps per second have passed since the last input poll.
+    **	Coasting in method 0 keeps moving while the button is held, so it is paced off the
+    **	clock below. A poll that covers more time, such as a slow frame while zooming, still
+    **	moves at most one step so the map does not jump.
+    */
+    ScrollStepsFraction = 0.0;
+    int const coast_method = Options.Get_Scroll_Method();
+    if (coast_method >= 0 && coast_method <= 2) {
+        unsigned int now = TickCount;
+        if (HasScrollPollTick) {
+            ScrollStepsFraction = (double)(now - LastScrollPollTick);
+            if (ScrollStepsFraction > MAX_SCROLL_STEPS_PER_POLL) {
+                ScrollStepsFraction = MAX_SCROLL_STEPS_PER_POLL;
+            }
+        }
+        LastScrollPollTick = now;
+        HasScrollPollTick = true;
+    }
+
+    /*
+    **	Right mouse button scrolling from Yuri's Revenge. While the button is held down,
+    **	Scroll_Coast moves the map away from the press point. Once the button is released,
+    **	a drag only puts the cursor back; a plain click cancels as a right click always did.
+    */
+    bool coasting = false;
+    if (IsScrollCoastTracking) {
+        if (Keyboard->Down(KN_RMOUSE)) {
+            Scroll_Coast(x, y);
+            coasting = IsDragOperation;
+        } else {
+            bool was_drag = IsDragOperation;
+            coasting = was_drag;
+            IsScrollCoastTracking = false;
+            IsDragOperation = false;
+            IsCoastScrollAllowed = false;
+            if (was_drag) {
+                Set_Default_Mouse(MOUSE_NORMAL, Map.IsSmall);
+            } else {
+                Mouse_Right_Press();
+            }
+        }
+    }
+
+    /*
 	**	If rubber band mode is in progress, then don't allow scrolling of the tactical map.
 	*/
-    if (!IsRubberBand /*&& !IsTentative*/) {
+    if (!IsRubberBand && !coasting /*&& !IsTentative*/) {
 
         /*
 		**	Special check to not scroll within the special no-scroll regions.
@@ -258,6 +366,236 @@ void ScrollClass::AI(KeyNumType& input, int x, int y)
     }
 #endif
     HelpClass::AI(input, x, y);
+}
+
+/***********************************************************************************************
+ * ScrollClass::Scroll_Coast -- Scrolls the map while the right mouse button is dragged.       *
+ *                                                                                             *
+ *    This is the scroll coasting of Yuri's Revenge. A right button press on the tactical map  *
+ *    is remembered by Start_Scroll_Coast(). Once the pointer has moved far enough from that   *
+ *    point to count as a drag, the map moves as follows, until the button is released:        *
+ *                                                                                             *
+ *      method 0 (the default): the map keeps moving away from the press point, faster the     *
+ *                further the pointer is from it. This is the "Scroll Coasting" checkbox.      *
+ *      method 1: the map moves only when the pointer moves, by twelve times the movement,     *
+ *                and the pointer is put back on the press point.                             *
+ *      method 2: the same as 1, but the map moves the other way, as if the ground were        *
+ *                dragged along with the pointer.                                             *
+ *                                                                                             *
+ *    ScrollRate slows every method down. Pressing near the edge of the screen and dragging    *
+ *    outward moves faster. The cursor shows directions in which the map cannot move.          *
+ *                                                                                             *
+ * INPUT:   x,y   -- Current mouse position in screen pixels.                                  *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   12/31/2026 : Ported from Yuri's Revenge's ScrollClass::Scroll_Coast.                      *
+ *=============================================================================================*/
+void ScrollClass::Scroll_Coast(int x, int y)
+{
+    if (!GameActive) {
+        return;
+    }
+
+    int const method = Options.Get_Scroll_Method();
+    if (method < 0 || method > 2) {
+        return;
+    }
+
+    /*
+    **	The right press only becomes a drag after the mouse has moved a little, so that an
+    **	ordinary right click still cancels. Yuri's Revenge uses twice the system drag size,
+    **	which is eight pixels with the default settings.
+    */
+    if (!IsDragOperation) {
+        if (abs(x - RightPressX) > 8 || abs(y - RightPressY) > 8) {
+            IsDragOperation = true;
+        }
+    }
+
+    if (!IsDragOperation) {
+        return;
+    }
+
+    if (!IsCoastScrollAllowed) {
+        /*
+        **	Like Yuri's Revenge, a drag does not scroll while a rubber band selection is in
+        **	progress. The drag is dropped instead, so that the selection can finish.
+        */
+        if (IsRubberBand) {
+            Set_Default_Mouse(MOUSE_NORMAL, Map.IsSmall);
+            IsDragOperation = false;
+            return;
+        }
+        IsCoastScrollAllowed = true;
+        CoastRemainderX = 0.0;
+        CoastRemainderY = 0.0;
+    }
+
+    int posx = x - RightPressX;
+    int posy = y - RightPressY;
+
+    /*
+    **	The edge checks below work in the tactical map, which starts at TacPixelX and TacPixelY
+    **	and does not reach under the sidebar or the tabs.
+    */
+    int width = TacScreenWidth;
+    int height = TacScreenHeight;
+    int pressx = RightPressX - TacPixelX;
+    int pressy = RightPressY - TacPixelY;
+
+    /*
+    **	These are the edge checks from Yuri's Revenge's Scroll_Coast. Starting the drag at
+    **	the edge of the screen and pulling outward counts more, so that a small drag there
+    **	gets the view moving quickly.
+    */
+    if (posx == 0) {
+        if (pressx == 0) {
+            posx = -1;
+        } else if (pressx >= width - 1) {
+            posx = 1;
+        }
+    }
+    if (posy == 0) {
+        if (pressy == 0) {
+            posy = -1;
+        } else if (pressy >= height - 1) {
+            posy = 1;
+        }
+    }
+
+    if ((pressx < 10 && posx < 0) || (pressx > width - 10 && posx > 0)) {
+        if (posx < 0 && posx > -5) {
+            posx = -5;
+        }
+        if (posx > 0 && posx < 5) {
+            posx = 5;
+        }
+        posx *= 4;
+    }
+    if ((pressy < 10 && posy < 0) || (pressy > height - 10 && posy > 0)) {
+        if (posy < 0 && posy > -5) {
+            posy = -5;
+        }
+        if (posy > 0 && posy < 5) {
+            posy = 5;
+        }
+        posy *= 4;
+    }
+
+    int distx = 0;
+    int disty = 0;
+    int rate = Options.ScrollRate + 1;
+    if (rate < 1) {
+        rate = 1;
+    }
+
+    switch (method) {
+    case 0: {
+        /*
+        **	The pointer offset stays until the hand moves. The step is paced off the clock,
+        **	so that the coast has the same speed at any frame rate.
+        */
+        int stepx = abs((int)((double)posx * (1.0 / (double)rate)));
+        int stepy = abs((int)((double)posy * (1.0 / (double)rate)));
+        double scaledx = stepx * ScrollStepsFraction + CoastRemainderX;
+        double scaledy = stepy * ScrollStepsFraction + CoastRemainderY;
+        distx = (int)scaledx;
+        disty = (int)scaledy;
+        CoastRemainderX = scaledx - distx;
+        CoastRemainderY = scaledy - disty;
+        break;
+    }
+
+    case 1:
+        distx = abs((int)((double)posx * (12.0 / (double)rate)));
+        disty = abs((int)((double)posy * (12.0 / (double)rate)));
+        if (distx + disty > 0) {
+            Set_Video_Mouse(RightPressX, RightPressY);
+        }
+        break;
+
+    case 2:
+        posx = -posx;
+        posy = -posy;
+        distx = abs((int)((double)posx * (12.0 / (double)rate)));
+        disty = abs((int)((double)posy * (12.0 / (double)rate)));
+        if (distx + disty > 0) {
+            Set_Video_Mouse(RightPressX, RightPressY);
+        }
+        break;
+    }
+
+    /*
+    **	Find which directions cannot be scrolled, so the cursor can show them.
+    */
+    int index = 0;
+    for (int direction = FACING_FIRST; direction < FACING_COUNT; direction += 2) {
+        int dist = 1;
+        DirType facing = Facing_Dir((FacingType)direction);
+        if (!Scroll_Map(facing, dist, false)) {
+            index |= 1 << (direction / 2);
+        }
+    }
+
+    /*
+    **	The distances above are in screen pixels. Scroll_Map works in leptons, and when the
+    **	map is zoomed the same screen distance is fewer view pixels. The conversion is done
+    **	in a wider type and clipped, since a long drag while zoomed far out can otherwise
+    **	overflow the short lepton distance that Scroll_Map is given.
+    */
+    long long lepton_x = ((long long)distx * ICON_LEPTON_W + (ICON_PIXEL_W / 2)) / ICON_PIXEL_W;
+    long long lepton_y = ((long long)disty * ICON_LEPTON_H + (ICON_PIXEL_H / 2)) / ICON_PIXEL_H;
+    if (lepton_x > 0x7FFF) {
+        lepton_x = 0x7FFF;
+    }
+    if (lepton_y > 0x7FFF) {
+        lepton_y = 0x7FFF;
+    }
+    int distance_x = Bound(Screen_To_View((int)lepton_x), 0, 0x7FFF);
+    int distance_y = Bound(Screen_To_View((int)lepton_y), 0, 0x7FFF);
+
+    if (posx > 0) {
+        int distance = distance_x;
+        Scroll_Map(DIR_E, distance, true);
+    } else if (posx < 0) {
+        int distance = distance_x;
+        Scroll_Map(DIR_W, distance, true);
+    }
+    if (posy > 0) {
+        int distance = distance_y;
+        Scroll_Map(DIR_S, distance, true);
+    } else if (posy < 0) {
+        int distance = distance_y;
+        Scroll_Map(DIR_N, distance, true);
+    }
+    /*
+    **	Yuri's Revenge has special coasting cursors. Red Alert's mouse shapes only have the
+    **	ordinary and blocked direction arrows, so use the blocked ones where it applies.
+    */
+    static MouseType _mouse[FACING_COUNT * 2] = {
+        MOUSE_NORMAL,
+        MOUSE_NO_N,
+        MOUSE_NO_E,
+        MOUSE_NO_NE,
+        MOUSE_NO_S,
+        MOUSE_NORMAL,
+        MOUSE_NO_SE,
+        MOUSE_NORMAL,
+        MOUSE_NO_W,
+        MOUSE_NO_NW,
+        MOUSE_NORMAL,
+        MOUSE_NORMAL,
+        MOUSE_NO_SW,
+        MOUSE_NORMAL,
+        MOUSE_NORMAL,
+        MOUSE_NORMAL,
+    };
+
+    Set_Default_Mouse(_mouse[index], true);
 }
 
 /***********************************************************************************************

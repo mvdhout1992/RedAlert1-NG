@@ -57,22 +57,44 @@ class ScrollClass : public HelpClass
     */
     int Inertia;
 
+    /*
+    ** Right mouse button drag scrolling, or "scroll coasting", from Yuri's Revenge.
+    ** While IsScrollCoastTracking is set, a right press started on the tactical map and
+    ** Scroll_Coast measures every move against the point where the button went down.
+    */
+    bool IsScrollCoastTracking;
+    bool IsCoastScrollAllowed;
+    bool IsDragOperation;
+    int RightPressX;
+    int RightPressY;
+
 public:
     ScrollClass(void);
     ScrollClass(NoInitClass const& x)
-        : HelpClass(x){};
+        : HelpClass(x)
+        , IsScrollCoastTracking(false)
+        , IsCoastScrollAllowed(false)
+        , IsDragOperation(false)
+        , RightPressX(0)
+        , RightPressY(0){};
     virtual ~ScrollClass()
     {
     }
 
     bool Set_Autoscroll(int control);
 
+    void Start_Scroll_Coast(int x, int y);
+
     virtual void AI(KeyNumType& input, int x, int y);
+    virtual void Init_Clear(void);
     virtual void Init_IO(void)
     {
         Counter = 0;
         HelpClass::Init_IO();
     };
+
+private:
+    void Scroll_Coast(int x, int y);
 };
 
 #endif

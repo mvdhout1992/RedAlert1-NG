@@ -539,6 +539,26 @@ void Get_Video_Mouse(int& x, int& y)
     }
 }
 
+/*
+** Puts the game mouse at a position, for the scroll methods that put the pointer back on the
+** point where the right button went down.
+*/
+void Set_Video_Mouse(int x, int y)
+{
+    if (!window) {
+        return;
+    }
+
+    x = std::max(0, std::min(x, hwcursor.GameW - 1));
+    y = std::max(0, std::min(y, hwcursor.GameH - 1));
+    hwcursor.X = (float)x;
+    hwcursor.Y = (float)y;
+
+    if (!(Keyboard->Is_Gamepad_Active() || (Settings.Mouse.RawInput && (hwcursor.Clip || !Settings.Video.Windowed)))) {
+        SDL_WarpMouseInWindow(window, x * hwcursor.ScaleX, y * hwcursor.ScaleY);
+    }
+}
+
 /***********************************************************************************************
  * Reset_Video_Mode -- Resets video mode and deletes Direct Draw Object                        *
  *                                                                                             *

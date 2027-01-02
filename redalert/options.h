@@ -54,6 +54,7 @@ public:
     void Fixup_Palette(void) const;
     void Set_Shuffle(int on);
     void Set_Repeat(int on);
+    int Get_Scroll_Method(void) const;
     void Set_Score_Volume(fixed volume, bool feedback);
     void Set_Sound_Volume(fixed volume, bool feedback);
     void Set_Brightness(fixed brightness);
@@ -83,6 +84,7 @@ public:
     unsigned int GameSpeed;
 
     int ScrollRate;    // Distance to scroll.
+    int ScrollMethod;  // Opt-in YR right-button drag scrolling: -1 off (default), 0 coasts, 1 and 2 move while dragging.
     fixed Volume;      // Volume for sound effects.
     fixed ScoreVolume; // Volume for scores.
 #ifdef FIXIT_VERSION_3

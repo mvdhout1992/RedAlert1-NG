@@ -1206,7 +1206,8 @@ void DisplayClass::AI(KeyNumType& input, int x, int y)
     **	Coasting after a right-button drag. A mouse press stops it, and the map edge stops
     **	it inside Right_Drag_Coast.
     */
-    if (Options.RightDragScroll && Options.RightDragCoast && !RightDragActive) {
+    int const drag_scroll_method = Options.Get_Scroll_Method();
+    if (Options.RightDragScroll && (drag_scroll_method < 0 || drag_scroll_method > 2) && Options.RightDragCoast && !RightDragActive) {
         if (Keyboard->Down(KN_RMOUSE) || Keyboard->Down(KN_LMOUSE)) {
             RightDragCoastVX = 0;
             RightDragCoastVY = 0;
@@ -1380,25 +1381,32 @@ bool DisplayClass::Scroll_Map(DirType facing, int& distance, bool really)
         return (false);
     FacingType crude = Dir_Facing(facing);
 
-    if (Coord_X(TacticalCoord) == Cell_To_Lepton(MapCellX) && crude != FACING_W) {
+    /*
+    **	ScrollMethod 0..2 scrolls from the desired position so several scrolls in one frame
+    **	add up. Otherwise use the classic displayed position, exactly as before.
+    */
+    int const scroll_method = Options.Get_Scroll_Method();
+    COORDINATE const scroll_base = (scroll_method >= 0 && scroll_method <= 2) ? DesiredTacticalCoord : TacticalCoord;
+
+    if (Coord_X(scroll_base) == Cell_To_Lepton(MapCellX) && crude != FACING_W) {
         if (crude == FACING_SW)
             facing = DIR_S;
         if (crude == FACING_NW)
             facing = DIR_N;
     }
-    if (Coord_Y(TacticalCoord) == Cell_To_Lepton(MapCellY) && crude != FACING_N) {
+    if (Coord_Y(scroll_base) == Cell_To_Lepton(MapCellY) && crude != FACING_N) {
         if (crude == FACING_NW)
             facing = DIR_W;
         if (crude == FACING_NE)
             facing = DIR_E;
     }
-    if (Coord_X(TacticalCoord) + TacLeptonWidth == Cell_To_Lepton(MapCellX + MapCellWidth) && crude != FACING_E) {
+    if (Coord_X(scroll_base) + TacLeptonWidth == Cell_To_Lepton(MapCellX + MapCellWidth) && crude != FACING_E) {
         if (crude == FACING_NE)
             facing = DIR_N;
         if (crude == FACING_SE)
             facing = DIR_S;
     }
-    if (Coord_Y(TacticalCoord) + TacLeptonHeight == Cell_To_Lepton(MapCellY + MapCellHeight) && crude != FACING_S) {
+    if (Coord_Y(scroll_base) + TacLeptonHeight == Cell_To_Lepton(MapCellY + MapCellHeight) && crude != FACING_S) {
         if (crude == FACING_SE)
             facing = DIR_E;
         if (crude == FACING_SW)
@@ -1406,9 +1414,10 @@ bool DisplayClass::Scroll_Map(DirType facing, int& distance, bool really)
     }
 
     /*
-    **	Determine the coordinate that it wants to scroll to.
+    **	Determine the coordinate that it wants to scroll to. The desired position is used as the
+    **	base rather than the displayed one, so that more than one scroll in a frame adds up.
     */
-    COORDINATE coord = Coord_Move(TacticalCoord, facing, distance);
+    COORDINATE coord = Coord_Move(scroll_base, facing, distance);
 
     /*
     **	Clip the new coordinate to the edges of the game world.
@@ -1432,13 +1441,13 @@ bool DisplayClass::Scroll_Map(DirType facing, int& distance, bool really)
     **	reflect the actual distance moved.
     */
     if (shifted) {
-        distance = Distance(TacticalCoord, coord);
+        distance = Distance(scroll_base, coord);
     }
 
     /*
     **	If the new coordinate is the same as the old, then no scrolling would occur.
     */
-    if (!distance || coord == TacticalCoord)
+    if (!distance || coord == scroll_base)
         return (false);
 
     /*
@@ -3563,11 +3572,19 @@ int DisplayClass::TacticalClass::Action(unsigned flags, KeyNumType& key)
         }
 
         /*
-        **	A right mouse button press cancels the current action or selection. With the
-        **	RightDragScroll option on, the press is remembered: holding the button and
-        **	dragging scrolls the map, and a release without a drag cancels as before.
+        **	A right mouse button press cancels the current action or selection. With the opt-in
+        **	ScrollMethod option (0..2) on, the press is remembered for Yuri's Revenge style scroll
+        **	coasting and handled on release: a drag scrolls, a plain click cancels. Otherwise the
+        **	local opt-in RightDragScroll option keeps its pointer-following drag, and with neither
+        **	on the right press cancels immediately as before.
         */
-        if (Options.RightDragScroll) {
+        int const scroll_method = Options.Get_Scroll_Method();
+        if (scroll_method >= 0 && scroll_method <= 2) {
+            if (flags & RIGHTPRESS) {
+                RightDragActive = false;
+                Map.Start_Scroll_Coast(Keyboard->MouseQX, Keyboard->MouseQY);
+            }
+        } else if (Options.RightDragScroll) {
             if (flags & RIGHTPRESS) {
                 RightDragActive = true;
                 RightDragMoved = false;
