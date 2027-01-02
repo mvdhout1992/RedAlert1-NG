@@ -46,6 +46,15 @@ int main(void)
     int value = std::atoi(std::strtok(NULL, ","));
     check(action == 46 && std::strtok(NULL, ",") == NULL, "INI four fields only");
     check(MapResize_Decode(value, true, 128, 128, r) && r.X == 10 && r.Y == 8 && r.Width == 40 && r.Height == 30, "INI decimal roundtrip");
+    check(MapResize_InRect(10, 5, 10, 5, 4, 3) && !MapResize_InRect(14, 5, 10, 5, 4, 3), "membership bounds");
+    check(MapResize_AcquireAllowed(false, 0, 0, 10, 5, 4, 3) && !MapResize_AcquireAllowed(true, 0, 0, 10, 5, 4, 3), "acquire outside rejected");
+    check(MapResize_AcquireAllowed(true, 11, 6, 10, 5, 4, 3), "off-map guard acquires inside");
+    check(!MapResize_AttackShouldDrop(true, true, false), "inside attacker keeps outside target");
+    check(!MapResize_AttackShouldDrop(true, false, true), "outside attacker re-engages inside target");
+    check(MapResize_AttackShouldDrop(true, false, false), "both outside drops to guard");
+    check(!MapResize_AttackShouldDrop(false, false, false), "inactive never drops");
+    check(MapResize_AcquireAllowed(true, 11, 6, 10, 5, 4, 3), "inside target allowed");
+    check(MapResize_CanLook(false, false) && MapResize_CanLook(true, true) && !MapResize_CanLook(true, false), "outside look blocked");
     if (failures != 0) {
         std::printf("test_mapresize: %d failures\n", failures);
         return 1;

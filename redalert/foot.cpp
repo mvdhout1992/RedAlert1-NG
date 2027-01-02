@@ -569,6 +569,15 @@ int FootClass::Mission_Capture(void)
 int FootClass::Mission_Attack(void)
 {
     assert(IsActive);
+    if (Target_Legal(TarCom) && MapResize_Active) {
+        COORDINATE tc = As_Coord(TarCom);
+        bool targetInside = (tc != 0 && Map.Playable_Contains(tc));
+        if (MapResize_AttackShouldDrop(true, Map.Playable_Contains(Coord), targetInside)) {
+            Assign_Target(TARGET_NONE);
+            Assign_Mission(MISSION_GUARD);
+            return (1);
+        }
+    }
     if (Target_Legal(TarCom)) {
         Approach_Target();
     } else {

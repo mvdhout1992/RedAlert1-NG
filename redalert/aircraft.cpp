@@ -4566,6 +4566,10 @@ void AircraftClass::Look(bool incremental)
     assert(IsActive);
     assert(!IsInLimbo);
 
+    if (!MapResize_CanLook(MapResize_Active, Map.Playable_Contains(Coord))) {
+        return;
+    }
+
     int sight_range = Techno_Type_Class()->SightRange;
     if (Height == 0) {
         sight_range = 1;

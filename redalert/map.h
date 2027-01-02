@@ -37,6 +37,7 @@
 
 #include "gscreen.h"
 #include "crate.h"
+#include "mapresize.h"
 
 class MapClass : public GScreenClass
 {
@@ -76,6 +77,8 @@ public:
     int Cell_Region(CELL cell);
     int Cell_Threat(CELL cell, HousesType house);
     bool In_Radar(CELL cell) const;
+    bool Playable_Contains(COORDINATE coord) const;
+    bool Playable_Contains_Cell(CELL cell) const;
     void Sight_From(CELL cell, int sightrange, HouseClass* house, bool incremental = false);
     void Jam_From(CELL cell, int jamrange, HouseClass* house);
     void Shroud_From(CELL cell, int sightrange, HouseClass* house);

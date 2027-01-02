@@ -50,4 +50,31 @@ inline bool MapResize_Decode(int value, bool enabled, int physicalWidth, int phy
     return true;
 }
 
+inline bool MapResize_InRect(int x, int y, int rx, int ry, int rw, int rh)
+{
+    return x >= rx && y >= ry && x < rx + rw && y < ry + rh;
+}
+inline bool MapResize_CanLook(bool active, bool inside)
+{
+    return !active || inside;
+}
+inline bool MapResize_AcquireAllowed(bool active, int tx, int ty, int rx, int ry, int rw, int rh)
+{
+    return !active || MapResize_InRect(tx, ty, rx, ry, rw, rh);
+}
+inline bool MapResize_AttackShouldDrop(bool active, bool attackerInside, bool targetInside)
+{
+    return active && !attackerInside && !targetInside;
+}
+
+/*
+** Runtime-only map resize state. It is intentionally external to MapClass and
+** FootClass so raw save layouts do not change; MapClass::Init_Clear resets it.
+*/
+class TechnoClass;
+extern bool MapResize_Active;
+extern void MapResize_Reset(void);
+extern void MapResize_NotifyResize(void);
+extern void MapResize_ForgetObject(const TechnoClass* obj);
+extern bool MapResize_UpdateObject(const TechnoClass* obj, bool inside, bool& entering, bool& leaving);
 #endif

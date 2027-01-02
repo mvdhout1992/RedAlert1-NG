@@ -954,6 +954,7 @@ bool TActionClass::operator()(HousesType house, ObjectClass* object, int id, CEL
             MapResizeRect rect;
             if (MapResize_Decode(Data.Value, Rule.MapPorts.ResizePlayableMap, MAP_CELL_W, MAP_CELL_H, rect)) {
                 Map.Set_Map_Dimensions(rect.X, rect.Y, rect.Width, rect.Height);
+                MapResize_NotifyResize();
                 for (int y = rect.Y; y < rect.Y + rect.Height; y++) {
                     for (int x = rect.X; x < rect.X + rect.Width; x++) {
                         Map[XY_Cell(x, y)].Recalc_Attributes();

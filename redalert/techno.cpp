@@ -1614,6 +1614,11 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
         return (false);
     }
 
+    if (MapResize_Active && !Map.Playable_Contains(object->Coord)) {
+        BEnd(BENCH_EVAL_OBJECT);
+        return (false);
+    }
+
     /*
     **	If the object is cloaked, then it isn't a legal target.
     */
@@ -2566,6 +2571,17 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
      *=============================================================================================*/
     void TechnoClass::AI(void)
     {
+    if (MapResize_Active && IsActive && !IsInLimbo) {
+        bool inside = Map.Playable_Contains(Coord);
+        bool entering = false;
+        bool leaving = false;
+        if (MapResize_UpdateObject(this, inside, entering, leaving)) {
+            (void)leaving;
+            if (entering) {
+                Look(false);
+            }
+        }
+    }
         assert(IsActive);
 
         /*
@@ -6720,6 +6736,10 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
     {
         assert(IsActive);
         assert(!IsInLimbo);
+
+        if (!MapResize_CanLook(MapResize_Active, Map.Playable_Contains(Coord))) {
+            return;
+        }
 
         int sight_range = Techno_Type_Class()->SightRange;
 

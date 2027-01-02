@@ -60,6 +60,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include <map>
 #include "lcwpipe.h"
 #include "lcwstraw.h"
 #include "common/endianness.h"
@@ -427,8 +428,66 @@ void MapClass::One_Time(void)
  * HISTORY:                                                                                    *
  *   03/17/1995 BRR : Created.                                                                 *
  *=============================================================================================*/
+bool MapResize_Active = false;
+namespace {
+struct MapResizeObjectState { bool Outside; };
+typedef std::map<const TechnoClass*, MapResizeObjectState> MapResizeStateMap;
+MapResizeStateMap& ResizeObjectStates(void)
+{
+    static MapResizeStateMap* states = new MapResizeStateMap();
+    return *states;
+}
+}
+
+void MapResize_Reset(void)
+{
+    MapResize_Active = false;
+    ResizeObjectStates().clear();
+}
+
+void MapResize_NotifyResize(void)
+{
+    MapResize_Active = true;
+}
+
+void MapResize_ForgetObject(const TechnoClass* obj)
+{
+    ResizeObjectStates().erase(obj);
+}
+
+bool MapResize_UpdateObject(const TechnoClass* obj, bool inside, bool& entering, bool& leaving)
+{
+    entering = false;
+    leaving = false;
+    MapResizeStateMap::iterator it = ResizeObjectStates().find(obj);
+    if (it == ResizeObjectStates().end()) {
+        MapResizeObjectState st = { !inside };
+        ResizeObjectStates().insert(std::make_pair(obj, st));
+        return false;
+    }
+    if (it->second.Outside != !inside) {
+        it->second.Outside = !inside;
+        entering = inside;
+        leaving = !inside;
+        return true;
+    }
+    return false;
+}
+
+bool MapClass::Playable_Contains(COORDINATE coord) const
+{
+    return !MapResize_Active || MapResize_InRect(Coord_XCell(coord), Coord_YCell(coord), MapCellX, MapCellY, MapCellWidth, MapCellHeight);
+}
+
+bool MapClass::Playable_Contains_Cell(CELL cell) const
+{
+    return !MapResize_Active || MapResize_InRect(Cell_X(cell), Cell_Y(cell), MapCellX, MapCellY, MapCellWidth, MapCellHeight);
+}
+
 void MapClass::Init_Clear(void)
 {
+    MapResize_Reset();
+
     GScreenClass::Init_Clear();
     Init_Cells();
     TiberiumScan = 0;

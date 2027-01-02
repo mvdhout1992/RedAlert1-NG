@@ -43,6 +43,7 @@
 #include "crew.h"
 #include "ftimer.h"
 #include "facing.h"
+#include "mapresize.h"
 
 class BuildingClass;
 class BulletClass;
@@ -285,6 +286,7 @@ public:
 #endif
     virtual ~TechnoClass(void)
     {
+        MapResize_ForgetObject(this);
         House = 0;
     };
 
