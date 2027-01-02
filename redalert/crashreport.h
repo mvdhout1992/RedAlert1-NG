@@ -7,7 +7,7 @@
 **
 ** Only Windows has this. On other systems the operating system deals with crashes.
 */
-#if defined(_WIN32) && !defined(REMASTER_BUILD)
+#ifdef _WIN32
 void Install_Crash_Handler(void);
 #else
 inline void Install_Crash_Handler(void)

@@ -30,7 +30,7 @@ public:
         int Handicap;      // Difficulty to play at, or -1 to keep the assigned one.
         int StartWaypoint; // Waypoint to start at, or -1 for a random one.
         bool IsSpectator;  // Only watches the game?
-        unsigned Allies;   // Bit field of the houses this one is allied with from the start.
+        HouseSetClass Allies; // Bit field of the houses this one is allied with from the start.
     };
 
     SpawnerClass();

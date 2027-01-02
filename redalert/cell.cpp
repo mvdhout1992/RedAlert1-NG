@@ -79,10 +79,6 @@
 #include "spawner.h"
 #include "vortex.h"
 
-/*
-** New sidebar for GlyphX multiplayer. ST - 8/2/2019 2:50PM
-*/
-#include "sidebarglyphx.h"
 #include "utracker.h"
 
 /***********************************************************************************************
@@ -111,7 +107,7 @@ CellClass::CellClass(void)
     , IsRadarCursor(false)
     , IsFlagged(false)
     , IsToShroud(false)
-    , Jammed(0)
+    , Jammed()
     , Trigger(NULL)
     , TType(TEMPLATE_NONE)
     , TIcon(0)
@@ -124,8 +120,8 @@ CellClass::CellClass(void)
     , OccupierPtr(0)
     , Land(LAND_CLEAR)
     , OverrideLand(LAND_NONE)
-    , IsMappedByPlayerMask(0)
-    , IsVisibleByPlayerMask(0)
+    , IsMappedByPlayerMask()
+    , IsVisibleByPlayerMask()
     , CTFFlag(NULL)
 {
     for (int zone = MZONE_FIRST; zone < MZONE_COUNT; zone++) {
@@ -630,23 +626,8 @@ void CellClass::Occupy_Down(ObjectClass* object)
     **	If being placed down on a visible square, then flag this
     **	techno object as being revealed to the player.
     */
-    // Changes for client/server multiplayer. ST - 8/2/2019 2:51PM
-    // if (IsMapped || Session.Type != GAME_NORMAL) {
-    //	object->Revealed(PlayerPtr);
-    //}
-    if (Session.Type != GAME_GLYPHX_MULTIPLAYER) {
-        if (IsMapped || Session.Type != GAME_NORMAL) {
-            object->Revealed(PlayerPtr);
-        }
-    } else {
-
-        for (int i = 0; i < Session.Players.Count(); i++) {
-            HousesType house_type = Session.Players[i]->Player.ID;
-            if (Is_Visible(house_type)) {
-                HouseClass* house = HouseClass::As_Pointer(house_type);
-                object->Revealed(house);
-            }
-        }
+    if (IsMapped || Session.Type != GAME_NORMAL) {
+        object->Revealed(PlayerPtr);
     }
 
     /*
@@ -2042,7 +2023,7 @@ bool CellClass::Goodie_Check(FootClass* object)
                 break;
 
                 //				case CRATE_HEAL_BASE:
-                //					if (object->House->BScan == 0) powerup = CRATE_UNIT;
+                //					if (object->House->Tracking().BScan == 0) powerup = CRATE_UNIT;
 
             case CRATE_MONEY:
                 break;
@@ -2051,11 +2032,6 @@ bool CellClass::Goodie_Check(FootClass* object)
             case CRATE_PARA_BOMB:
             case CRATE_SONAR:
                 if (Session.Type != GAME_NORMAL) {
-#ifdef REMASTER_BUILD
-                    if (MPSuperWeaponDisable) {
-                        powerup = CRATE_MONEY;
-                    }
-#endif
                 }
                 break;
 
@@ -2082,24 +2058,11 @@ bool CellClass::Goodie_Check(FootClass* object)
                             ucount = 0;
                             HouseClass* hptr = Houses.Ptr(i + HOUSE_MULTI1);
                             if (hptr != NULL && !hptr->IsDefeated) {
-                                int j;
-                                for (j = 0; j < UNIT_COUNT; j++) {
-                                    ucount += hptr->QuantityU(j);
-                                }
-                                for (j = 0; j < INFANTRY_COUNT; j++) {
-                                    ucount += hptr->QuantityI(j);
-                                }
-                                for (j = 0; j < AIRCRAFT_COUNT; j++) {
-                                    ucount += hptr->QuantityA(j);
-                                }
-                                for (j = 0; j < VESSEL_COUNT; j++) {
-                                    ucount += hptr->QuantityV(j);
-                                }
-                                int bcount = 0;
-                                for (j = 0; j < STRUCT_COUNT; j++) {
-                                    bcount += hptr->QuantityB(j);
-                                }
-                                ucount += bcount / 2; // weight buildings less
+                                ucount += hptr->Tracking().UQuantity.Total();
+                                ucount += hptr->Tracking().IQuantity.Total();
+                                ucount += hptr->Tracking().AQuantity.Total();
+                                ucount += hptr->Tracking().VQuantity.Total();
+                                ucount += hptr->Tracking().BQuantity.Total() / 2; // weight buildings less
                                 minunits = min(minunits, ucount);
                             }
                         }
@@ -2118,11 +2081,11 @@ bool CellClass::Goodie_Check(FootClass* object)
             **	Possibly force it to be an MCV if there is
             **	sufficient money and no buildings left.
             */
-            if (object->House->BScan == 0
+            if (!HouseClass::Has_Base(object->House->Tracking().BScan)
                 && object->House->Available_Money() > ((BuildingTypeClass::As_Reference(STRUCT_REFINERY).Cost
                                                         + BuildingTypeClass::As_Reference(STRUCT_POWER).Cost)
                                                        * object->House->CostBias)
-                && Session.Options.Bases && !(object->House->UScan & UNITF_MCV)) {
+                && Session.Options.Bases && !object->House->Tracking().UScan.Has(UNIT_MCV)) {
                 powerup = CRATE_UNIT;
                 force_mcv = true;
             }
@@ -2131,7 +2094,8 @@ bool CellClass::Goodie_Check(FootClass* object)
             **	If the powerup is money but there is insufficient money to build a refinery but there is a construction
             **	yard available, then force the money to be enough to rebuild the refinery.
             */
-            if (powerup == CRATE_MONEY && (object->House->BScan & (STRUCTF_CONST | STRUCTF_REFINERY)) == STRUCTF_CONST
+            if (powerup == CRATE_MONEY && object->House->Tracking().BScan.Has(STRUCT_CONST)
+                && !object->House->Tracking().BScan.Has(STRUCT_REFINERY)
                 && object->House->Available_Money()
                        < BuildingTypeClass::As_Reference(STRUCT_REFINERY).Cost * object->House->CostBias) {
 
@@ -2248,7 +2212,8 @@ bool CellClass::Goodie_Check(FootClass* object)
             **	If the player has a base and a refinery, but no harvester, then give him
             **	a free one.
             */
-            if (utp == NULL && (object->House->BScan & STRUCTF_REFINERY) && !(object->House->UScan & UNITF_HARVESTER)) {
+            if (utp == NULL && object->House->Tracking().BScan.Has(STRUCT_REFINERY)
+                && !object->House->Tracking().UScan.Has(UNIT_HARVESTER)) {
                 utp = &UnitTypeClass::As_Reference(UNIT_HARVESTER);
             }
 
@@ -2275,7 +2240,7 @@ bool CellClass::Goodie_Check(FootClass* object)
                 if (utype != UNIT_MCV || Session.Options.Bases) {
                     utp = &UnitTypeClass::As_Reference(utype);
                     if (utp->IsCrateGoodie
-                        && (utp->Ownable & (1 << HouseClass::As_Pointer(object->Owner())->ActLike))) {
+                        && utp->Ownable.Has(HouseClass::As_Pointer(object->Owner())->ActLike)) {
                         break;
                     }
                     utp = NULL;
@@ -2331,18 +2296,9 @@ bool CellClass::Goodie_Check(FootClass* object)
         */
         case CRATE_PARA_BOMB:
             if (object->House->SuperWeapon[SPC_PARA_BOMB].Enable(true)) {
-                // Changes for client/server multiplayer. ST - 8/2/2019 2:56PM
-                if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-                    if (object->House->IsHuman) {
-#ifdef REMASTER_BUILD
-                        Sidebar_Glyphx_Add(RTTI_SPECIAL, SPC_PARA_BOMB, object->House);
-#endif
-                    }
-                } else {
-                    if (object->IsOwnedByPlayer) {
-                        Map.Add(RTTI_SPECIAL, SPC_PARA_BOMB);
-                        Map.Column[1].Flag_To_Redraw();
-                    }
+                if (object->IsOwnedByPlayer) {
+                    Map.Add(RTTI_SPECIAL, SPC_PARA_BOMB);
+                    Map.Column[1].Flag_To_Redraw();
                 }
             }
             break;
@@ -2352,18 +2308,9 @@ bool CellClass::Goodie_Check(FootClass* object)
         */
         case CRATE_SONAR:
             if (object->House->SuperWeapon[SPC_SONAR_PULSE].Enable(true)) {
-                // Changes for client/server multiplayer. ST - 8/2/2019 2:56PM
-                if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-                    if (object->House->IsHuman) {
-#ifdef REMASTER_BUILD
-                        Sidebar_Glyphx_Add(RTTI_SPECIAL, SPC_SONAR_PULSE, object->House);
-#endif
-                    }
-                } else {
-                    if (object->IsOwnedByPlayer) {
-                        Map.Add(RTTI_SPECIAL, SPC_SONAR_PULSE);
-                        Map.Column[1].Flag_To_Redraw();
-                    }
+                if (object->IsOwnedByPlayer) {
+                    Map.Add(RTTI_SPECIAL, SPC_SONAR_PULSE);
+                    Map.Column[1].Flag_To_Redraw();
                 }
             }
             break;
@@ -2429,18 +2376,9 @@ bool CellClass::Goodie_Check(FootClass* object)
 
         case CRATE_ICBM:
             if (object->House->SuperWeapon[SPC_NUCLEAR_BOMB].Enable(true)) {
-                // Changes for client/server multiplayer. ST - 8/2/2019 2:56PM
-                if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-                    if (object->House->IsHuman) {
-#ifdef REMASTER_BUILD
-                        Sidebar_Glyphx_Add(RTTI_SPECIAL, SPC_NUCLEAR_BOMB, object->House);
-#endif
-                    }
-                } else {
-                    if (object->IsOwnedByPlayer) {
-                        Map.Add(RTTI_SPECIAL, SPC_NUCLEAR_BOMB);
-                        Map.Column[1].Flag_To_Redraw();
-                    }
+                if (object->IsOwnedByPlayer) {
+                    Map.Add(RTTI_SPECIAL, SPC_NUCLEAR_BOMB);
+                    Map.Column[1].Flag_To_Redraw();
                 }
             }
             break;
@@ -2990,12 +2928,7 @@ bool CellClass::Can_Tiberium_Germinate(void) const
  *=============================================================================================*/
 void CellClass::Set_Mapped(HousesType house, bool set)
 {
-    int shift = (int)house;
-    if (set) {
-        IsMappedByPlayerMask |= (1 << shift);
-    } else {
-        IsMappedByPlayerMask &= ~(1 << shift);
-    }
+    IsMappedByPlayerMask.Set(house, set);
 }
 
 /***********************************************************************************************
@@ -3009,7 +2942,7 @@ void CellClass::Set_Mapped(HouseClass* player, bool set)
 {
     if (player && player->Class) {
         Set_Mapped(player->Class->House, set);
-        if (Session.Type != GAME_GLYPHX_MULTIPLAYER && player == PlayerPtr) {
+        if (player == PlayerPtr) {
             IsMapped = set; // Also set the regular flag in single player
         }
     }
@@ -3024,8 +2957,7 @@ void CellClass::Set_Mapped(HouseClass* player, bool set)
  *=============================================================================================*/
 bool CellClass::Is_Mapped(HousesType house) const
 {
-    int shift = (int)house;
-    return (IsMappedByPlayerMask & (1 << shift)) ? true : false;
+    return (IsMappedByPlayerMask.Has(house));
 }
 
 /***********************************************************************************************
@@ -3052,12 +2984,7 @@ bool CellClass::Is_Mapped(HouseClass* player) const
  *=============================================================================================*/
 void CellClass::Set_Visible(HousesType house, bool set)
 {
-    int shift = (int)house;
-    if (set) {
-        IsVisibleByPlayerMask |= (1 << shift);
-    } else {
-        IsVisibleByPlayerMask &= ~(1 << shift);
-    }
+    IsVisibleByPlayerMask.Set(house, set);
 }
 
 /***********************************************************************************************
@@ -3071,7 +2998,7 @@ void CellClass::Set_Visible(HouseClass* player, bool set)
 {
     if (player && player->Class) {
         Set_Visible(player->Class->House, set);
-        if (Session.Type != GAME_GLYPHX_MULTIPLAYER && player == PlayerPtr) {
+        if (player == PlayerPtr) {
             IsVisible = set; // Also set the regular flag in single player. This is needed for rendering
         }
     }
@@ -3086,8 +3013,7 @@ void CellClass::Set_Visible(HouseClass* player, bool set)
  *=============================================================================================*/
 bool CellClass::Is_Visible(HousesType house) const
 {
-    int shift = (int)house;
-    return (IsVisibleByPlayerMask & (1 << shift)) ? true : false;
+    return (IsVisibleByPlayerMask.Has(house));
 }
 
 /***********************************************************************************************
@@ -3107,8 +3033,7 @@ bool CellClass::Is_Visible(HouseClass* player) const
 
 bool CellClass::Is_Jamming(HousesType house) const
 {
-    int shift = (int)house;
-    return (Jammed & (1 << shift)) ? true : false;
+    return (Jammed.Has(house));
 }
 
 bool CellClass::Is_Jamming(HouseClass* player) const

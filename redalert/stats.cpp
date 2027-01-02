@@ -182,7 +182,7 @@ extern bool bReconnectDialogCancelled;
 
 void Send_Statistics_Packet(void)
 {
-#if !defined REMASTER_BUILD && defined NETWORKING
+#ifdef NETWORKING
     /*
     ** The spawner writes its own statistics, because these only support two players.
     */
@@ -841,7 +841,7 @@ void Send_Statistics_Packet(void)
 
     GameStatisticsPacketSent = true;
 #endif // INTERNET_OFF
-#endif // !defined REMASTER_BUILD && defined NETWORKING
+#endif // NETWORKING
 }
 
 void Register_Game_Start_Time(void)

@@ -115,7 +115,8 @@ struct TActionClass
 #endif
             union
             {
-                VocType Sound; // Sound effect.
+                VocType Sound;    // Sound effect.
+                HousesType House; // House to be affected.
             };
         };
 
@@ -128,7 +129,6 @@ struct TActionClass
             {
                 ThemeType Theme;           // Musical theme.
                 VoxType Speech;            // Speech identifier.
-                HousesType House;          // House to be affected.
                 SpecialWeaponType Special; // Special weapon ability.
                 QuarryType Quarry;         // Preferred target for attack.
                 bool Bool;                 // Boolean value.

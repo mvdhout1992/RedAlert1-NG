@@ -34,6 +34,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "typetable.h"
 #include "msgbox.h"
 #include "drop.h"
 #include "cheklist.h"
@@ -1238,7 +1239,6 @@ char const* EngMisStr[] = {
     NULL};
 #endif
 
-#ifndef REMASTER_BUILD
 /***********************************************************************************************
  * Find_Local_Scenario -- finds the file name of the scenario with matching attributes         *
  *                                                                                             *
@@ -1247,7 +1247,7 @@ char const* EngMisStr[] = {
  * INPUT:    ptr to Scenario description                                                       *
  *           ptr to Scenario filename to fix up                                                *
  *           length of file for trivial rejection of scenario files                            *
- *           ptr to digest. Digests must match.                                                *
+ *           ptr to fingerprint of the whole file, which must match.                           *
  *                                                                                             *
  *                                                                                             *
  * OUTPUT:   true if scenario is available locally                                             *
@@ -1259,9 +1259,8 @@ char const* EngMisStr[] = {
  * HISTORY:                                                                                    *
  *    8/23/96 12:36PM ST : Created                                                             *
  *=============================================================================================*/
-bool Find_Local_Scenario(char* description, char* filename, unsigned int length, char* digest, bool official)
+bool Find_Local_Scenario(char* description, char* filename, unsigned int length, char* digest)
 {
-    char digest_buffer[32];
     /*
 	** Scan through the scenario list looking for scenarios with matching descriptions.
 	*/
@@ -1277,18 +1276,6 @@ bool Find_Local_Scenario(char* description, char* filename, unsigned int length,
 				** Possible rejection on the basis of size.
 				*/
                 if (file.Size() == length) {
-                    /*
-					** We don't know the digest for 'official' scenarios so assume its correct
-					*/
-                    if (!official) {
-                        /*
-						** Possible rejection on the basis of digest
-						*/
-                        INIClass ini;
-                        ini.Load(file);
-                        ini.Get_String(
-                            "Digest", "1", "No digest here mate. Nope.", digest_buffer, sizeof(digest_buffer));
-                    }
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98. But don't know why this happens. Because of autodownload?
                     /*
 					** If this is an aftermath scenario then ignore the digest and return success.
@@ -1300,9 +1287,11 @@ bool Find_Local_Scenario(char* description, char* filename, unsigned int length,
 #endif
 
                     /*
-					** This must be the same scenario. Copy the name and return true.
+					** It is the same scenario if the contents are the same. Copy the name and return true.
 					*/
-                    if (official || !strcmp(digest, digest_buffer)) {
+                    char fingerprint[FILE_FINGERPRINT_SIZE];
+                    if (File_Fingerprint(Session.Scenarios[index]->Get_Filename(), fingerprint)
+                        && !strcmp(digest, fingerprint)) {
                         strcpy(filename, Session.Scenarios[index]->Get_Filename());
                         return (true);
                     }
@@ -2266,4 +2255,3 @@ int Com_Scenario_Dialog(bool skirmish)
 
     return (rc);
 }
-#endif // REMASTER_BUILD

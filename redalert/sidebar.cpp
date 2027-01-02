@@ -251,7 +251,6 @@ void SidebarClass::Adjust_Sidebar_Position(void)
     }
 
     StripClass::VisibleCount = StripClass::MIN_VISIBLE;
-#ifndef REMASTER_BUILD
     if (RESFACTOR != 1 && MFCD::Retrieve("STRIP2US.SHP") != NULL && MFCD::Retrieve("STRIP2NA.SHP") != NULL
         && MFCD::Retrieve("SIDE4US.SHP") != NULL && MFCD::Retrieve("SIDE4NA.SHP") != NULL
         && MFCD::Retrieve("POWEREXT.SHP") != NULL) {
@@ -259,7 +258,6 @@ void SidebarClass::Adjust_Sidebar_Position(void)
         StripClass::VisibleCount =
             Bound(height / StripClass::OBJECT_HEIGHT, (int)StripClass::MIN_VISIBLE, (int)StripClass::MAX_VISIBLE);
     }
-#endif
 
     const int x = LAYOUT_WIDTH - SIDE_WIDTH * RESFACTOR;
 
@@ -442,7 +440,6 @@ void SidebarClass::Reload_Sidebar(void)
     }
 
     /*  Don't have write access to the static char array. ST - 5/20/2019 */
-#ifndef REMASTER_BUILD // We do now. OmniBlade
     char* sidename = sidebarnames[houseloaded];
     *(sidename + 4) = '1';
     SidebarShape = (void*)MFCD::Retrieve(sidename);
@@ -453,17 +450,6 @@ void SidebarClass::Reload_Sidebar(void)
     *(sidename + 4) = '4';
     SidebarExtraShape = (void*)MFCD::Retrieve(sidename);
     StripExtraShape = (void*)MFCD::Retrieve(sidename[5] == 'U' ? "STRIP2US.SHP" : "STRIP2NA.SHP");
-#else
-    char sb_name[16];
-    strcpy(sb_name, sidebarnames[houseloaded]);
-    sb_name[4] = '1';
-    SidebarShape = (void*)MFCD::Retrieve(sb_name);
-    sb_name[4] = '2';
-    SidebarMiddleShape = (void*)MFCD::Retrieve(sb_name);
-    sb_name[4] = '3';
-    SidebarBottomShape = (void*)MFCD::Retrieve(sb_name);
-
-#endif
 
     Column[0].Reload_LogoShapes();
     Column[1].Reload_LogoShapes();
@@ -1024,14 +1010,6 @@ void SidebarClass::AI(KeyNumType& input, int x, int y)
 {
     bool redraw = false;
 
-    //
-    // We need to process the sidebar differently in multiplayer. ST - 8/7/2019 10:48AM
-    //
-    if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-        PowerClass::AI(input, x, y);
-        return;
-    }
-
     /*
     **	Toggle the sidebar in and out with the <TAB> key.
     */
@@ -1076,7 +1054,7 @@ void SidebarClass::AI(KeyNumType& input, int x, int y)
         **	If there are any buildings in the payer's inventory, then allow the repair
         **	option.
         */
-        if (PlayerPtr->BScan) {
+        if (HouseClass::Has_Base(PlayerPtr->Tracking().BScan)) {
             Activate_Repair(true);
         } else {
             Activate_Repair(false);
@@ -1137,11 +1115,6 @@ void SidebarClass::Recalc(void)
 {
     bool redraw = false;
 
-    // Done elsewhere for new multiplayer. ST - 8/7/2019 10:49AM
-    if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-        return;
-    }
-
     redraw |= Column[0].Recalc();
     redraw |= Column[1].Recalc();
 
@@ -1171,14 +1144,6 @@ void SidebarClass::Recalc(void)
  *=============================================================================================*/
 bool SidebarClass::Activate(int control)
 {
-#ifdef REMASTER_BUILD
-    //
-    // We don't want the original sidebar to be visible. ST - 1/31/2019 11:28AM
-    //
-    if (control < 100) {
-        return IsSidebarActive;
-    }
-#endif
 
     bool old = IsSidebarActive;
 
@@ -1873,10 +1838,6 @@ void SidebarClass::StripClass::Draw_It(bool complete)
 {
     if (IsToRedraw || complete) {
         IsToRedraw = false;
-
-        if (RunningAsDLL) {
-            return;
-        }
 
         SidebarRedraws++;
 

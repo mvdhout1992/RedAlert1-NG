@@ -110,10 +110,8 @@ void CreditClass::Graphic_Logic(bool forced)
         /*
         **	Display the new current value.
         */
-#ifndef REMASTER_BUILD
         TabClass::Draw_Credits_Tab();
         Fancy_Text_Print("%d", xx, 0, &MetalScheme, TBLACK, TPF_METAL12 | TPF_CENTER | TPF_USE_GRAD_PAL, Current);
-#endif
 
         if (Scen.MissionTimer.Is_Active()) {
             int secs = Scen.MissionTimer / TICKS_PER_SECOND;
@@ -149,7 +147,6 @@ void CreditClass::Graphic_Logic(bool forced)
                 Map.FlasherTimer = 7;
             }
 #endif
-#ifndef REMASTER_BUILD
             int text_x = LAYOUT_WIDTH - (Options.ToggleSidebar ? 200 : 120) * RESFACTOR;
 
             if (hours) {
@@ -172,7 +169,6 @@ void CreditClass::Graphic_Logic(bool forced)
                                  mins,
                                  secs);
             }
-#endif
         }
 
         IsToRedraw = false;

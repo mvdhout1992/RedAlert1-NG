@@ -332,7 +332,6 @@ static unsigned char const _yellowpal[] =
     {0x0, 0x0, 0xEC, 0x0, 0xEB, 0x0, 0xEA, 0x0, 0xE9, 0x0, 0x0, 0x0, 0x0, 0x0, 0xED, 0x0};
 void ScoreClass::Presentation(void)
 {
-#ifndef REMASTER_BUILD
     if (Settings.Options.SkipScoreScreen) {
         return;
     }
@@ -752,7 +751,6 @@ void ScoreClass::Presentation(void)
     Enable_Uncompressed_Shapes();
 #endif // FIXIT
 
-#endif
 }
 
 void Cycle_Wait_Click(bool cycle)
@@ -1615,9 +1613,6 @@ void Draw_Bar_Graphs(int i, int gkilled, int nkilled)
  *=========================================================================*/
 void Call_Back_Delay(int time)
 {
-#ifdef REMASTER_BUILD
-    time;
-#else
     if (time < 0)
         time = 0;
     if (time > 60)
@@ -1641,7 +1636,6 @@ void Call_Back_Delay(int time)
         Frame_Limiter();
     } while (cd);
     StreamLowImpact = false;
-#endif
 }
 
 void Animate_Score_Objs()
@@ -1685,7 +1679,6 @@ char* Int_Print(int a)
  *=============================================================================================*/
 void Multi_Score_Presentation(void)
 {
-#ifndef REMASTER_BUILD
     if (Settings.Options.SkipScoreScreen) {
         return;
     }
@@ -1834,7 +1827,6 @@ void Multi_Score_Presentation(void)
     ControlQ = 0;
     centered.Restore();
     Show_Mouse();
-#endif
 }
 
 void ScoreClass::Init(void)

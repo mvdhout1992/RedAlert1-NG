@@ -197,7 +197,7 @@ void Wide_Area_Damage(COORDINATE coord, LEPTON radius, int damage, TechnoClass* 
 */
 void List_Copy(short const* source, int len, short* dest);
 int Get_CD_Index(int cd_drive, int timeout);
-int Owner_From_Name(char const* text);
+HouseSetClass Owner_From_Name(char const* text);
 CrateType Crate_From_Name(char const* name);
 Rect const Shape_Dimensions(void const* shapedata, int shapenum);
 void IPX_Call_Back(void);
@@ -376,10 +376,8 @@ bool Read_Scenario_INI_Write_INB(char* root, bool fresh);
 **	INIT.CPP
 */
 void Load_Title_Page(bool visible = false);
-#ifndef REMASTER_BUILD
 void Fit_Extra_Colors(PaletteClass& palette, GraphicViewPortClass& page);
 void Restore_Extra_Colors(void);
-#endif
 unsigned Obfuscate(char const* string);
 void Anim_Init(void);
 bool Init_Game(int argc, char* argv[]);
@@ -715,19 +713,7 @@ extern CCPtr<TerrainTypeClass> y25;
 extern CCPtr<OverlayTypeClass> y26;
 extern CCPtr<SmudgeTypeClass> y27;
 
-#ifdef REMASTER_BUILD
-/*
-** Debug output. ST - 6/27/2019 10:00PM
-*/
-void GlyphX_Debug_Print(const char* debug_text);
-#endif
-
 void Disable_Uncompressed_Shapes(void);
 void Enable_Uncompressed_Shapes(void);
-
-/*
-** Achievement event. ST - 11/11/2019 11:39AM
-*/
-void On_Achievement_Event(const HouseClass* player_ptr, const char* achievement_type, const char* achievement_reason);
 
 #endif

@@ -252,10 +252,6 @@ struct SoundEffectNameStruct
 //
 // External handlers. MBL 06.17.2019
 //
-extern void On_Sound_Effect(int sound_index, int variation, COORDINATE coord, int house);
-// extern void On_Speech(int speech_index); MBL 02.06.2020
-extern void On_Speech(int speech_index, HouseClass* house);
-extern void On_Ping(const HouseClass* player_ptr, COORDINATE coord);
 
 /***********************************************************************************************
  * Voc_From_Name -- Fetch VocType from ASCII name specified.                                   *
@@ -339,13 +335,6 @@ char const* Voc_Name(VocType voc)
  *=============================================================================================*/
 void Sound_Effect(VocType voc, COORDINATE coord, int variation, HousesType house)
 {
-#ifdef REMASTER_BUILD
-    //
-    // Intercept sound effect calls. MBL 06.17.2019
-    //
-    On_Sound_Effect((int)voc, variation, coord, (int)house);
-
-#else
     CELL cell_pos = 0;
     int pan_value;
 
@@ -382,7 +371,6 @@ void Sound_Effect(VocType voc, COORDINATE coord, int variation, HousesType house
     }
 
     Sound_Effect(voc, volume, variation, pan_value, house);
-#endif
 }
 
 /***********************************************************************************************
@@ -415,14 +403,6 @@ void Sound_Effect(VocType voc, COORDINATE coord, int variation, HousesType house
  *=============================================================================================*/
 int Sound_Effect(VocType voc, fixed volume, int variation, signed short pan_value, HousesType house)
 {
-#ifdef REMASTER_BUILD
-    //
-    // Intercept sound effect calls. MBL 06.17.2019
-    //
-    pan_value;
-    COORDINATE coord = 0;
-    On_Sound_Effect((int)voc, variation, coord, (int)house);
-#else
     char name[_MAX_FNAME + _MAX_EXT]; // Working filename of sound effect.
 
     if (Debug_Quiet || Options.Volume == 0 || voc == VOC_NONE || !SoundOn || SampleType == SAMPLE_NONE
@@ -452,7 +432,7 @@ int Sound_Effect(VocType voc, fixed volume, int variation, signed short pan_valu
         /*
 		**	Change the extension based on the variation and house accent requested.
 		*/
-        if (((1 << house) & HOUSEF_ALLIES) != 0) {
+        if (HOUSEF_ALLIES.Has(house)) {
 
             /*
 			**	For infantry, use a variation on the response. For vehicles, always
@@ -497,7 +477,6 @@ int Sound_Effect(VocType voc, fixed volume, int variation, signed short pan_valu
         volume.Sub_Saturate(1);
         return (Play_Sample(ptr, SoundEffectName[voc].Priority * volume, volume * 256, pan_value));
     }
-#endif
 
     return (-1);
 }
@@ -672,28 +651,11 @@ char const* Speech_Name(VoxType speech)
 // void Speak(VoxType voice) // MBL 02.06.2020
 void Speak(VoxType voice, HouseClass* house, COORDINATE coord)
 {
-#ifdef REMASTER_BUILD
-    // MBL 06.17.2019
-    if (voice == VOX_NONE) {
-        return;
-    }
-
-    //
-    // Intercept speech calls. MBL 06.17.2019
-    //
-
-    // On_Speech((int)voice); // MBL 02.06.2020
-    On_Speech((int)voice, house);
-    if (coord) {
-        On_Ping(house, coord);
-    }
-#else
     if (!Debug_Quiet && Options.Volume != 0 && SampleType != 0 && voice != VOX_NONE && voice != SpeakQueue
         && voice != CurrentVoice && SpeakQueue == VOX_NONE && !Is_Replay_Seeking()) {
         SpeakQueue = voice;
         Speak_AI();
     }
-#endif
 }
 
 /***********************************************************************************************
@@ -716,7 +678,6 @@ void Speak(VoxType voice, HouseClass* house, COORDINATE coord)
 void Speak_AI(void)
 {
 // MBL 06.17.2019 KO
-#ifndef REMASTER_BUILD
     static int _index = 0;
     if (Debug_Quiet || SampleType == 0)
         return;
@@ -763,15 +724,6 @@ void Speak_AI(void)
             SpeakQueue = VOX_NONE;
         }
     }
-#endif
-#ifdef REMASTER_BUILD
-    // MBL 06.18.2019
-    if (SpeakQueue != VOX_NONE) {
-        // On_Speech((int)SpeakQueue); // MBL 02.06.2020
-        On_Speech((int)SpeakQueue, NULL);
-        SpeakQueue = VOX_NONE;
-    }
-#endif
 }
 
 /***********************************************************************************************

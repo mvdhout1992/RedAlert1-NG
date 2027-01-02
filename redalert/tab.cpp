@@ -87,7 +87,6 @@ void TabClass::Draw_It(bool complete)
     SidebarClass::Draw_It(complete);
 
 // Disable tab drawing for menu, credits buttons etc. ST - 5/27/2019
-#ifndef REMASTER_BUILD
     /*
     **	Redraw the top bar imagery if flagged to do so or if the entire display needs
     **	to be redrawn.
@@ -139,7 +138,6 @@ void TabClass::Draw_It(bool complete)
         LogicPage->Unlock();
     }
     Credits.Graphic_Logic(complete || IsToRedraw);
-#endif
     IsToRedraw = false;
 }
 

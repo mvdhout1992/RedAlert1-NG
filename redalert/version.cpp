@@ -41,7 +41,6 @@
  *   VersionClass::Min_Version -- returns lowest version # to connect to   *
  *   VersionClass::Max_Version -- returns highest version # to connect to  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-#ifndef REMASTER_BUILD
 #include "function.h"
 
 #include "common/gitinfo.h"
@@ -738,4 +737,3 @@ char const* Version_Name(void)
     }
     return (buffer);
 }
-#endif

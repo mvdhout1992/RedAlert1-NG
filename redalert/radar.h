@@ -160,7 +160,7 @@ protected:
     /*
     **	Per-player radar jammed flag.
     */
-    unsigned int IsRadarJammedByPlayerMask;
+    HouseSetClass IsRadarJammedByPlayerMask;
 
     /*
     ** Flag to tell whether sonar pulse should be displayed on radar map

@@ -51,6 +51,7 @@
 #include "xstraw.h"
 
 #include <vector>
+#include "typetable.h"
 #include "replay.h"
 #include "factory.h"
 #include "xpipe.h"
@@ -61,15 +62,8 @@
 #include "vortex.h"
 #include "carry.h"
 #include "spawner.h"
-#ifndef REMASTER_BUILD
 #include "beacon.h"
 #include "planning.h"
-#endif
-
-#ifdef REMASTER_BUILD
-extern bool DLLSave(Pipe& file);
-extern bool DLLLoad(Straw& file);
-#endif
 
 //#define	SAVE_BLOCK_SIZE	512
 #define SAVE_BLOCK_SIZE 4096
@@ -311,6 +305,8 @@ static void Put_All(Pipe& pipe, int save_net)
     **	Save the scenario global information.
     */
     pipe.Put(&Scen, sizeof(Scen));
+    Scen.Waypoint.Save(pipe);
+    Scen.GlobalFlags.Save(pipe);
 
     /*
     **	Save the map.  The map must be saved first, since it saves the Theater.
@@ -327,6 +323,9 @@ static void Put_All(Pipe& pipe, int save_net)
     **	TFixedIHeap class.
     */
     Houses.Save(pipe);
+    for (int index = 0; index < Houses.Count(); index++) {
+        Houses.Ptr(index)->Tracking().Save(pipe);
+    }
     if (!save_net)
         Call_Back();
     TeamTypes.Save(pipe);
@@ -485,14 +484,12 @@ static void Put_All(Pipe& pipe, int save_net)
     }
 
     Save_Extra_Values(pipe);
-#ifndef REMASTER_BUILD
     /*
     ** Beacons come last, in a block of their own so that more kinds of data can be added to it.
     ** The waypoint routes follow in a block of their own.
     */
     Beacon_Save(pipe);
     Plan_Save(pipe);
-#endif
 
     pipe.Flush();
 }
@@ -564,10 +561,6 @@ bool Save_Game(const char* file_name, const char* descr)
 
     int save_net = 0; // 1 = save network/modem game
 
-    if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-        save_net = 1;
-    }
-
     unsigned scenario;
     HousesType house;
 
@@ -590,14 +583,6 @@ bool Save_Game(const char* file_name, const char* descr)
     CDFileClass file(file_name);
 
     FilePipe fpipe(&file);
-#ifdef REMASTER_BUILD
-    /*
-    ** Save the DLLs variables first, so we can do a version check in the DLL when we begin the load
-    */
-    if (RunningAsDLL) {
-        DLLSave(fpipe);
-    }
-#endif
     /*
     **	Save the description, scenario #, and house
     **	(scenario # & house are saved separately from the actual Scenario &
@@ -686,6 +671,8 @@ static bool Get_All(Straw& straw, int& load_net, bool has_extra_values)
     **	Load the scenario global information.
     */
     straw.Get(&Scen, sizeof(Scen));
+    Scen.Waypoint.Load(straw);
+    Scen.GlobalFlags.Load(straw);
 
     /*
     **	Fixup the Sessionclass scenario info so we can work out which
@@ -746,6 +733,9 @@ static bool Get_All(Straw& straw, int& load_net, bool has_extra_values)
     **	Load the object data.
     */
     Houses.Load(straw);
+    for (int index = 0; index < Houses.Count(); index++) {
+        Houses.Ptr(index)->Tracking().Load(straw);
+    }
     TeamTypes.Load(straw);
     Teams.Load(straw);
     TriggerTypes.Load(straw);
@@ -868,7 +858,6 @@ static bool Get_All(Straw& straw, int& load_net, bool has_extra_values)
     } else if (!Load_Extra_Values(straw)) {
         return (false);
     }
-#ifndef REMASTER_BUILD
     /*
     ** Beacons come last, and the waypoint routes after them. Older saves end before both
     ** blocks, and a save without a beacon block has no route block either.
@@ -878,7 +867,6 @@ static bool Get_All(Straw& straw, int& load_net, bool has_extra_values)
     } else {
         Plan_Clear();
     }
-#endif
     return (true);
 }
 
@@ -993,14 +981,6 @@ bool Load_Game(const char* file_name)
     FileStraw fstraw(file);
 
     Call_Back();
-#ifdef REMASTER_BUILD
-    /*
-    ** Load the DLLs variables first, in case we need to do something different based on version
-    */
-    if (RunningAsDLL) {
-        DLLLoad(fstraw);
-    }
-#endif
     /*
     **	Read & discard the save-game's header info
     */
@@ -1108,18 +1088,14 @@ bool Load_Game(const char* file_name)
 
     file.Close();
     Decode_All_Pointers();
-#ifndef REMASTER_BUILD
     int view_x = Coord_X(Map.TacticalCoord) + Map.TacLeptonWidth / 2;
     int view_y = Coord_Y(Map.TacticalCoord) + Map.TacLeptonHeight / 2;
-#endif
     Map.Init_IO();
-#ifndef REMASTER_BUILD
     /*
     **	The game may have been saved at another zoom. Show the same part of the map at the current one.
     */
     Map.Refit_View(Map.IsSidebarActive);
     Map.Center_View(view_x, view_y);
-#endif
     Map.Flag_To_Redraw(true);
 
     /*
@@ -1206,7 +1182,7 @@ bool Load_Game(const char* file_name)
                            sizeof(Session.Options.ScenarioDescription));
                     memcpy(Session.ScenarioFileName, Scen.ScenarioName, sizeof(Session.ScenarioFileName));
                     Session.ScenarioFileLength = scenario_file.Size();
-                    memcpy(Session.ScenarioDigest, Session.Scenarios[s]->Get_Digest(), sizeof(Session.ScenarioDigest));
+                    File_Fingerprint(Session.Scenarios[s]->Get_Filename(), Session.ScenarioDigest);
                     Session.ScenarioIsOfficial = Session.Scenarios[s]->Get_Official();
                     Scen.Scenario = s;
                     Session.Options.ScenarioIndex = s;
@@ -1304,10 +1280,6 @@ bool Load_Game(const char* file_name)
         Theme.Queue_Song(THEME_FIRST);
     } else {
         Theme.Queue_Song(Scen.TransitTheme);
-    }
-
-    if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-        Rule.IsSmartDefense = true;
     }
 
     return (true);
@@ -1582,12 +1554,6 @@ void Code_All_Pointers(void)
             selection[j] = (ObjectClass*)(intptr_t)selection[j]->As_Target();
         }
     }
-#ifdef REMASTER_BUILD
-    /*
-    ** DLL data
-    */
-    DLL_Code_Pointers();
-#endif
     /*
     ** Houses must be coded last, because the Class->House member of the HouseClass
     ** is used to code HouseClass pointers for all other objects, and if Class is
@@ -1620,12 +1586,6 @@ void Decode_All_Pointers(void)
     ** House pointers
     */
     Houses.Decode_Pointers();
-#ifdef REMASTER_BUILD
-    /*
-    ** DLL data
-    */
-    DLL_Decode_Pointers();
-#endif
     /*
     **	The ArrayOf's.
     */

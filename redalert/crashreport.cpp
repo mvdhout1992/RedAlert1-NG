@@ -1,6 +1,6 @@
 #include "crashreport.h"
 
-#if defined(_WIN32) && !defined(REMASTER_BUILD)
+#ifdef _WIN32
 
 #include "function.h"
 #include "settings.h"

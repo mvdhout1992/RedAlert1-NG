@@ -38,6 +38,16 @@
 #include "common/bitfields.h"
 
 /*
+**	The players that see the animation of an event.
+*/
+typedef enum AnimViewType : unsigned char
+{
+    ANIM_VIEW_ALL,    // Everyone.
+    ANIM_VIEW_OWNER,  // Only its owner.
+    ANIM_VIEW_ALLIES, // The owner and the allies of the owner.
+} AnimViewType;
+
+/*
 **	This event class is used to contain all external game events (things that the player can
 **	do at any time) so that these events can be transported between linked computers. This
 **	encapsulation is required in order to ensure that each event affects all computers at the
@@ -117,15 +127,15 @@ public:
 
     /*
     ** 'Frame' is the frame that the command should execute on.
-    ** 27 bits gives over 25 days of playing time without wrapping,
-    ** at 30 frames per second, so it should be plenty!
+    ** 23 bits gives over 38 hours of playing time without wrapping,
+    ** at 60 frames per second, so it should be plenty!
     */
-    unsigned Frame : 26;
+    unsigned Frame : 23;
 
     /*
     ** House index of the player originating this event
     */
-    unsigned ID : 5;
+    unsigned ID : 8;
 
     /*
     ** This bit tells us if we've already executed this event.
@@ -151,10 +161,10 @@ public:
         } Target;
         struct
         {
-            AnimType What;    // The animation to create.
-            HousesType Owner; // The owner of the animation (when it matters).
-            COORDINATE Where; // The location to place the animation.
-            int Visible;      // Who this animation is visible to.
+            AnimType What;        // The animation to create.
+            HousesType Owner;     // The owner of the animation (when it matters).
+            COORDINATE Where;     // The location to place the animation.
+            AnimViewType Visible; // Who this animation is visible to.
         } Anim;
         struct
         {
@@ -285,7 +295,7 @@ public:
     EventClass(EventType type, RTTIType object, int id);
     EventClass(EventType type, RTTIType object, CELL cell);
     EventClass(EventType type, int id, CELL cell);
-    EventClass(AnimType anim, HousesType owner, COORDINATE coord, int visible = -1);
+    EventClass(AnimType anim, HousesType owner, COORDINATE coord, AnimViewType visible = ANIM_VIEW_ALL);
     EventClass(void* ptr, unsigned int size);
     EventClass(EventType type, void* ptr, unsigned int size);
 

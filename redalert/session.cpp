@@ -573,7 +573,6 @@ int SessionClass::Load(CCFileClass& file)
  *=========================================================================*/
 void SessionClass::Read_MultiPlayer_Settings(void)
 {
-#ifndef REMASTER_BUILD
     char buf[128]; // buffer for parsing INI entry
     CELL cell;
 
@@ -632,7 +631,6 @@ void SessionClass::Read_MultiPlayer_Settings(void)
 
         TrapPrintCRC = ini.Get_Int("SyncBug", "PrintCRC", 0x7fffffff);
     }
-#endif
 }
 
 /***************************************************************************
@@ -652,7 +650,6 @@ void SessionClass::Read_MultiPlayer_Settings(void)
  *=========================================================================*/
 void SessionClass::Write_MultiPlayer_Settings(void)
 {
-#ifndef REMASTER_BUILD
     INIClass ini;
     CDFileClass file(CONFIG_FILE_NAME);
     if (ini.Load(file)) {
@@ -666,7 +663,6 @@ void SessionClass::Write_MultiPlayer_Settings(void)
         //	Write the INI data out to a file.
         ini.Save(file);
     }
-#endif
 }
 
 // Determine if a mission is from counterstrike or aftermath, or either.
@@ -1077,9 +1073,6 @@ void SessionClass::Trap_Object(void)
  *=========================================================================*/
 uint32_t SessionClass::Compute_Unique_ID(void)
 {
-#ifdef REMASTER_BUILD
-    return 1; // PG
-#else         // PG
     time_t tm;
     unsigned int id;
     char* path;
@@ -1103,7 +1096,6 @@ uint32_t SessionClass::Compute_Unique_ID(void)
     }
 
     return (id);
-#endif
 } // end of Compute_Unique_ID
 
 MultiMission::MultiMission(char const* filename,

@@ -85,11 +85,6 @@
 #include "spawnhouse.h"
 #include "spawner.h"
 
-/*
-** New sidebar for GlyphX multiplayer. ST - 8/7/2019 10:10AM
-*/
-#include "sidebarglyphx.h"
-
 int const InfantryClass::HumanShape[32] = {0, 0, 7, 7, 7, 7, 6, 6, 6, 6, 5, 5, 5, 5, 5, 4,
                                            4, 4, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 1, 0};
 
@@ -687,7 +682,6 @@ void InfantryClass::Per_Cell_Process(PCPType why)
                     }
 
                     if (*this == INFANTRY_SPY) {
-                        int housespy = (1 << (House->Class->House));
                         //						tech->House->IsSpied = true;
 
                         if (tech->Trigger.Is_Valid()) {
@@ -698,50 +692,28 @@ void InfantryClass::Per_Cell_Process(PCPType why)
                             Speak(VOX_BUILDING_INFILTRATED);
 
                         tech->Mark(MARK_OVERLAP_UP);
-                        tech->SpiedBy |= housespy;
+                        tech->SpiedBy.Set(House->Class->House, true);
                         tech->Mark(MARK_OVERLAP_DOWN);
                         if (tech->What_Am_I() == RTTI_BUILDING) {
                             StructType build = *(BuildingClass*)tech;
                             if (build == STRUCT_RADAR /* || build == STRUCT_EYE */) {
-                                tech->House->RadarSpied |= housespy;
+                                tech->House->RadarSpied.Set(House->Class->House, true);
                             }
-#ifdef REMASTER_BUILD
-                            if (Session.Type == GAME_NORMAL || !MPSuperWeaponDisable) {
-#else
                             if (Session.Type == GAME_NORMAL) {
-#endif
                                 // If they're spying on a sub pen, give 'em a sonar pulse
                                 if (build == STRUCT_SUB_PEN) {
                                     House->SuperWeapon[SPC_SONAR_PULSE].Enable(false, true, false);
-                                    // Add to Glyphx multiplayer sidebar. ST - 8/7/2019 10:13AM
-                                    if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-                                        if (House->IsHuman) {
-#ifdef REMASTER_BUILD
-                                            Sidebar_Glyphx_Add(RTTI_SPECIAL, SPC_SONAR_PULSE, House);
-#endif
-                                        }
-                                    } else {
-                                        if (IsOwnedByPlayer) {
-                                            Map.Add(RTTI_SPECIAL, SPC_SONAR_PULSE);
-                                            Map.Column[1].Flag_To_Redraw();
-                                        }
+                                    if (IsOwnedByPlayer) {
+                                        Map.Add(RTTI_SPECIAL, SPC_SONAR_PULSE);
+                                        Map.Column[1].Flag_To_Redraw();
                                     }
                                 }
                                 // If they're spying on an airfield, they get Parabombs
                                 if (build == STRUCT_AIRSTRIP) {
                                     House->SuperWeapon[SPC_PARA_BOMB].Enable(true, true, false);
-                                    // Add to Glyphx multiplayer sidebar. ST - 8/7/2019 10:13AM
-                                    if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-                                        if (House->IsHuman) {
-#ifdef REMASTER_BUILD
-                                            Sidebar_Glyphx_Add(RTTI_SPECIAL, SPC_PARA_BOMB, House);
-#endif
-                                        }
-                                    } else {
-                                        if (IsOwnedByPlayer) {
-                                            Map.Add(RTTI_SPECIAL, SPC_PARA_BOMB);
-                                            Map.Column[1].Flag_To_Redraw();
-                                        }
+                                    if (IsOwnedByPlayer) {
+                                        Map.Add(RTTI_SPECIAL, SPC_PARA_BOMB);
+                                        Map.Column[1].Flag_To_Redraw();
                                     }
                                 }
                             }
@@ -2428,8 +2400,8 @@ bool InfantryClass::Unlimbo(COORDINATE coord, DirType facing)
         **	Ensure that the owning house knows about the
         **	new object.
         */
-        House->IScan |= (1L << Class->Type);
-        House->ActiveIScan |= (1L << Class->Type);
+        House->Tracking().IScan.Add(Class->Type);
+        House->Tracking().ActiveIScan.Add(Class->Type);
 
         /*
         **	If there is no sight range, then this object isn't discovered by the player unless
@@ -3517,11 +3489,7 @@ void InfantryClass::Read_INI(CCINIClass& ini)
         /*
         **	1st token: house name.
         */
-#ifdef REMASTER_BUILD
-        inhouse = HouseTypeClass::From_Name(strtok(buf, ",\n\r"));
-#else
         inhouse = SpawnHouses.Object_Owner(strtok(buf, ",\n\r"));
-#endif
         if (inhouse != HOUSE_NONE) {
 
             /*

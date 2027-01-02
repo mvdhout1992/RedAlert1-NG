@@ -36,17 +36,62 @@
 #define INI_H
 
 #include <string>
+#include <unordered_map>
+#include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
 #include "listnode.h"
 #include "pk.h"
 #include "fixed.h"
-#include "crc.h"
-#include "search.h"
 
 class FileClass;
 class Straw;
 class Pipe;
+
+/*
+**	Finds an item by its name. Case is NOT sensitive.
+*/
+template <class T> class NameIndexClass
+{
+public:
+    void Clear(void)
+    {
+        Items.clear();
+    }
+    int Count(void) const
+    {
+        return ((int)Items.size());
+    }
+    void Add_Index(char const* name, T item)
+    {
+        Items[Key(name)] = item;
+    }
+    void Remove_Index(char const* name)
+    {
+        Items.erase(Key(name));
+    }
+
+    /*
+    **	Returns the item, or NULL if there is none with this name.
+    */
+    T Fetch_Index(char const* name) const
+    {
+        auto found = Items.find(Key(name));
+        return (found != Items.end() ? found->second : T());
+    }
+
+private:
+    static std::string Key(char const* name)
+    {
+        std::string key(name);
+        for (char& letter : key) {
+            letter = (char)toupper((unsigned char)letter);
+        }
+        return (key);
+    }
+
+    std::unordered_map<std::string, T> Items;
+};
 
 /*
 **	This is an INI database handler class. It handles a database with a disk format identical
@@ -147,10 +192,6 @@ protected:
             free(Value);
             Value = 0;
         }
-        int Index_ID(void) const
-        {
-            return CRC(Entry);
-        };
 
         char* Entry;
         char* Value;
@@ -173,14 +214,10 @@ protected:
             EntryList.Delete();
         }
         INIEntry* Find_Entry(char const* entry) const;
-        int Index_ID(void) const
-        {
-            return CRC(Section);
-        };
 
         char* Section;
         VanillaList<INIEntry> EntryList;
-        IndexClass<INIEntry*> EntryIndex;
+        NameIndexClass<INIEntry*> EntryIndex;
     };
 
     /*
@@ -189,19 +226,18 @@ protected:
     INISection* Find_Section(char const* section) const;
     INIEntry* Find_Entry(char const* section, char const* entry) const;
     static void Strip_Comments(char* buffer);
-    static int32_t CRC(const char* string);
 
     /*
     **	This is the list of all sections within this INI file.
     */
     VanillaList<INISection> SectionList;
 
-    IndexClass<INISection*> SectionIndex;
+    NameIndexClass<INISection*> SectionIndex;
 
 public:
     enum
     {
-        MAX_LINE_LENGTH = 256
+        MAX_LINE_LENGTH = 8192
     };
     const VanillaList<INISection>& Section_List() const
     {

@@ -137,7 +137,7 @@ void GameChecksumClass::Add_Techno(TechnoClass const& techno)
     Add(techno.FirepowerBias);
     Add_Timer(techno.IdleTimer);
     Add_Timer(techno.IronCurtainCountDown);
-    Add(techno.SpiedBy);
+    Add_Set(techno.SpiedBy);
     Add(techno.ArchiveTarget);
     Add(techno.Owner());
     Add(techno.Cloak);
@@ -248,7 +248,7 @@ void GameChecksumClass::Add_House(HouseClass const& house)
 
     Add(house.Control.IQ);
     Add(house.Control.TechLevel);
-    Add(house.Control.Allies);
+    Add_Set(house.Control.Allies);
     Add(house.Control.MaxUnit);
     Add(house.Control.MaxBuilding);
     Add(house.Control.MaxInfantry);
@@ -294,21 +294,21 @@ void GameChecksumClass::Add_House(HouseClass const& house)
     Add_Timer(house.AlertTime);
     Add_Timer(house.BorrowedTime);
 
-    Add(house.BScan);
-    Add(house.ActiveBScan);
-    Add(house.OldBScan);
-    Add(house.UScan);
-    Add(house.ActiveUScan);
-    Add(house.OldUScan);
-    Add(house.IScan);
-    Add(house.ActiveIScan);
-    Add(house.OldIScan);
-    Add(house.AScan);
-    Add(house.ActiveAScan);
-    Add(house.OldAScan);
-    Add(house.VScan);
-    Add(house.ActiveVScan);
-    Add(house.OldVScan);
+    Add_Set(house.Tracking().BScan);
+    Add_Set(house.Tracking().ActiveBScan);
+    Add_Set(house.Tracking().OldBScan);
+    Add_Set(house.Tracking().UScan);
+    Add_Set(house.Tracking().ActiveUScan);
+    Add_Set(house.Tracking().OldUScan);
+    Add_Set(house.Tracking().IScan);
+    Add_Set(house.Tracking().ActiveIScan);
+    Add_Set(house.Tracking().OldIScan);
+    Add_Set(house.Tracking().AScan);
+    Add_Set(house.Tracking().ActiveAScan);
+    Add_Set(house.Tracking().OldAScan);
+    Add_Set(house.Tracking().VScan);
+    Add_Set(house.Tracking().ActiveVScan);
+    Add_Set(house.Tracking().OldVScan);
 
     Add(house.CreditsSpent);
     Add(house.HarvestedCredits);
@@ -336,7 +336,7 @@ void GameChecksumClass::Add_House(HouseClass const& house)
 
     Add(house.FlagLocation);
     Add(house.FlagHome);
-    for (index = 0; index < HOUSE_COUNT; index++) {
+    for (index = 0; index < HOUSE_LIMIT; index++) {
         Add(house.UnitsKilled[index]);
         Add(house.BuildingsKilled[index]);
     }
@@ -356,23 +356,23 @@ void GameChecksumClass::Add_House(HouseClass const& house)
     Add(house.LAZone);
     Add(house.LAEnemy);
     Add(house.ToCapture);
-    Add(house.RadarSpied);
+    Add_Set(house.RadarSpied);
     Add(house.PointTotal);
     Add(house.PreferredTarget);
     for (index = 0; index < STRUCT_COUNT; index++) {
         Add(const_cast<HouseClass&>(house).Get_Quantity((StructType)index));
     }
     for (index = 0; index < UNIT_COUNT; index++) {
-        Add(house.UQuantity[index]);
+        Add(house.Tracking().UQuantity[index]);
     }
     for (index = 0; index < INFANTRY_COUNT; index++) {
-        Add(house.IQuantity[index]);
+        Add(house.Tracking().IQuantity[index]);
     }
     for (index = 0; index < AIRCRAFT_COUNT; index++) {
-        Add(house.AQuantity[index]);
+        Add(house.Tracking().AQuantity[index]);
     }
     for (index = 0; index < VESSEL_COUNT; index++) {
-        Add(house.VQuantity[index]);
+        Add(house.Tracking().VQuantity[index]);
     }
     Add_Timer(house.Attack);
     Add(house.Enemy);
@@ -384,7 +384,7 @@ void GameChecksumClass::Add_House(HouseClass const& house)
     Add(house.BuildAircraft);
     Add(house.BuildVessel);
     Add(house.NukeDest);
-    Add(house.Allies);
+    Add_Set(house.Allies);
     Add_Timer(house.DamageTime);
     Add_Timer(house.TeamTime);
     Add_Timer(house.TriggerTime);
@@ -485,7 +485,8 @@ void GameChecksumClass::Add_Cell(CellClass const& cell)
         | ((unsigned)cell.SmudgeData << 24));
     Add((unsigned char)cell.Owner | ((unsigned)(unsigned char)cell.InfType << 8)
         | ((unsigned)cell.Flag.Composite << 16) | ((unsigned)cell.IsFlagged << 24));
-    Add((unsigned char)cell.Land | ((unsigned)(unsigned char)cell.OverrideLand << 8) | ((unsigned)cell.Jammed << 16));
+    Add((unsigned char)cell.Land | ((unsigned)(unsigned char)cell.OverrideLand << 8));
+    Add_Set(cell.Jammed);
 
     unsigned int zones = 0;
     for (int index = 0; index < MZONE_COUNT; index++) {

@@ -786,22 +786,8 @@ void MapClass::Jam_From(CELL cell, int jamrange, HouseClass* house)
         Map.Jam_Cell(newcell, house /*KO, false*/);
     }
 
-    /*
-    ** Updated for client/server multiplayer. ST - 8/12/2019 3:25PM
-    */
-    if (Session.Type != GAME_GLYPHX_MULTIPLAYER) {
-        if (!house->IsPlayerControl) {
-            Map.Constrained_Look(Cell_Coord(cell), Rule.GapShroudRadius * CELL_LEPTON_W, PlayerPtr);
-        }
-
-    } else {
-
-        for (int i = 0; i < Session.Players.Count(); i++) {
-            HouseClass* player_house = HouseClass::As_Pointer(Session.Players[i]->Player.ID);
-            if (player_house->IsHuman && player_house != house) {
-                Map.Constrained_Look(Cell_Coord(cell), Rule.GapShroudRadius * CELL_LEPTON_W, player_house);
-            }
-        }
+    if (!house->IsPlayerControl) {
+        Map.Constrained_Look(Cell_Coord(cell), Rule.GapShroudRadius * CELL_LEPTON_W, PlayerPtr);
     }
 
 #ifdef OBSOLETE
@@ -1338,15 +1324,6 @@ void MapClass::Logic(void)
     **	Tiberium cells that can grow or spread.
     */
     int subcount = MAP_CELL_TOTAL / (Rule.GrowthRate * TICKS_PER_MINUTE);
-
-    /*
-    ** Use the Tiberium setting as a multiplier on growth rate. ST - 7/1/2020 3:05PM
-    */
-    if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-        if (Session.Options.Tiberium > 1) {
-            subcount *= Session.Options.Tiberium;
-        }
-    }
 
     subcount = max(subcount, 1);
     int index;
@@ -2158,7 +2135,6 @@ bool MapClass::Base_Region(CELL cell, HousesType& house, ZoneType& zone) const
  *=============================================================================================*/
 
 // Need to inform the server of the cell change so it can communicate with the clients - SKY
-extern void On_Update_Map_Cell(int cell_x, int cell_y, const char* template_type_name);
 
 struct CellUpdateStruct
 {
@@ -2392,13 +2368,6 @@ bool MapClass::Destroy_Bridge_At(CELL cell)
                     if (Map.In_Radar(newcell)) {
                         CellClass* newcellptr = &Map[newcell];
                         if (newcellptr->Get_Template_Info(cell_name, icon, image_data)) {
-#ifdef REMASTER_BUILD
-                            itoa(icon, icon_number, 10);
-                            strncat(cell_name, "_i", 32);
-                            strncat(cell_name, icon_number, 32);
-                            strncat(cell_name, ".tga", 32);
-                            On_Update_Map_Cell(Cell_X(newcell), Cell_Y(newcell), cell_name);
-#endif
                         }
                     }
                 }

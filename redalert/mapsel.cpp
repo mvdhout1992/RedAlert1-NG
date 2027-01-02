@@ -98,9 +98,6 @@ struct point
 extern bool StreamLowImpact;
 char const* Map_Selection(void)
 {
-#ifdef REMASTER_BUILD
-    return NULL;
-#else
     static char scenarioname[_MAX_FNAME + _MAX_EXT];
 
 #ifdef FIXIT_ANTS
@@ -271,7 +268,6 @@ char const* Map_Selection(void)
     //	Scen.ScenVar = (ScenarioVarType)selection;
     // Mono_Printf("Chose variant %d  \n", selection);
     return (scenarioname);
-#endif
 }
 
 int Mouse_Over_Spot(int house, int scenario)

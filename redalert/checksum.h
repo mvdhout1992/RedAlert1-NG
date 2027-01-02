@@ -7,6 +7,9 @@
 #ifndef CHECKSUM_H
 #define CHECKSUM_H
 
+#include "houseset.h"
+#include "typeset.h"
+
 class AbstractClass;
 class ObjectClass;
 class TechnoClass;
@@ -81,6 +84,18 @@ private:
         Value ^= Value >> 15;
     }
     void Add(fixed const& value);
+    void Add_Set(HouseSetClass const& set)
+    {
+        for (int index = 0; index < HouseSetClass::WORDS; index++) {
+            Add(set.Bits[index]);
+        }
+    }
+    template <class T> void Add_Set(TypeSetClass<T> const& set)
+    {
+        for (unsigned int bits : set.Bits) {
+            Add(bits);
+        }
+    }
     void Add(FacingClass const& facing);
     template <class T> void Add_Timer(T const& timer)
     {

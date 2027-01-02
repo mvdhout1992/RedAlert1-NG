@@ -112,7 +112,7 @@ RadarClass::RadarClass(void)
     , IsRadarActive(false)
     , IsRadarActivating(false)
     , IsRadarDeactivating(false)
-    , IsRadarJammedByPlayerMask(0U)
+    , IsRadarJammedByPlayerMask()
     , SpecialRadarFrame(0)
     , RadarAnimFrame(0)
     , RadarX(0)
@@ -265,10 +265,8 @@ bool RadarClass::Radar_Activate(int control)
     case 0:
         if (Map.IsSidebarActive) {
             if (IsRadarActive && !IsRadarDeactivating) {
-#ifndef REMASTER_BUILD
                 // MBL 07.20.2020: These are never being sent to the client, so handled there; Disabling here for good measure.
                 Sound_Effect(VOC_RADAR_OFF);
-#endif
                 IsRadarDeactivating = true;
                 IsRadarActive = false;
                 if (IsRadarActivating == true) {
@@ -285,10 +283,8 @@ bool RadarClass::Radar_Activate(int control)
     case 1:
         if (Map.IsSidebarActive) {
             if (!IsRadarActivating && !IsRadarActive) {
-#ifndef REMASTER_BUILD
                 // MBL 07.20.2020: These are never being sent to the client, so handled there; Disabling here for good measure.
                 Sound_Effect(VOC_RADAR_ON);
-#endif
                 IsRadarActivating = true;
                 if (IsRadarDeactivating == true) {
                     IsRadarDeactivating = false;
@@ -366,8 +362,6 @@ bool RadarClass::Radar_Activate(int control)
 void RadarClass::Draw_It(bool forced)
 {
     DisplayClass::Draw_It(forced);
-
-#ifndef REMASTER_BUILD // Legacy radar rendering not used. ST - 2/26/2020 3:53PM
 
     static const char* _hiresradarnames[] = {
         "natoradr.shp", // HOUSE_SPAIN,
@@ -469,8 +463,7 @@ void RadarClass::Draw_It(bool forced)
         }
     }
 
-    int shift = (int)_house;
-    if (IsRadarActivating || IsRadarDeactivating || (IsRadarJammedByPlayerMask & (1 << shift))) {
+    if (IsRadarActivating || IsRadarDeactivating || IsRadarJammedByPlayerMask.Has(_house)) {
         Radar_Anim();
         Map.Repair.Draw_Me(true);
         Map.Upgrade.Draw_Me(true);
@@ -482,11 +475,6 @@ void RadarClass::Draw_It(bool forced)
 
     if (Map.IsSidebarActive) {
         if (IsRadarActive) {
-
-            if (RunningAsDLL) {
-                BEnd(BENCH_RADAR);
-                return;
-            }
 
             /*
             **	If only a few of the radar pixels need to be redrawn, then find and redraw
@@ -615,11 +603,6 @@ void RadarClass::Draw_It(bool forced)
             FullRedraw = false;
             IsToRedraw = false;
 
-            if (RunningAsDLL) {
-                BEnd(BENCH_RADAR);
-                return;
-            }
-
             /*
             **	Display the country name on the cover plate when in multi play only.
             */
@@ -638,7 +621,6 @@ void RadarClass::Draw_It(bool forced)
         }
     }
     BEnd(BENCH_RADAR);
-#endif
 }
 
 /***************************************************************************
@@ -1014,13 +996,13 @@ void RadarClass::Plot_Radar_Pixel(CELL cell)
         **	Determine what (if any) vehicle or unit should be rendered in this blip.
         */
         int color = TBLACK; // Color of the pixel to plot.
-        unsigned int housebit = 1u << PlayerPtr->Class->House;
-        unsigned int celljammed = (*this)[cell].Jammed;
-        unsigned int jammed = celljammed & ~housebit;
+        HousesType house = PlayerPtr->Class->House;
+        HouseSetClass const& celljammed = (*this)[cell].Jammed;
+        bool jammed = !(celljammed & ~House_Set(house)).Is_Empty();
         if (!jammed && ((*this)[cell].IsMapped || Debug_Unshroud)) {
             // 		if (!jammed && ((*this)[cell].IsVisible || Debug_Unshroud)) {
             color = cellptr->Cell_Color(true);
-            if ((celljammed & housebit) && (color == TBLACK)) {
+            if (celljammed.Has(house) && (color == TBLACK)) {
                 color = BLACK; // FadingWayDark[color];
                 usjamming = true;
             }
@@ -1355,25 +1337,10 @@ void RadarClass::Cell_XY_To_Radar_Pixel(int cellx, int celly, int& x, int& y)
  *=============================================================================================*/
 bool RadarClass::Jam_Cell(CELL cell, HouseClass* house /*KO, bool shadeit*/)
 {
-    unsigned int jam = 1u << house->Class->House;
-    (*this)[cell].Jammed |= jam;
+    (*this)[cell].Jammed.Set(house->Class->House, true);
 
-    /*
-    ** Updated for client/server multiplayer. ST - 8/12/2019 11:00AM
-    */
-    if (Session.Type != GAME_GLYPHX_MULTIPLAYER) {
-        if (house != PlayerPtr)
-            Shroud_Cell(cell, PlayerPtr /*KO, shadeit*/);
-
-    } else {
-
-        for (int i = 0; i < Session.Players.Count(); i++) {
-            HouseClass* player_house = HouseClass::As_Pointer(Session.Players[i]->Player.ID);
-            if (player_house->IsHuman && player_house != house && !house->Is_Ally(player_house)) {
-                Shroud_Cell(cell, player_house);
-            }
-        }
-    }
+    if (house != PlayerPtr)
+        Shroud_Cell(cell, PlayerPtr /*KO, shadeit*/);
 
     Radar_Pixel(cell);
     return (true);
@@ -1397,9 +1364,8 @@ bool RadarClass::Jam_Cell(CELL cell, HouseClass* house /*KO, bool shadeit*/)
  *=============================================================================================*/
 bool RadarClass::UnJam_Cell(CELL cell, HouseClass* house)
 {
-    unsigned int jam = 1u << house->Class->House;
     (*this)[cell].Redraw_Objects();
-    (*this)[cell].Jammed &= ~jam;
+    (*this)[cell].Jammed.Set(house->Class->House, false);
     Radar_Pixel(cell);
     return (true);
 }
@@ -2236,7 +2202,7 @@ bool RadarClass::Next_Names_Page(void)
 bool RadarClass::Spy_Next_House(void)
 {
     bool tospy = false;
-    int spiedby = (1 << (PlayerPtr->Class->House));
+    HousesType spiedby = PlayerPtr->Class->House;
 
     IsPlayerNames = false;
     IsToRedraw = true;
@@ -2265,7 +2231,7 @@ bool RadarClass::Spy_Next_House(void)
     while (house < maxhouse && !tospy) {
         HouseClass* hptr = HouseClass::As_Pointer(house);
         if (hptr && hptr->IsActive && hptr != PlayerPtr) {
-            if (hptr->RadarSpied & spiedby) {
+            if (hptr->RadarSpied.Has(spiedby)) {
                 tospy = true;
                 SpyingOn = house;
                 break;
@@ -2321,7 +2287,7 @@ bool RadarClass::Draw_House_Info(void)
     y += 7 * RESFACTOR;
 
     HouseClass* ptr = HouseClass::As_Pointer(SpyingOn);
-    if (ptr && (ptr->RadarSpied & (1 << (PlayerPtr->Class->House)))) {
+    if (ptr && ptr->RadarSpied.Has(PlayerPtr->Class->House)) {
         PlayerColorType c_idx;
         RemapControlType* color;
         TextPrintType style;
@@ -2390,7 +2356,7 @@ bool RadarClass::Draw_House_Info(void)
         y += (6 * RESFACTOR) + 1;
         // count & print aircraft
         for (i = AIRCRAFT_NONE + 1, count = 0; i < AIRCRAFT_COUNT; i++) {
-            count += ptr->AQuantity[i];
+            count += ptr->Tracking().AQuantity[i];
         }
         sprintf(txt, "%d", count);
         Fancy_Text_Print(txt, RadX + RadOffX, y, color, BLACK, style);
@@ -2616,18 +2582,12 @@ bool RadarClass::Get_Jammed(HouseClass* player) const
     assert(player);
     if (player->IsGPSActive)
         return (false);
-    int shift = (int)player->Class->House;
-    return (IsRadarJammedByPlayerMask & (1 << shift)) ? true : false;
+    return (IsRadarJammedByPlayerMask.Has(player->Class->House));
 }
 
 void RadarClass::Set_Jammed(HousesType house, bool jam)
 {
-    int shift = (int)house;
-    if (jam) {
-        IsRadarJammedByPlayerMask |= (1 << shift);
-    } else {
-        IsRadarJammedByPlayerMask &= ~(1 << shift);
-    }
+    IsRadarJammedByPlayerMask.Set(house, jam);
 }
 
 void RadarClass::Set_Jammed(HouseClass* player, bool jam)

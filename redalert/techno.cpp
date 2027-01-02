@@ -145,7 +145,6 @@
 
 // Added for getting the input for special character keys from the client
 // - 6/26/2019 JAS
-extern bool DLL_Export_Get_Input_Key_State(KeyNumType key);
 
 /***************************************************************************
 **	These are the pointers to the special shape data that the units may need.
@@ -675,7 +674,7 @@ TechnoClass::TechnoClass(RTTIType rtti, int id, HousesType house)
     , FirepowerBias(1)
     , IdleTimer(0)
     , IronCurtainCountDown(0)
-    , SpiedBy(0)
+    , SpiedBy()
     , ArchiveTarget(TARGET_NONE)
     , House(HouseClass::As_Pointer(house))
     , Cloak(UNCLOAKED)
@@ -691,16 +690,8 @@ TechnoClass::TechnoClass(RTTIType rtti, int id, HousesType house)
 {
     // IsOwnedByPlayer = (PlayerPtr == House);
     // Added for multiplayer changes. ST - 4/24/2019 10:40AM
-    IsDiscoveredByPlayerMask = 0;
-#ifdef REMASTER_BUILD
-    if (Session.Type == GAME_NORMAL) {
-        IsOwnedByPlayer = (PlayerPtr == House);
-    } else {
-        IsOwnedByPlayer = House->IsHuman;
-    }
-#else
+    IsDiscoveredByPlayerMask = No_Houses();
     IsOwnedByPlayer = (PlayerPtr == House);
-#endif
 }
 
 /***********************************************************************************************
@@ -757,7 +748,6 @@ bool TechnoClass::Is_Reveal_In_Sync(HouseClass const* house) const
     switch (Session.Type) {
     case GAME_NORMAL:
     case GAME_SKIRMISH:
-    case GAME_GLYPHX_MULTIPLAYER:
         return (true);
 
     default:
@@ -3441,7 +3431,6 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
             */
             Mark(MARK_CHANGE);
 
-#ifndef REMASTER_BUILD
             if ((!IsOwnedByPlayer && !IsDiscoveredByPlayer)
                 || (!Map[Center_Coord()].IsMapped && (What_Am_I() != RTTI_AIRCRAFT || !IsOwnedByPlayer))) {
                 if (Session.Type == GAME_NORMAL) {
@@ -3458,44 +3447,6 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
                 }
             }
 
-#else
-
-        // If a projectile was fired from a unit that is hidden in the darkness,
-        //reveal that unit and a little area around it.
-        if (Session.Type == GAME_NORMAL) {
-            if ((!IsOwnedByPlayer && !IsDiscoveredByPlayer)
-                || (!Map[Center_Coord()].IsMapped && (What_Am_I() != RTTI_AIRCRAFT || !IsOwnedByPlayer))) {
-                Map.Sight_From(Coord_Cell(Center_Coord()), 2, PlayerPtr, false);
-            }
-        }
-
-        //For multiplayer games, only reveal the unit if the target is the **local player.
-        /*
-        ** For client/server multiplayer, we need to reveal for any human player that is the target. ST - 3/13/2019
-        *5:43PM
-        */
-        ObjectClass* obj = As_Object(target);
-        if (obj) {
-            HousesType tgt_owner = obj->Owner();
-
-            HouseClass* player = HouseClass::As_Pointer(tgt_owner);
-            if ((player != NULL) && player->IsHuman) {
-                if ((!Is_Owned_By_Player(player) && !Is_Discovered_By_Player(player))
-                    || (!Map[Coord_Cell(Center_Coord())].Is_Mapped(House)
-                        && (What_Am_I() != RTTI_AIRCRAFT || !Is_Owned_By_Player(player)))) {
-                    Map.Sight_From(Coord_Cell(Center_Coord()), 1, player, false);
-                }
-            }
-        }
-
-        /*
-        ** For electric zaps, immediately perform bullet logic.
-        */
-        if (weapon->IsElectric) {
-            bullet->AI();
-        }
-
-#endif
         }
 
         return (bullet);
@@ -3560,7 +3511,6 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
             **	Cooerce the movement mission into a queued movement mission if the ALT key was
             **	held down.
             */
-#ifndef REMASTER_BUILD
             //
             // MBL 04.14.2020 Original code KO, since is still active and can still hit
             //
@@ -3568,18 +3518,6 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
                 && (Keyboard->Down(Options.KeyQueueMove1) || Keyboard->Down(Options.KeyQueueMove2))) {
                 mission = MISSION_QMOVE;
             }
-#else
-        //
-        // MBL 04.14.2020 - Apply the same logic as above, using what is assigned as hotkeys
-        //
-        if (PlayerPtr && House) {
-            if (PlayerPtr == House) {
-                if (mission == MISSION_MOVE && PlayerPtr->IsQueuedMovementToggle) {
-                    mission = MISSION_QMOVE;
-                }
-            }
-        }
-#endif
             Queue_Mission(TargetClass(this), mission, target, destination);
         }
     }
@@ -3614,20 +3552,9 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
             if (object == this && CurrentObject.Count() == 1 && House->IsPlayerControl) {
                 return (ACTION_SELF);
             }
-#ifdef REMASTER_BUILD
-            // bool altdown = (Keyboard->Down(Options.KeyForceMove1) || Keyboard->Down(Options.KeyForceMove2));
-            // bool ctrldown = (Keyboard->Down(Options.KeyForceAttack1) || Keyboard->Down(Options.KeyForceAttack2));
-            // bool shiftdown = (Keyboard->Down(Options.KeySelect1) || Keyboard->Down(Options.KeySelect2));
-            // Added for getting the input for special character keys from the client
-            // - 6/26/2019 JAS
-            bool altdown = DLL_Export_Get_Input_Key_State(KN_LALT);
-            bool ctrldown = DLL_Export_Get_Input_Key_State(KN_LCTRL);
-            bool shiftdown = DLL_Export_Get_Input_Key_State(KN_LSHIFT);
-#else
         bool altdown = (Keyboard->Down(Options.KeyForceMove1) || Keyboard->Down(Options.KeyForceMove2));
         bool ctrldown = (Keyboard->Down(Options.KeyForceAttack1) || Keyboard->Down(Options.KeyForceAttack2));
         bool shiftdown = (Keyboard->Down(Options.KeySelect1) || Keyboard->Down(Options.KeySelect2));
-#endif
             /*
             **	Special guard area mission is possible if both the control and the
             **	alt keys are held down.
@@ -3744,20 +3671,9 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
 
         CellClass const* cellptr = &Map[cell];
         OverlayTypeClass const* optr = NULL;
-#ifdef REMASTER_BUILD
-        // bool altdown = (Keyboard->Down(Options.KeyForceMove1) || Keyboard->Down(Options.KeyForceMove2));
-        // bool ctrldown = (Keyboard->Down(Options.KeyForceAttack1) || Keyboard->Down(Options.KeyForceAttack2));
-        // bool shiftdown = (Keyboard->Down(Options.KeySelect1) || Keyboard->Down(Options.KeySelect2));
-        // Added for getting the input for special character keys from the client
-        // - 6/26/2019 JAS
-        bool altdown = DLL_Export_Get_Input_Key_State(KN_LALT);
-        bool ctrldown = DLL_Export_Get_Input_Key_State(KN_LCTRL);
-        bool shiftdown = DLL_Export_Get_Input_Key_State(KN_LSHIFT);
-#else
     bool altdown = (Keyboard->Down(Options.KeyForceMove1) || Keyboard->Down(Options.KeyForceMove2));
     bool ctrldown = (Keyboard->Down(Options.KeyForceAttack1) || Keyboard->Down(Options.KeyForceAttack2));
     bool shiftdown = (Keyboard->Down(Options.KeySelect1) || Keyboard->Down(Options.KeySelect2));
-#endif
         /*
         **	Disable recognizing the <CTRL> key forced fire option when dealing with buildings.
         */
@@ -4185,21 +4101,6 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
                     Map.AI(input, 0, 0);
                 }
             }
-#ifdef REMASTER_BUILD
-            /*
-            ** May trigger an achievement. ST - 11/14/2019 1:56PM
-            */
-            if (Session.Type == GAME_NORMAL && !House->IsHuman && source && source->House && source->House->IsHuman) {
-                TechnoTypeClass const* object_type = Techno_Type_Class();
-                if (object_type) {
-
-                    RTTIType what = What_Am_I();
-                    if (what == RTTI_AIRCRAFT || what == RTTI_INFANTRY || what == RTTI_UNIT || what == RTTI_VESSEL) {
-                        On_Achievement_Event(source->House, "UNIT_DESTROYED", object_type->IniName);
-                    }
-                }
-            }
-#endif
             break;
 
         /*
@@ -5206,7 +5107,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
         **	defensive structures.
         */
         if (What_Am_I() == RTTI_BUILDING && ((BuildingClass*)this)->Class->Power) {
-            if (House->BScan & (STRUCTF_ATOWER | STRUCTF_OBELISK)) {
+            if (House->Tracking().BScan.Has_Any({STRUCT_ATOWER, STRUCT_OBELISK})) {
                 value += Techno_Type_Class()->Reward;
             }
         }
@@ -5745,7 +5646,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
      * HISTORY:                                                                                    *
      *   07/29/1995 JLB : Created.                                                                 *
      *=============================================================================================*/
-    int TechnoClass::Get_Ownable(void) const
+    HouseSetClass TechnoClass::Get_Ownable(void) const
     {
         assert(IsActive);
 
@@ -6276,11 +6177,9 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
             int yval = -1;
             int group = ((FootClass*)this)->Group;
 
-#ifndef REMASTER_BUILD
             // Original code was Group + 1, remaster changed that and it affects legacy renderer.
             // Add 1 here to correct standalone group number.
             ++group;
-#endif
 
             if (Class_Of().Max_Pips())
                 yval -= 4;
@@ -6304,7 +6203,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
         ** factory-producing item or whatever.
         */
         if (What_Am_I() == RTTI_BUILDING) {
-            int spiedby = Spied_By() & (1 << (PlayerPtr->Class->House));
+            bool spiedby = Spied_By().Has(PlayerPtr->Class->House);
 
             /*
             ** Print word "Decoy" above buildings that are spied upon or fake
@@ -6628,24 +6527,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
             Map.Sight_From(Coord_Cell(Coord), sight_range, House, incremental);
 
 #if (0) // Leaving this here for posterity, in case we need it for revealing allies. ST - 10/17/2019 10:51AM
-            /*
-            ** Changed this function to reveal for the appropriate players in GlyphX multiplayer. ST - 8/7/2019 11:34AM
-            */
-            if (Session.Type != GAME_GLYPHX_MULTIPLAYER) {
-
-                Map.Sight_From(Coord_Cell(Coord), sight_range, House, incremental);
-
-            } else {
-
-                for (int i = 0; i < Session.Players.Count(); i++) {
-                    HousesType house_type = Session.Players[i]->Player.ID;
-                    HouseClass* house = HouseClass::As_Pointer(house_type);
-
-                    if (Is_Owned_By_Player(house) || Is_Discovered_By_Player(house)) {
-                        Map.Sight_From(Coord_Cell(Center_Coord()), sight_range, house, incremental);
-                    }
-                }
-            }
+            Map.Sight_From(Coord_Cell(Coord), sight_range, House, incremental);
 #endif
         }
     }
@@ -6724,13 +6606,12 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
         , SightRange(0)
         , Cost(0)
         , Level(-1)
-        , Prerequisite(STRUCTF_NONE)
         , Risk(0)
         , Reward(0)
         , MaxSpeed(MPH_IMMOBILE)
         , Speed(speed)
         , MaxAmmo(-1)
-        , Ownable(0)
+        , Ownable()
         , CameoData(NULL)
         , Rotation(rotation)
         , ROT(0)
@@ -6744,6 +6625,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
         , SecondaryLateral(secondarylateral)
         , Points(0)
     {
+        Prerequisite.Clear();
     }
 
     /***********************************************************************************************
@@ -6783,7 +6665,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
      * HISTORY:                                                                                    *
      *   07/29/1995 JLB : Created.                                                                 *
      *=============================================================================================*/
-    int TechnoTypeClass::Get_Ownable(void) const
+    HouseSetClass TechnoTypeClass::Get_Ownable(void) const
     {
         if (IsDoubleOwned && Session.Type != GAME_NORMAL) {
             return (Ownable | HOUSEF_SOVIET | HOUSEF_ALLIES);
@@ -7198,10 +7080,10 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
     {
         if (player && player->Class) {
             int shift = (int)player->Class->House;
-            return (IsDiscoveredByPlayerMask & (1 << shift)) ? true : false;
+            return (IsDiscoveredByPlayerMask.Has(shift));
         } else {
             int shift = (int)PlayerPtr->Class->House;
-            return (IsDiscoveredByPlayerMask & (1 << shift)) ? true : false;
+            return (IsDiscoveredByPlayerMask.Has(shift));
         }
         return false;
     }
@@ -7226,9 +7108,9 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
         } else {
             shift = (int)PlayerPtr->Class->House;
         }
-        IsDiscoveredByPlayerMask |= (1 << shift);
+        IsDiscoveredByPlayerMask.Set(shift, true);
 
-        if (Session.Type != GAME_GLYPHX_MULTIPLAYER && player == PlayerPtr) {
+        if (player == PlayerPtr) {
             IsDiscoveredByPlayer = true;
         }
     }
@@ -7247,7 +7129,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
      *=============================================================================================*/
     void TechnoClass::Clear_Discovered_By_Players()
     {
-        IsDiscoveredByPlayerMask = 0;
+        IsDiscoveredByPlayerMask = No_Houses();
         IsDiscoveredByPlayer = false;
     }
 
@@ -7283,7 +7165,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
      * HISTORY:                                                                                    *
      *   10/31/2019 - SKY                                                                          *
      *=============================================================================================*/
-    unsigned TechnoClass::Spied_By() const
+    HouseSetClass TechnoClass::Spied_By() const
     {
         return SpiedBy;
     }
@@ -7302,5 +7184,5 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
      *=============================================================================================*/
     bool TechnoClass::Is_Info_Visible_To_Player() const
     {
-        return (Spied_By() & (1 << PlayerPtr->Class->House)) != 0 || Spawner.Is_Spectator(PlayerPtr->Class->House);
+        return Spied_By().Has(PlayerPtr->Class->House) || Spawner.Is_Spectator(PlayerPtr->Class->House);
     }

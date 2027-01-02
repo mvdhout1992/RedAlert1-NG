@@ -38,7 +38,6 @@
  *                                                                         				*
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-#ifndef REMASTER_BUILD
 #include "function.h"
 #include "textbtn.h"
 #include "gauge.h"
@@ -739,4 +738,3 @@ bool Send_Remote_File(char* file_name, int gametype)
 
     return (return_code);
 }
-#endif

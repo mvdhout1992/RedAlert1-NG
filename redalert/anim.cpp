@@ -279,13 +279,6 @@ void AnimClass::Draw_It(int x, int y, WindowNumberType window) const
                 alt = true;
                 break;
 
-#ifdef REMASTER_BUILD
-            case ANIM_BEACON_VIRTUAL:
-                width = 29;
-                height = 39;
-                flags = flags | SHAPE_BOTTOM | SHAPE_COMPACT;
-                break;
-#endif
             }
 
             /*
@@ -516,7 +509,7 @@ void* AnimClass::operator new(size_t) noexcept
     if (ptr != NULL) {
         ((AnimClass*)ptr)->Set_Active();
     } else {
-        GlyphX_Debug_Print("AnimClass::operator new FAILED");
+        DBG_LOG("AnimClass::operator new FAILED");
     }
     return (ptr);
 }
@@ -603,7 +596,7 @@ AnimClass::AnimClass(AnimType animnum, COORDINATE coord, unsigned char timedelay
 
     AnimClass::Unlimbo(coord);
 
-    VisibleFlags = static_cast<unsigned int>(-1);
+    VisibleFlags = All_Houses();
 
     /*
     **	Drop zone smoke always reveals the map around itself.
@@ -1286,11 +1279,9 @@ void AnimClass::Do_Atom_Damage(HousesType ownerhouse, CELL cell)
     if (Session.Type == GAME_NORMAL) {
         radius = 4;
         rawdamage = Rule.AtomDamage;
-#ifndef REMASTER_BUILD
         if (!Is_Replay_Seeking()) {
             WhitePalette.Set(FADE_PALETTE_SLOW, Call_Back); //TO_FIX. ST 5/8/2019
         }
-#endif
     } else {
         radius = 3;
         rawdamage = Rule.AtomDamage / 5;
@@ -1299,11 +1290,9 @@ void AnimClass::Do_Atom_Damage(HousesType ownerhouse, CELL cell)
     Wide_Area_Damage(Cell_Coord(cell), radius * CELL_LEPTON_W, rawdamage, building, WARHEAD_FIRE);
     Shake_The_Screen(3);
     if (Session.Type == GAME_NORMAL) {
-#ifndef REMASTER_BUILD
         if (!Is_Replay_Seeking()) {
             GamePalette.Set(FADE_PALETTE_SLOW, Call_Back); //TO_FIX. ST 5/8/2019
         }
-#endif
     }
 #endif
 }
@@ -1316,7 +1305,7 @@ void AnimClass::Set_Owner(HousesType owner)
     }
 }
 
-void AnimClass::Set_Visible_Flags(unsigned flags)
+void AnimClass::Set_Visible_Flags(HouseSetClass const& flags)
 {
     VisibleFlags = flags;
     if (Target_Legal(VirtualAnimTarget)) {

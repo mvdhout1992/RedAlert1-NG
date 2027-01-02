@@ -119,7 +119,7 @@ void Check_For_Focus_Loss(void)
 {
 #if defined(SDL_BUILD)
     Keyboard->Check();
-#elif defined(_WIN32) && !defined(REMASTER_BUILD) // PG
+#elif defined(_WIN32) // PG
     static BOOL focus_last_time = 1;
     MSG msg;
 
@@ -163,7 +163,7 @@ void Check_For_Focus_Loss(void)
 }
 
 extern bool InMovie;
-#if !defined(REMASTER_BUILD) && defined(_WIN32) && !defined(SDL_BUILD)
+#if defined(_WIN32) && !defined(SDL_BUILD)
 long FAR PASCAL Windows_Procedure(HWND hwnd, UINT message, UINT wParam, LONG lParam)
 {
 
@@ -384,10 +384,6 @@ HANDLE DebugFile = INVALID_HANDLE_VALUE;
 void Create_Main_Window(HANDLE instance, int command_show, int width, int height)
 
 {
-#ifdef REMASTER_BUILD
-    MainWindow = NULL;
-    return;
-#else // PG
     HWND hwnd;
     WNDCLASSA wndclass;
     //
@@ -442,7 +438,6 @@ void Create_Main_Window(HANDLE instance, int command_show, int width, int height
     Misc_Focus_Loss_Function = &Focus_Loss;
     Misc_Focus_Restore_Function = &Focus_Restore;
     Gbuffer_Focus_Loss_Function = &Focus_Loss;
-#endif
 }
 
 void Window_Dialog_Box(HANDLE hinst, LPCTSTR lpszTemplate, HWND hwndOwner, DLGPROC dlgprc)
@@ -581,9 +576,7 @@ void Assert_Failure(const char* expression, int line, const char* file)
     /*
     **	The game can't go on without the systems that were just shut down.
     */
-    if (!RunningAsDLL) {
-        exit(EXIT_FAILURE);
-    }
+    exit(EXIT_FAILURE);
     _failed = false;
 }
 #endif
@@ -616,7 +609,7 @@ void Memory_Error_Handler(void)
 #ifdef _WIN32
     PostMessage(MainWindow, WM_DESTROY, 0, 0);
 #endif
-#if !defined(REMASTER_BUILD) && defined(_WIN32) && !defined(SDL_BUILD)
+#if defined(_WIN32) && !defined(SDL_BUILD)
     do {
         Keyboard->Check();
     } while (ReadyToQuit == 1);

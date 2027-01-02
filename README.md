@@ -1,5 +1,5 @@
 # Vanilla Conquer
-Vanilla Conquer is a fully portable version of the first generation C&C engine and is capable of running both Tiberian Dawn and Red Alert on multiple platforms. It can also be used for mod development for the Remastered Collection.
+Vanilla Conquer is a fully portable version of the first generation C&C engine and is capable of running both Tiberian Dawn and Red Alert on multiple platforms. It can also be used for mod development for Tiberian Dawn in the Remastered Collection.
 
 The main focus of Vanilla Conquer is to keep the default out-of-box experience faithful to what the games were back when they were released and work as a drop-in replacement for the original executables while also providing bug fixes, compatiblity and quality of life improvements.
 
@@ -151,7 +151,7 @@ The sidebar gets more rows on a higher screen if the art for it is present, for 
 
 #### Games with 16 players in VanillaRA
 
-Skirmish and network games can have up to 16 players, including computer players. Everybody in a network game needs a version that supports this, also in games with fewer players. The Remastered build still has the limit of eight players.
+Skirmish and network games can have up to 16 players, including computer players. Everybody in a network game needs a version that supports this, also in games with fewer players.
 
 - The new colors are white, black, flaming blue, bright green, magenta, bright yellow, navy and fire. White, black and flaming blue come from the [ra303p-iran](https://github.com/mvdhout1992/ra303p-iran) patch, and fire is based on a color of Nyerguds' Tiberian Dawn patches.
 - Players start on waypoints 0 to 15 of the map. If a map has fewer start waypoints than players, the others start on random positions. A game with more than eight players only uses waypoints 8 to 15 that are on passable ground inside the map.
@@ -338,13 +338,17 @@ Four command line switches let VanillaRA run without getting in the way, for exa
 vanillara -MINIMIZED -NOAUDIO -NOINTRO -LOCALHOST
 ```
 
+`-DUMPTYPES` writes `TYPES.TXT` to the working directory and exits. The file lists every type and rule with the value that the game uses after it has read the rules files. It does not contain the changes of maps or of `mplayer.ini`.
+
+In network games, players can only play together if their rules and their map are the same. The lobby compares `rules.ini`, `aftrmath.ini` and `mplayer.ini`. A player with another version of the map gets the map of the host. Before the first frame, the game compares the rules in use, including the changes of the map. If these differ, the match does not start and each player gets a `TYPES.TXT` to compare. Rules that only change pictures, sounds or messages can differ.
+
 ### Remastered
 
-The build process will produce _Vanilla_TD_ and _Vanilla_RA_ directories in your build directory if you enable them with `-DBUILD_REMASTERTD=ON` and `-DBUILD_REMASTERRA=ON`.
-These work as mods for the Remastered Collection.
+The build process will produce a _Vanilla_TD_ directory in your build directory if you enable it with `-DBUILD_REMASTERTD=ON`.
+This works as a mod for the Remastered Collection. Red Alert can not be built as a mod for the Remastered Collection.
 
 To manually install a local Remastered mod, launch both games once then head to _My Documents/CnCRemastered/CnCRemastered/Mods_.
-You should see _Tiberian\_Dawn_ and _Red\_Alert_ directories.
+You should see a _Tiberian\_Dawn_ directory.
 
 #### Tiberian Dawn
 
@@ -357,14 +361,3 @@ The directory structure should look like this:
     My Documents/CnCRemastered/CnCRemastered/Mods/Tiberian_Dawn/Vanilla_TD/GameConstants_Mod.xml
 
 You should now see the new mod in the mods list of Tiberian Dawn Remastered.
-
-#### Red Alert
-
-Copy the _Vanilla_RA_ directory to the _Red\_Alert_ directory.
-
-The directory structure should look like this:
-
-    My Documents/CnCRemastered/CnCRemastered/Mods/Red_Alert/Vanilla_RA/Data/RedAlert.dll
-    My Documents/CnCRemastered/CnCRemastered/Mods/Red_Alert/Vanilla_RA/ccmod.json
-
-You should now see the new mod in the mods list of Red Alert Remastered.

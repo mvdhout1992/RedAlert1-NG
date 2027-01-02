@@ -36,7 +36,7 @@ SpawnerClass::HouseSettings::HouseSettings()
     , Handicap(-1)
     , StartWaypoint(-1)
     , IsSpectator(false)
-    , Allies(0)
+    , Allies()
 {
 }
 
@@ -557,7 +557,6 @@ void SpawnerClass::Read_Houses(CCINIClass& ini)
         "HouseAllyFive",
         "HouseAllySix",
         "HouseAllySeven",
-#ifndef REMASTER_BUILD
         "HouseAllyEight",
         "HouseAllyNine",
         "HouseAllyTen",
@@ -566,7 +565,6 @@ void SpawnerClass::Read_Houses(CCINIClass& ini)
         "HouseAllyThirteen",
         "HouseAllyFourteen",
         "HouseAllyFifteen",
-#endif
     };
 
     HasPresetAllies = false;
@@ -597,7 +595,7 @@ void SpawnerClass::Read_Houses(CCINIClass& ini)
         for (int j = 0; j < ARRAY_SIZE(_ally_entries); j++) {
             int ally = ini.Get_Int(name, _ally_entries[j], 0);
             if (ally >= HOUSE_MULTI1 && ally < HOUSE_MULTI1 + MAX_PLAYERS && ally != HOUSE_MULTI1 + i) {
-                settings.Allies |= 1u << ally;
+                settings.Allies.Set(ally, true);
                 HasPresetAllies = true;
             }
         }
@@ -646,7 +644,7 @@ void SpawnerClass::Setup_Houses()
         }
 
         for (HousesType ally = HOUSE_MULTI1; ally < HOUSE_COUNT; ally++) {
-            if ((settings->Allies & (1u << ally)) != 0 && Settings_For(ally) != NULL) {
+            if (settings->Allies.Has(ally) && Settings_For(ally) != NULL) {
                 hptr->Make_Ally(ally);
             }
         }

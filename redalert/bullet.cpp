@@ -410,14 +410,8 @@ void BulletClass::AI(void)
         if (Payback != NULL && Class->Type == BULLET_GPS_SATELLITE) {
 
             bool reveal = false;
-            if (Session.Type != GAME_GLYPHX_MULTIPLAYER) {
-                if (Payback->House == PlayerPtr) {
-                    reveal = true;
-                }
-            } else {
-                if (Payback->House->IsHuman) {
-                    reveal = true;
-                }
+            if (Payback->House == PlayerPtr) {
+                reveal = true;
             }
             if (reveal) {
                 if (!Map.Is_Radar_Active()) {
@@ -1098,7 +1092,7 @@ void BulletClass::Bullet_Explodes(bool forced)
         ** and if there's no animation, there won't be any damage.
         */
         if (!aptr && anim == ANIM_ATOM_BLAST) {
-            GlyphX_Debug_Print("FAILED to create ANIM_ATOM_BLAST");
+            DBG_LOG("FAILED to create ANIM_ATOM_BLAST");
             HousesType house = HOUSE_NONE;
             if (Payback) {
                 house = Payback->House->Class->House;
@@ -1121,14 +1115,8 @@ void BulletClass::Bullet_Explodes(bool forced)
     if (Payback && Class->Type == BULLET_GPS_SATELLITE) {
 
         bool reveal = false;
-        if (Session.Type != GAME_GLYPHX_MULTIPLAYER) {
-            if (Payback->House == PlayerPtr) {
-                reveal = true;
-            }
-        } else {
-            if (Payback->House->IsHuman) {
-                reveal = true;
-            }
+        if (Payback->House == PlayerPtr) {
+            reveal = true;
         }
 
         if (reveal) {

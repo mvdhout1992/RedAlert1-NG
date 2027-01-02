@@ -91,7 +91,6 @@ extern char* TheaterShapeBufferStart;
 extern unsigned int IsTheaterShape;
 
 extern void Free_Heaps(void);
-extern void DLL_Shutdown(void);
 
 /* Set global variables that require RESFACTOR value.  */
 void Set_Resfactor_Globals(int resfactor)
@@ -129,51 +128,6 @@ void Set_Resfactor_Globals(int resfactor)
     memcpy((void*)WindowList, (void*)windowlist, sizeof(windowlist));
 }
 
-#if defined REMASTER_BUILD && defined _WIN32
-BOOL WINAPI DllMain(HINSTANCE instance, unsigned int fdwReason, void* lpvReserved)
-{
-    lpvReserved;
-
-    switch (fdwReason) {
-
-    case DLL_PROCESS_ATTACH:
-        ProgramInstance = instance;
-        break;
-
-    case DLL_PROCESS_DETACH:
-        /*
-        ** Red Alert doesn't clean up memory. Do some of that here.
-        */
-        MFCD::Free_All();
-
-        if (BigShapeBufferStart) {
-            Free(BigShapeBufferStart);
-            BigShapeBufferStart = NULL;
-        }
-
-        if (TheaterShapeBufferStart) {
-            Free(TheaterShapeBufferStart);
-            TheaterShapeBufferStart = NULL;
-        }
-
-        if (_ShapeBuffer) {
-            delete[] _ShapeBuffer;
-            _ShapeBuffer = NULL;
-        }
-
-        DLL_Shutdown();
-        Free_Heaps();
-        break;
-
-    case DLL_THREAD_ATTACH:
-    case DLL_THREAD_DETACH:
-        break;
-    }
-
-    return true;
-}
-#endif
-
 /*
 **	Tells the player why the game can't start.
 */
@@ -203,94 +157,6 @@ static void Startup_Error(char const* message)
  * HISTORY:                                                                                    *
  *   03/20/1995 JLB : Created.                                                                 *
  *=============================================================================================*/
-#ifdef REMASTER_BUILD
-// int PASCAL WinMain(HINSTANCE, HINSTANCE, char *, int )
-// PG int PASCAL WinMain ( HINSTANCE instance , HINSTANCE , char * command_line , int command_show )
-int main(int, char*[]);
-
-int DLL_Startup(const char* command_line_in)
-{
-    /* Construct argc and argv from command_line_in. Remaster build requires
-    ** that first argument is a full path to DLL, not executable. Furthermore, it
-    ** seems to override the argv to include extra parameters which the DLL
-    ** expects. Getting the argc and argv from executable will result in
-    ** a crash trying to read the font files. */
-
-    RunningAsDLL = true;
-    HINSTANCE instance = ProgramInstance;
-    char command_line[1024];
-    int argc = 0;
-    unsigned command_scan;
-    char command_char;
-    char* argv[20];
-    char path_to_exe[280];
-
-    strcpy(command_line, command_line_in);
-    ProgramInstance = instance;
-
-    /*
-    ** Get the full path to the .DLL
-    */
-    DWORD readed = GetModuleFileNameA(instance, &path_to_exe[0], 280);
-    if (readed >= 280 - 1) {
-        MessageBoxA(NULL, "Path to remaster is too large.", "Command & Conquer", MB_ICONEXCLAMATION | MB_OK);
-        return -1;
-    }
-
-    /*
-    ** First argument is supposed to be a pointer to the .EXE that is running
-    ** - False. Must be a pointer to the DLL - giulianob 07/11/2021
-    **
-    */
-    argc = 1;                  // Set argument count to 1
-    argv[0] = &path_to_exe[0]; // Set 1st command line argument to point to full path
-
-    /*
-    ** Get pointers to command line arguments just like if we were in DOS
-    **
-    ** The command line we get is cr/zero? terminated.
-    **
-    */
-
-    command_scan = 0;
-
-    /* This certainly can be improved, but worse than this is not working :)*/
-
-    do {
-        /*
-        ** Scan for non-space character on command line
-        */
-        do {
-            command_char = *(command_line + command_scan++);
-        } while (command_char == ' ');
-
-        if (command_char != 0 && command_char != 13) {
-            argv[argc++] = command_line + command_scan - 1;
-
-            /*
-            ** Scan for space character on command line
-            */
-            bool in_quotes = false;
-            do {
-                command_char = *(command_line + command_scan++);
-                if (command_char == '"') {
-                    in_quotes = !in_quotes;
-                }
-            } while ((in_quotes || command_char != ' ') && command_char != 0 && command_char != 13);
-
-            *(command_line + command_scan - 1) = 0;
-        }
-
-    } while (command_char != 0 && command_char != 13 && argc < 20);
-
-    if (argc >= 20) {
-        MessageBoxA(NULL, "Too many arguments on command line.", "Command & Conquer", MB_ICONEXCLAMATION | MB_OK);
-        return -1;
-    }
-
-    return main(argc, argv);
-}
-#endif //REMASTER_BUILD
 
 int main(int argc, char* argv[])
 {
@@ -353,7 +219,6 @@ int main(int argc, char* argv[])
             Settings.Video.Windowed = true;
         }
 
-#ifndef REMASTER_BUILD
         /* If DOSMode is enabled, adjust resolution accordingly. */
         if (Settings.Video.DOSMode) {
             RESFACTOR = 1;
@@ -366,7 +231,6 @@ int main(int argc, char* argv[])
             ScreenWidth = Bound(Settings.Video.GameWidth, 640, 3040) & ~7;
             ScreenHeight = Bound(Settings.Video.GameHeight, 400, 2880) & ~1;
         }
-#endif
         Set_Resfactor_Globals(RESFACTOR);
 
 #if defined(_WIN32) && !defined(SDL_BUILD)
@@ -378,13 +242,9 @@ int main(int argc, char* argv[])
 
         bool video_success = false;
 
-#ifdef REMASTER_BUILD
-        video_success = true;
-#else
         if (Set_Video_Mode(ScreenWidth, ScreenHeight, 8)) {
             video_success = true;
         }
-#endif
 
         if (!video_success) {
             Startup_Error(TEXT_VIDEO_ERROR);
@@ -392,12 +252,6 @@ int main(int argc, char* argv[])
             return (EXIT_FAILURE);
         }
 
-#ifdef REMASTER_BUILD // ST - 1/3/2019 2:11PM
-
-        VisiblePage.Init(ScreenWidth, ScreenHeight, NULL, 0, (GBC_Enum)0);
-        HiddenPage.Init(ScreenWidth, ScreenHeight, NULL, 0, (GBC_Enum)0);
-
-#else
         VisiblePage.Init(ScreenWidth, ScreenHeight, NULL, 0, (GBC_Enum)(GBC_VISIBLE | GBC_VIDEOMEM));
 
         /*
@@ -446,7 +300,6 @@ int main(int argc, char* argv[])
                 VisiblePage.Attach_DD_Surface(&HiddenPage);
             }
         }
-#endif
 
         SeenBuff.Attach(&VisiblePage, 0, 0, ScreenWidth, ScreenHeight);
         HidPage.Attach(&HiddenPage, 0, 0, ScreenWidth, ScreenHeight);
@@ -501,10 +354,6 @@ int main(int argc, char* argv[])
 
         Main_Game(argc, argv);
 
-        if (RunningAsDLL) { // PG
-            return (EXIT_SUCCESS);
-        }
-
         /*
         ** Save settings if they were changed during gameplay.
         */
@@ -537,7 +386,7 @@ int main(int argc, char* argv[])
         PostMessage(MainWindow, WM_DESTROY, 0, 0);
 #endif
 
-#if !defined(REMASTER_BUILD) && defined(_WIN32) && !defined(SDL_BUILD)
+#if defined(_WIN32) && !defined(SDL_BUILD)
         /*
         ** Wait until the message handler has dealt with the message
         */
@@ -555,14 +404,6 @@ int main(int argc, char* argv[])
 /* Initialize DirectDraw and surfaces */
 bool InitDDraw(void)
 {
-#ifdef REMASTER_BUILD
-    VisiblePage.Init(ScreenWidth, ScreenHeight, NULL, 0, (GBC_Enum)(GBC_VISIBLE | GBC_VIDEOMEM));
-    HiddenPage.Init(ScreenWidth, ScreenHeight, NULL, 0, (GBC_Enum)GBC_VIDEOMEM);
-    VisiblePage.Attach_DD_Surface(&HiddenPage);
-    SeenBuff.Attach(&VisiblePage, 0, 0, 3072, 3072);
-    HidPage.Attach(&HiddenPage, 0, 0, 3072, 3072);
-
-#else
     bool video_success = false;
 
     if (Set_Video_Mode(ScreenWidth, ScreenHeight, 8)) {
@@ -622,7 +463,6 @@ bool InitDDraw(void)
 
     SeenBuff.Attach(&VisiblePage, 0, 0, ScreenWidth, ScreenHeight);
     HidPage.Attach(&HiddenPage, 0, 0, ScreenWidth, ScreenHeight);
-#endif
     return true;
 }
 
@@ -645,17 +485,13 @@ bool InitDDraw(void)
  *=============================================================================================*/
 void Prog_End(const char* why, bool fatal)
 {
-    GlyphX_Debug_Print("Prog_End()");
+    DBG_LOG("Prog_End()");
 
     if (why) {
-        GlyphX_Debug_Print(why);
+        DBG_LOG(why);
     }
     if (fatal) {
         *((int*)0) = 0;
-    }
-
-    if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-        return;
     }
 
     Sound_End();
@@ -671,19 +507,15 @@ void Print_Error_End_Exit(char* string)
 {
     Prog_End(string, true);
     printf("%s\n", string);
-    if (!RunningAsDLL) {
-        exit(1);
-    }
+    exit(1);
 }
 
 void Print_Error_Exit(char* string)
 {
-    GlyphX_Debug_Print(string);
+    DBG_LOG(string);
 
     printf("%s\n", string);
-    if (!RunningAsDLL) {
-        exit(1);
-    }
+    exit(1);
 }
 
 /***********************************************************************************************
@@ -702,10 +534,6 @@ void Print_Error_Exit(char* string)
  *=============================================================================================*/
 void Emergency_Exit(int code)
 {
-    if (RunningAsDLL) { // PG
-        return;
-    }
-
     /*
     ** Clear out the video buffers so we dont glitch when we lose focus
     */
@@ -735,7 +563,7 @@ void Emergency_Exit(int code)
     PostMessage(MainWindow, WM_DESTROY, 0, 0);
 #endif
 
-#if !defined(REMASTER_BUILD) && defined(_WIN32) && !defined(SDL_BUILD)
+#if defined(_WIN32) && !defined(SDL_BUILD)
     /*
     ** Wait until the message handler has dealt with the message
     */

@@ -132,20 +132,9 @@ BooleanVectorClass DisplayClass::CellRedraw;
 */
 DisplayClass::TacticalClass DisplayClass::TacButton;
 
-//
-// We need a way to bypass visible view checks when we are running in the context of GlyphX without using the
-// internal C&C renderer. We shouldn't know or care what the user is actually looking at
-// ST - 4/17/2019 9:01AM
-//
-bool DisplayClass::IgnoreViewConstraints = false;
-
 static int const TEX_X = 0;
 static int const TEX_Y = 6;
 static int const TEX_W = 14;
-
-// Added for getting the input for special character keys from the client
-// - 6/26/2019 JAS
-extern bool DLL_Export_Get_Input_Key_State(KeyNumType key);
 
 /***********************************************************************************************
  * DisplayClass::DisplayClass -- Default constructor for display class.                        *
@@ -244,12 +233,7 @@ void DisplayClass::One_Time(void)
     ShadowShapes = MFCD::Retrieve("SHADOW.SHP");
 #endif
 
-#ifdef REMASTER_BUILD
-    // PG Set_View_Dimensions(0, 8 * RESFACTOR);
-    Set_View_Dimensions(0, 0);
-#else
     Set_View_Dimensions(0, 8 * RESFACTOR);
-#endif
 }
 
 /***********************************************************************************************
@@ -396,9 +380,7 @@ void DisplayClass::Init_Theater(TheaterType theater)
 
     OriginalPalette = GamePalette;
 
-#ifndef REMASTER_BUILD
     Restore_Extra_Colors();
-#endif
 
     Build_Fading_Table(GamePalette.Get_Data(), FadingGreen, GREEN, 110);
 
@@ -575,9 +557,7 @@ void DisplayClass::Set_View_Dimensions_By_Pixels(int x, int y, int width, int he
     */
     TacScreenWidth = width;
     TacScreenHeight = height;
-#ifndef REMASTER_BUILD
     Get_Zoomed_View_Size(width, height);
-#endif
     TacLeptonWidth = Pixel_To_Lepton(width);
     TacLeptonHeight = Pixel_To_Lepton(height);
     // TacLeptonHeight = height * CELL_LEPTON_H;
@@ -586,13 +566,8 @@ void DisplayClass::Set_View_Dimensions_By_Pixels(int x, int y, int width, int he
     **	Adjust the tactical cell if it is now in an invalid position
     **	because of the changed dimensions.
     */
-#ifdef REMASTER_BUILD
-    int xx = 0; // Coord_X(TacticalCoord) - (MapCellX * CELL_LEPTON_W);
-    int yy = 0; // Coord_Y(TacticalCoord) - (MapCellY * CELL_LEPTON_H);
-#else
     int xx = Coord_X(TacticalCoord) - (MapCellX * CELL_LEPTON_W);
     int yy = Coord_Y(TacticalCoord) - (MapCellY * CELL_LEPTON_H);
-#endif
 
     Confine_Rect(
         &xx, &yy, TacLeptonWidth, TacLeptonHeight, MapCellWidth * CELL_LEPTON_W, MapCellHeight * CELL_LEPTON_H);
@@ -1072,7 +1047,6 @@ void DisplayClass::AI(KeyNumType& input, int x, int y)
             || Get_Mouse_Y() >= (TacPixelY + TacScreenHeight))) {
         Mouse_Left_Release(-1, Screen_To_View(Get_Mouse_X()), Screen_To_View(Get_Mouse_Y()), NULL, ACTION_NONE);
     }
-#ifndef REMASTER_BUILD
     Zoom_AI();
 
     /*
@@ -1093,7 +1067,6 @@ void DisplayClass::AI(KeyNumType& input, int x, int y)
     if (Beacon_Is_Placing()) {
         Set_Default_Mouse(Is_Over_Tactical(x, y) ? MOUSE_NUCLEAR_BOMB : MOUSE_NORMAL, Map.IsSmall);
     }
-#endif
 
     MapClass::AI(input, x, y);
 }
@@ -1190,7 +1163,7 @@ CELL DisplayClass::View_Cell_Calc(int x, int y) const
     y = Pixel_To_Lepton(y);
 
     // Possibly ignore the view constraints if we aren't using the internal renderer. ST - 8/5/2019 11:56AM
-    if (IgnoreViewConstraints || (unsigned)x < TacLeptonWidth && (unsigned)y < TacLeptonHeight) {
+    if ((unsigned)x < TacLeptonWidth && (unsigned)y < TacLeptonHeight) {
         COORDINATE tcoord = XY_Coord(Pixel_To_Lepton(Lepton_To_Pixel(Coord_X(TacticalCoord))),
                                      Pixel_To_Lepton(Lepton_To_Pixel(Coord_Y(TacticalCoord))));
         return (Coord_Cell(Coord_Add(tcoord, XY_Coord(x, y))));
@@ -1595,63 +1568,25 @@ bool DisplayClass::Map_Cell(CELL cell, HouseClass* house, bool check_radar_spied
     // if (house != PlayerPtr || !In_Radar(cell)) return(false);
     if (house == NULL || !In_Radar(cell))
         return (false);
-#ifdef REMASTER_BUILD
-    if (!house->IsHuman) {
-        if (!ShareAllyVisibility || !and_for_allies && !check_radar_spied) {
-            return false;
-        }
-    }
-#endif
     /*
     ** First check for the condition where we're spying on a house's radar
     ** facility, to see if his mapping is applicable to us.
     */
     bool is_player_mapped = false;
-    if (Session.Type != GAME_GLYPHX_MULTIPLAYER) {
-        // Original code. ST - 8/15/2019 10:26AM
-        if (house && house != PlayerPtr
-            && ((house->RadarSpied & (1 << (PlayerPtr->Class->House))) != 0
-                || ((Session.Type == GAME_NORMAL || Spawner.IsAllyReveal) && house->Is_Ally(PlayerPtr)))) {
-            /*
-            ** Computer players use what they have explored, so it must not depend on who the player of this computer is.
-            ** The other computers would go out of sync.
-            */
-            if (Session.Type == GAME_NORMAL) {
-                house = PlayerPtr;
-            } else {
-                is_player_mapped = Map_Cell(cell, PlayerPtr, check_radar_spied, and_for_allies);
-            }
-        }
-    } else {
-        // Version to work with any human player, not just PlayerPtr
-        if (house && check_radar_spied) {
-
-            for (int i = 0; i < Session.Players.Count(); i++) {
-                HouseClass* player_ptr = HouseClass::As_Pointer(Session.Players[i]->Player.ID);
-                if (player_ptr->IsHuman) {
-                    if (house->RadarSpied & (1 << (player_ptr->Class->House))) {
-                        Map_Cell(cell, player_ptr, false, false);
-                    }
-                }
-            }
+    // Original code. ST - 8/15/2019 10:26AM
+    if (house && house != PlayerPtr
+        && (house->RadarSpied.Has(PlayerPtr->Class->House)
+            || ((Session.Type == GAME_NORMAL || Spawner.IsAllyReveal) && house->Is_Ally(PlayerPtr)))) {
+        /*
+        ** Computer players use what they have explored, so it must not depend on who the player of this computer is.
+        ** The other computers would go out of sync.
+        */
+        if (Session.Type == GAME_NORMAL) {
+            house = PlayerPtr;
+        } else {
+            is_player_mapped = Map_Cell(cell, PlayerPtr, check_radar_spied, and_for_allies);
         }
     }
-#ifdef REMASTER_BUILD
-    /*
-    ** Maybe also recurse to map for allies
-    */
-    if (ShareAllyVisibility && and_for_allies && Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-
-        for (int i = 0; i < Session.Players.Count(); i++) {
-            HouseClass* player_ptr = HouseClass::As_Pointer(Session.Players[i]->Player.ID);
-            if (player_ptr && player_ptr->IsActive && player_ptr->IsHuman) {
-                if (player_ptr != house && house->Is_Ally(player_ptr)) {
-                    Map_Cell(cell, player_ptr, check_radar_spied, false);
-                }
-            }
-        }
-    }
-#endif
     CellClass* cellptr = &(*this)[cell];
 
     /*
@@ -1783,27 +1718,6 @@ bool DisplayClass::Map_Cell(CELL cell, HouseClass* house, bool check_radar_spied
  *   08/09/1995 JLB : Uses new coordinate system.                                              *
  *=============================================================================================*/
 #define EDGE_ZONE (CELL_LEPTON_W * 2)
-#ifdef REMASTER_BUILD
-bool DisplayClass::Coord_To_Pixel(COORDINATE coord, int& x, int& y) const
-{
-    int xtac = Pixel_To_Lepton(Lepton_To_Pixel(Coord_X(TacticalCoord)));
-    int xoff = Pixel_To_Lepton(Lepton_To_Pixel(Coord_X(coord)));
-    xoff = (xoff + EDGE_ZONE) - xtac;
-
-    int ytac = Pixel_To_Lepton(Lepton_To_Pixel(Coord_Y(TacticalCoord)));
-    int yoff = Pixel_To_Lepton(Lepton_To_Pixel(Coord_Y(coord)));
-    yoff = (yoff + EDGE_ZONE) - ytac;
-
-    x = Lepton_To_Pixel(xoff) - CELL_PIXEL_W * 2;
-    y = Lepton_To_Pixel(yoff) - CELL_PIXEL_H * 2;
-
-    // Possibly ignore the view constraints if we aren't using the internal renderer. ST - 4/17/2019 9:06AM
-    return (coord
-            && (IgnoreViewConstraints
-                || ((xoff <= TacLeptonWidth + EDGE_ZONE * 2) && (yoff <= TacLeptonHeight + EDGE_ZONE * 2))));
-}
-
-#else
 bool DisplayClass::Coord_To_Pixel(COORDINATE coord, int& x, int& y) const
 {
     if (coord) {
@@ -1825,7 +1739,6 @@ bool DisplayClass::Coord_To_Pixel(COORDINATE coord, int& x, int& y) const
     }
     return (false);
 }
-#endif
 
 /***********************************************************************************************
  * DisplayClass::Push_Onto_TacMap -- Moves x & y coords to being on tactical map               *
@@ -1948,14 +1861,12 @@ void DisplayClass::Draw_It(bool forced)
         BStart(BENCH_TACTICAL);
         IsToRedraw = false;
 
-#ifndef REMASTER_BUILD
         /*
         **	A zoomed map is drawn to a page of its own.
         */
         if (Begin_Zoomed_Draw()) {
             forced = true;
         }
-#endif
 
         /*
         **	In rubber band mode, mark all cells under the "rubber band" to be
@@ -2308,7 +2219,6 @@ void DisplayClass::Draw_It(bool forced)
         }
 #endif
 
-#ifndef REMASTER_BUILD
         /*
         **	Blacken the part of the view that is past the right and bottom edges of the map. Such cells
         **	may not even exist, so nothing else draws there.
@@ -2329,7 +2239,6 @@ void DisplayClass::Draw_It(bool forced)
         Plan_View_Draw();
         Beacon_Draw();
         End_Zoomed_Draw();
-#endif
 
         /*
         **	Draw the rubber band over the top of it all.
@@ -2704,7 +2613,7 @@ COORDINATE DisplayClass::Pixel_To_Coord(int x, int y) const
     */
     // Possibly ignore the view constraints if we aren't using the internal renderer. ST - 8/6/2019 10:47AM
     // if ((unsigned)x < TacLeptonWidth && (unsigned)y < TacLeptonHeight) {
-    if (IgnoreViewConstraints || ((unsigned)x < TacLeptonWidth && (unsigned)y < TacLeptonHeight)) {
+    if ((unsigned)x < TacLeptonWidth && (unsigned)y < TacLeptonHeight) {
         return (Coord_Add(TacticalCoord, XY_Coord(x, y)));
     }
     return (0);
@@ -3074,7 +2983,7 @@ void DisplayClass::Select_These(COORDINATE coord1, COORDINATE coord2, bool addit
                 int count_before = CurrentObject.Count();
                 CurrentObject[i]->Unselect();
                 if (count_before <= CurrentObject.Count()) {
-                    GlyphX_Debug_Print("Select_These failed to remove an object");
+                    DBG_LOG("Select_These failed to remove an object");
                     CurrentObject.Delete(CurrentObject[i]);
                 }
                 --i;
@@ -3099,7 +3008,7 @@ void DisplayClass::Select_These(COORDINATE coord1, COORDINATE coord2, bool addit
                     int count_before = CurrentObject.Count();
                     CurrentObject[i]->Unselect();
                     if (count_before <= CurrentObject.Count()) {
-                        GlyphX_Debug_Print("Select_These failed to remove an object");
+                        DBG_LOG("Select_These failed to remove an object");
                         CurrentObject.Delete(CurrentObject[i]);
                     }
                     --i;
@@ -3239,7 +3148,6 @@ int DisplayClass::TacticalClass::Action(unsigned flags, KeyNumType& key)
         */
         Map.Set_Cursor_Pos(cell);
 
-#ifndef REMASTER_BUILD
         /*
         ** While a beacon is being placed, the next left click only places it.
         */
@@ -3251,7 +3159,6 @@ int DisplayClass::TacticalClass::Action(unsigned flags, KeyNumType& key)
             }
             return (GadgetClass::Action(0, key));
         }
-#endif
 
         /*
         **	Determine the object that the mouse is currently over.
@@ -3464,7 +3371,6 @@ int DisplayClass::TacticalClass::Selection_At_Mouse(unsigned flags, KeyNumType& 
         if (x == 0 || y == 199 || x == 319)
             edge = true;
     }
-#ifndef REMASTER_BUILD
     /*
     **	Past the edge of a map that is smaller than the view, act on the last cell of the map.
     */
@@ -3474,7 +3380,6 @@ int DisplayClass::TacticalClass::Selection_At_Mouse(unsigned flags, KeyNumType& 
         x = min(x, Map.TacPixelX + Map.View_To_Screen(mapright - 1));
         y = min(y, Map.TacPixelY + Map.View_To_Screen(mapbottom - 1));
     }
-#endif
 
     COORDINATE coord = Map.Pixel_To_Coord(x, y);
     CELL cell = Coord_Cell(coord);
@@ -3502,15 +3407,6 @@ int DisplayClass::TacticalClass::Selection_At_Mouse(unsigned flags, KeyNumType& 
         }
 
         if (object != nullptr) {
-#ifdef REMASTER_BUILD
-            bool shiftdown = DLL_Export_Get_Input_Key_State(KN_LSHIFT);
-
-            if (shiftdown) {
-                Map.Mouse_Left_Release(cell, x, y, object, ACTION_TOGGLE_SELECT);
-            } else {
-                Map.Mouse_Left_Release(cell, x, y, object, ACTION_SELECT);
-            }
-#endif
         } else {
             Unselect_All();
         }
@@ -3610,7 +3506,6 @@ int DisplayClass::TacticalClass::Command_Object(unsigned flags, KeyNumType& key)
  *=============================================================================================*/
 void DisplayClass::Mouse_Right_Press(void)
 {
-#ifndef REMASTER_BUILD
     Beacon_Deselect();
     Plan_View_Deselect();
     if (Beacon_Is_Placing()) {
@@ -3618,7 +3513,6 @@ void DisplayClass::Mouse_Right_Press(void)
         Set_Default_Mouse(MOUSE_NORMAL, Map.IsSmall);
         return;
     }
-#endif
 
     if (PendingObjectPtr && PendingObjectPtr->Is_Techno()) {
         // PendingObjectPtr->Transmit_Message(RADIO_OVER_OUT);
@@ -3891,7 +3785,6 @@ void DisplayClass::Mouse_Left_Up(CELL cell, bool shadow, ObjectClass* object, Ac
             break;
         }
     }
-#ifndef REMASTER_BUILD
     /*
 	**	Never display help text if the mouse is held over the radar map.
 	*/
@@ -3970,7 +3863,6 @@ void DisplayClass::Mouse_Left_Up(CELL cell, bool shadow, ObjectClass* object, Ac
             }
         }
     }
-#endif
 }
 
 /***********************************************************************************************
@@ -3999,7 +3891,6 @@ void DisplayClass::Mouse_Left_Up(CELL cell, bool shadow, ObjectClass* object, Ac
  *=============================================================================================*/
 void DisplayClass::Mouse_Left_Release(CELL cell, int x, int y, ObjectClass* object, ActionType action, bool wsmall)
 {
-#ifndef REMASTER_BUILD
     /*
     ** A click on the battlefield can hit a node of the player's own routes, but only while
     ** waypoint mode is on and the click is not a drag.
@@ -4020,7 +3911,6 @@ void DisplayClass::Mouse_Left_Release(CELL cell, int x, int y, ObjectClass* obje
     if (!beacon_click || !Beacon_Select(cell)) {
         Beacon_Deselect();
     }
-#endif
 
     if (PendingObjectPtr) {
         /*
@@ -4037,9 +3927,7 @@ void DisplayClass::Mouse_Left_Release(CELL cell, int x, int y, ObjectClass* obje
         if (IsRubberBand) {
             Refresh_Band();
             Select_These(XYP_Coord(BandX, BandY), XYP_Coord(x, y));
-#ifndef REMASTER_BUILD
             Hotkey_Type_Select_Band();
-#endif
 
             Set_Default_Mouse(MOUSE_NORMAL, wsmall);
             IsRubberBand = false;
@@ -4049,14 +3937,12 @@ void DisplayClass::Mouse_Left_Release(CELL cell, int x, int y, ObjectClass* obje
 
         } else {
 
-#ifndef REMASTER_BUILD
             /*
             ** Without this a click on a selected unit would do nothing, or give it an order.
             */
             if (action != ACTION_TOGGLE_SELECT && Hotkey_Is_Type_Select_Target(object)) {
                 action = ACTION_SELECT;
             }
-#endif
 
             /*
             **	Toggle the select state of the object.
@@ -4070,9 +3956,7 @@ void DisplayClass::Mouse_Left_Release(CELL cell, int x, int y, ObjectClass* obje
                     } else {
                         object->Select();
                     }
-#ifndef REMASTER_BUILD
                     Hotkey_Type_Select_Toggle(object);
-#endif
                 }
             }
 
@@ -4087,9 +3971,7 @@ void DisplayClass::Mouse_Left_Release(CELL cell, int x, int y, ObjectClass* obje
                 }
                 if (object->Select()) {
                     Unselect_All_Except(object);
-#ifndef REMASTER_BUILD
                     Hotkey_Type_Select_Click(object);
-#endif
                     Set_Default_Mouse(MOUSE_NORMAL, wsmall);
                 }
             }
@@ -4389,9 +4271,6 @@ void DisplayClass::Mouse_Left_Held(int x, int y)
     }
 }
 
-// Needed to accomodate Glyphx client sidebar. ST - 4/12/2019 5:29PM
-extern int GlyphXClientSidebarWidthInLeptons;
-
 /***********************************************************************************************
  * DisplayClass::Set_Tactical_Position -- Sets the tactical view position.                     *
  *                                                                                             *
@@ -4412,19 +4291,6 @@ void DisplayClass::Set_Tactical_Position(COORDINATE coord)
     /*
     **	Bound the desired location to fit the legal map edges.
     */
-#ifdef REMASTER_BUILD
-    int xx = 0; // (int)Coord_X(coord) - (int)Cell_To_Lepton(MapCellX);
-    int yy = 0; // (int)Coord_Y(coord) - (int)Cell_To_Lepton(MapCellY);
-
-    Confine_Rect(&xx,
-                 &yy,
-                 TacLeptonWidth,
-                 TacLeptonHeight,
-                 Cell_To_Lepton(MapCellWidth) + GlyphXClientSidebarWidthInLeptons,
-                 Cell_To_Lepton(MapCellHeight)); // Needed to accomodate Glyphx client sidebar. ST - 4/12/2019 5:29PM
-    //	Confine_Rect(&xx, &yy, TacLeptonWidth, TacLeptonHeight, Cell_To_Lepton(MapCellWidth),
-    // Cell_To_Lepton(MapCellHeight));
-#else
     int xx = (int)Coord_X(coord) - (int)Cell_To_Lepton(MapCellX);
     int yy = (int)Coord_Y(coord) - (int)Cell_To_Lepton(MapCellY);
 
@@ -4436,7 +4302,6 @@ void DisplayClass::Set_Tactical_Position(COORDINATE coord)
     */
     xx = max(xx, 0);
     yy = max(yy, 0);
-#endif
     coord = XY_Coord(xx + Cell_To_Lepton(MapCellX), yy + Cell_To_Lepton(MapCellY));
 
     if (ScenarioInit) {
@@ -4563,7 +4428,7 @@ void DisplayClass::Sell_Mode_Control(int control)
 
     if (mode != IsSellMode && !PendingObject) {
         IsRepairMode = false;
-        if (mode && PlayerPtr->BScan) {
+        if (mode && HouseClass::Has_Base(PlayerPtr->Tracking().BScan)) {
             IsSellMode = true;
             Unselect_All();
         } else {
@@ -4609,7 +4474,7 @@ void DisplayClass::Repair_Mode_Control(int control)
 
     if (mode != IsRepairMode && !PendingObject) {
         IsSellMode = false;
-        if (mode && PlayerPtr->BScan) {
+        if (mode && HouseClass::Has_Base(PlayerPtr->Tracking().BScan)) {
             IsRepairMode = true;
             Unselect_All();
         } else {
@@ -4977,10 +4842,15 @@ void DisplayClass::Read_INI(CCINIClass& ini)
     /*
     **	Read the Waypoint entries.
     */
-    for (int i = 0; i < WAYPT_COUNT; i++) {
+    int waypoints = ini.Entry_Count("Waypoints");
+    for (int i = 0; i < MAX_TYPES && waypoints > 0; i++) {
         char buf[20];
         sprintf(buf, "%d", i);
-        Scen.Waypoint[i] = ini.Get_Int("Waypoints", buf, -1);
+        if (!ini.Is_Present("Waypoints", buf)) {
+            continue;
+        }
+        waypoints--;
+        Scen.Waypoint.Set(i, ini.Get_Int("Waypoints", buf, -1));
 
         if (Scen.Waypoint[i] != -1) {
             (*this)[Scen.Waypoint[i]].IsWaypoint = 1;
@@ -4992,7 +4862,7 @@ void DisplayClass::Read_INI(CCINIClass& ini)
     **	IsWaypoint flags).
     */
     if (Scen.Waypoint[WAYPT_HOME] == -1) {
-        Scen.Waypoint[WAYPT_HOME] = XY_Cell(MapCellX + 5 * RESFACTOR, MapCellY + 4 * RESFACTOR);
+        Scen.Waypoint.Set(WAYPT_HOME, XY_Cell(MapCellX + 5 * RESFACTOR, MapCellY + 4 * RESFACTOR));
     }
 
     Scen.Views[0] = Scen.Views[1] = Scen.Views[2] = Scen.Views[3] = Scen.Waypoint[WAYPT_HOME];
@@ -5066,7 +4936,7 @@ void DisplayClass::Write_INI(CCINIClass& ini)
     */
     static char const* const WAYNAME = "Waypoints";
     ini.Clear(WAYNAME);
-    for (int i = 0; i < WAYPT_COUNT; i++) {
+    for (int i = 0; i < Scen.Waypoint.Count(); i++) {
         if (Scen.Waypoint[i] != -1) {
             sprintf(entry, "%d", i);
             ini.Put_Int(WAYNAME, entry, Scen.Waypoint[i]);
@@ -5163,39 +5033,19 @@ void DisplayClass::Constrained_Look(COORDINATE center, LEPTON distance, HouseCla
 
             //			if (tech->What_Am_I() == RTTI_BUILDING && units_only) continue;
 
-            if (Session.Type != GAME_GLYPHX_MULTIPLAYER) {
-                if (tech->House->IsPlayerControl) {
-                    if (tech->IsDiscoveredByPlayer
-                        && Distance(tech->Center_Coord(), center)
-                               <= (tech->Techno_Type_Class()->SightRange * CELL_LEPTON_W) + distance) {
-                        object->Look();
-                    }
-                } else {
-
-                    if (tech->What_Am_I() == RTTI_BUILDING && Rule.IsAllyReveal && tech->House->Is_Ally(PlayerPtr)
-                        && Distance(tech->Center_Coord(), center)
-                               <= (tech->Techno_Type_Class()->SightRange * CELL_LEPTON_W) + distance) {
-
-                        tech->Look();
-                    }
+            if (tech->House->IsPlayerControl) {
+                if (tech->IsDiscoveredByPlayer
+                    && Distance(tech->Center_Coord(), center)
+                           <= (tech->Techno_Type_Class()->SightRange * CELL_LEPTON_W) + distance) {
+                    object->Look();
                 }
             } else {
 
-                if (tech->House->IsHuman) {
+                if (tech->What_Am_I() == RTTI_BUILDING && Rule.IsAllyReveal && tech->House->Is_Ally(PlayerPtr)
+                    && Distance(tech->Center_Coord(), center)
+                           <= (tech->Techno_Type_Class()->SightRange * CELL_LEPTON_W) + distance) {
 
-                    if (tech->House == house) {
-                        if (tech->Is_Discovered_By_Player(house)
-                            && Distance(tech->Center_Coord(), center)
-                                   <= (tech->Techno_Type_Class()->SightRange * CELL_LEPTON_W) + distance) {
-                            object->Look();
-                        }
-                    } else {
-                        if (tech->What_Am_I() == RTTI_BUILDING && Rule.IsAllyReveal && tech->House->Is_Ally(house)
-                            && Distance(tech->Center_Coord(), center)
-                                   <= (tech->Techno_Type_Class()->SightRange * CELL_LEPTON_W) + distance) {
-                            tech->Look();
-                        }
-                    }
+                    tech->Look();
                 }
             }
         }

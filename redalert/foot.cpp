@@ -1357,7 +1357,7 @@ void FootClass::Active_Click_With(ActionType action, CELL cell)
     case ACTION_MOVE:
         if (AllowVoice) {
             COORDINATE coord = Map.Pixel_To_Coord(Get_Mouse_X(), Get_Mouse_Y());
-            OutList.Add(EventClass(ANIM_MOVE_FLASH, PlayerPtr->Class->House, coord, 1 << PlayerPtr->Class->House));
+            OutList.Add(EventClass(ANIM_MOVE_FLASH, PlayerPtr->Class->House, coord, ANIM_VIEW_OWNER));
         }
         // Fall into next case.
 
@@ -1980,11 +1980,8 @@ void FootClass::Death_Announcement(TechnoClass const*) const
     assert(IsActive);
 
     // if (IsOwnedByPlayer) {
-    if ((Session.Type == GAME_GLYPHX_MULTIPLAYER && House->IsHuman)
-        || (Session.Type != GAME_GLYPHX_MULTIPLAYER && IsOwnedByPlayer)) {
-#ifndef REMASTER_BUILD
+    if (IsOwnedByPlayer) {
         Hotkey_Add_Radar_Event(Coord_Cell(Center_Coord()));
-#endif
         if (What_Am_I() == RTTI_VESSEL) {
             // Speak(VOX_SHIP_LOST); // MBL 02.06.2020
             Speak(VOX_SHIP_LOST, House, Center_Coord());

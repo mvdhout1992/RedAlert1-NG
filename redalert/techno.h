@@ -177,7 +177,7 @@ public:
     ** This is a list of bits of which houses are spying on this building,
     ** if in fact this is a building.
     */
-    unsigned SpiedBy;
+    HouseSetClass SpiedBy;
 
     /*
     **	For units in area guard mode, this is the recorded home position. The guarding
@@ -242,7 +242,7 @@ public:
     /*
     **	Per-player view of whether a techno object is discovered. One bit for each house type. ST - 3/6/2019 11:15AM
     */
-    unsigned int IsDiscoveredByPlayerMask;
+    HouseSetClass IsDiscoveredByPlayerMask;
 
     /*
     ** Some additional padding in case we need to add data to the class and maintain backwards compatibility for
@@ -334,7 +334,7 @@ public:
     virtual int Risk(void) const;
     virtual int Threat_Range(int control) const;
     virtual int Value(void) const;
-    virtual int Get_Ownable(void) const;
+    virtual HouseSetClass Get_Ownable(void) const;
 
     /*
     **	User I/O.
@@ -477,7 +477,7 @@ public:
     void Clear_Discovered_By_Players();
     bool Is_Owned_By_Player(HouseClass* player = NULL) const;
 
-    virtual unsigned Spied_By() const;
+    virtual HouseSetClass Spied_By() const;
     bool Is_Info_Visible_To_Player() const;
 
     /*

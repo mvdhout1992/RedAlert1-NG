@@ -203,7 +203,7 @@ public:
     bool Load(Straw& file);
     bool Save(Pipe& file) const;
 
-    virtual unsigned Spied_By() const;
+    virtual HouseSetClass Spied_By() const;
 
 public:
     /*

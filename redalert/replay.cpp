@@ -343,7 +343,6 @@ static void Finish_Replay(void)
 
 void Start_Recording(bool is_continued)
 {
-#ifndef REMASTER_BUILD
     if (Session.Play) {
         return;
     }
@@ -383,7 +382,6 @@ void Start_Recording(bool is_continued)
         DBG_WARN("Could not write replay '%s'", Session.RecordFile.File_Name());
         Stop_Recording();
     }
-#endif
 }
 
 void Stop_Recording(void)

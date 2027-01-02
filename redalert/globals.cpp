@@ -134,12 +134,12 @@ template <> FixedIHeapClass* CCPtr<SmudgeTypeClass>::Heap = &SmudgeTypes;
 #endif
 
 /* These variables are used to keep track of the slowest speed of a team */
-TeamFormDataStruct TeamFormData[HOUSE_COUNT];
+TeamFormDataStruct TeamFormData[HOUSE_LIMIT];
 bool FormMove;
 SpeedType FormSpeed;
 MPHType FormMaxSpeed;
 
-char _staging_buffer[32000];
+char _staging_buffer[65536];
 
 /*
 ** Global flag for the life of Tanya.  If this flag is set, she is
@@ -517,7 +517,7 @@ QueueClass<EventClass, (MAX_EVENTS * 64)> MirrorList;
 /***************************************************************************
 **	These are arrays/lists of trigger pointers for each cell & the houses.
 */
-DynamicVectorClass<TriggerClass*> HouseTriggers[HOUSE_COUNT];
+DynamicVectorClass<TriggerClass*> HouseTriggers[HOUSE_LIMIT];
 DynamicVectorClass<TriggerClass*> MapTriggers;
 int MapTriggerID;
 DynamicVectorClass<TriggerClass*> LogicTriggers;
@@ -666,8 +666,11 @@ int UnitBuildPenalty = 100;
 bool bAutoSonarPulse = false;
 #endif
 
-// ST - 5/14/2019
+/*
+** The code in common also runs in the DLL of Tiberian Dawn for the Remastered Collection.
+*/
 bool RunningAsDLL = false;
+
 bool RunningFromEditor = false;
 
 // OmniBlade - Moves from tcpip.cpp as part of networking cleanup.

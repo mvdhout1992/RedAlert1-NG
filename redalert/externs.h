@@ -53,15 +53,10 @@
 
 class CarryoverClass;
 
-#ifdef REMASTER_BUILD
-#define GBUFF_INIT_WIDTH  3072
-#define GBUFF_INIT_HEIGHT 3072
-#else
 #define GBUFF_INIT_WIDTH  640
 #define GBUFF_INIT_HEIGHT 400
-#endif
 
-extern char _staging_buffer[32000];
+extern char _staging_buffer[65536];
 void _PRO(void);
 
 /*
@@ -137,16 +132,10 @@ extern int ScreenWidth;
 extern int ScreenHeight;
 
 /*
-** Size of the area the game interface is laid out in. The remaster draws its own interface around a
-** much larger buffer, so there it stays at the original size.
+** Size of the area the game interface is laid out in.
 */
-#ifdef REMASTER_BUILD
-#define LAYOUT_WIDTH  (320 * RESFACTOR)
-#define LAYOUT_HEIGHT (200 * RESFACTOR)
-#else
 #define LAYOUT_WIDTH  ScreenWidth
 #define LAYOUT_HEIGHT ScreenHeight
-#endif
 
 /*
 ** Offset that centers something made for the original screen size.
@@ -271,16 +260,16 @@ extern QueueClass<EventClass, (MAX_EVENTS * 64)> DoList;
 extern QueueClass<EventClass, (MAX_EVENTS * 64)> MirrorList;
 #endif
 
-typedef DynamicVectorArrayClass<ObjectClass*, HOUSE_COUNT, HOUSE_FIRST> SelectedObjectsType;
+typedef DynamicVectorArrayClass<ObjectClass*, HOUSE_LIMIT, HOUSE_FIRST> SelectedObjectsType;
 extern SelectedObjectsType CurrentObject;
 extern DynamicVectorClass<TriggerClass*> LogicTriggers;
 extern DynamicVectorClass<TriggerClass*> MapTriggers;
-extern DynamicVectorClass<TriggerClass*> HouseTriggers[HOUSE_COUNT];
+extern DynamicVectorClass<TriggerClass*> HouseTriggers[HOUSE_LIMIT];
 
 extern BaseClass Base;
 
 /* These variables are used to keep track of the slowest speed of a team */
-extern TeamFormDataStruct TeamFormData[HOUSE_COUNT];
+extern TeamFormDataStruct TeamFormData[HOUSE_LIMIT];
 extern bool FormMove;
 extern SpeedType FormSpeed;
 extern MPHType FormMaxSpeed;
@@ -450,9 +439,6 @@ extern bool InDebugger;          // Are we being run from a debugger
 void Memory_Error_Handler(void); // Memory error handler function
 #include "common/debugstring.h"
 #define WWDebugString(x) DBG_LOG(x)
-#ifndef REMASTER_BUILD
-#define GlyphX_Debug_Print(x) DBG_LOG(x)
-#endif
 
 /*************************************************************
 ** Internet specific externs
@@ -481,7 +467,7 @@ extern int UnitBuildPenalty;
 bool Receive_Remote_File(char* file_name, unsigned int file_length, unsigned int crc, int gametype);
 bool Send_Remote_File(char* file_name, int gametype);
 bool Get_Scenario_File_From_Host(char* return_name, int gametype);
-bool Find_Local_Scenario(char* description, char* filename, unsigned int length, char* digest, bool official);
+bool Find_Local_Scenario(char* description, char* filename, unsigned int length, char* digest);
 
 extern bool ShareAllyVisibility;
 

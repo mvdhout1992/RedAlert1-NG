@@ -60,6 +60,7 @@
 
 #include "function.h"
 #include "hotkeys.h"
+#include "cellpack.h"
 #include <time.h>
 #include "rulebase.h"
 #ifdef SAVEGAME_TEST
@@ -67,6 +68,7 @@
 #endif
 #include "replay.h"
 #include "spawner.h"
+#include "typetable.h"
 #include "spawnhouse.h"
 #include "msgbox.h"
 #include "textbtn.h"
@@ -77,11 +79,6 @@
 
 extern int PreserveVQAScreen;
 
-void Display_Briefing_Text_GlyphX();
-
-extern void GlyphX_Assign_Houses(void); // ST - 8/8/2019 12:35PM
-extern bool UseGlyphXStartLocations;    // ST - 3/31/2020 9:54AM
-
 //#include "WolDebug.h"
 
 #ifdef FIXIT_VERSION_3 //	Stalemate games.
@@ -90,9 +87,7 @@ extern bool UseGlyphXStartLocations;    // ST - 3/31/2020 9:54AM
 
 static void Remove_AI_Players(void);
 static void Create_Units(CCINIClass& ini);
-#ifndef REMASTER_BUILD
 static bool Ally_Start_Waypoints(CCINIClass& ini);
-#endif
 static CELL Clip_Scatter(CELL cell, int maxdist);
 static CELL Clip_Move(CELL cell, FacingType facing, int dist);
 
@@ -120,6 +115,45 @@ int _build_tech[11] = {2,
 bool Is_Mission_Counterstrike(char* file_name);
 bool Is_Mission_Aftermath(char* file_name);
 #endif
+
+NumberListClass<CELL> ScenarioClass::Waypoint(-1);
+NumberListClass<unsigned char> ScenarioClass::GlobalFlags(0);
+
+/*
+**	Makes the letters of a waypoint: A to Z, AA to ZZ, AAA and so on.
+*/
+void ScenarioClass::Waypoint_Name(int number, char* name)
+{
+    char letters[WAYPOINT_NAME_SIZE];
+    int count = 0;
+    while (number >= 0 && count < WAYPOINT_NAME_SIZE - 1) {
+        letters[count++] = (char)('A' + number % 26);
+        number = number / 26 - 1;
+    }
+    while (count > 0) {
+        *name++ = letters[--count];
+    }
+    *name = '\0';
+}
+
+/*
+**	Returns the waypoint with these letters, or -1 if there is no such waypoint.
+*/
+int ScenarioClass::Waypoint_From_Name(char const* name)
+{
+    int number = -1;
+    for (; *name != '\0'; name++) {
+        int letter = toupper((unsigned char)*name) - 'A';
+        if (letter < 0 || letter >= 26) {
+            break;
+        }
+        number = (number + 1) * 26 + letter;
+        if (number >= MAX_TYPES) {
+            return (-1);
+        }
+    }
+    return (Has_Waypoint_Name(number) ? number : -1);
+}
 
 /***********************************************************************************************
  * ScenarioClass::ScenarioClass -- Constructor for the scenario control object.                *
@@ -186,13 +220,10 @@ ScenarioClass::ScenarioClass(void)
 #endif
     FadeTimer(0)
 {
-    for (int index = 0; index < ARRAY_SIZE(Waypoint); index++) {
-        Waypoint[index] = -1;
-    }
     strcpy(Description, "");
     strcpy(ScenarioName, "");
     strcpy(BriefingText, "");
-    memset(GlobalFlags, '\0', sizeof(GlobalFlags));
+    GlobalLimit = MAX_TYPES;
     memset(Views, '\0', sizeof(Views));
 }
 
@@ -277,11 +308,11 @@ void ScenarioClass::Do_Fade_AI(void)
  *=============================================================================================*/
 bool ScenarioClass::Set_Global_To(int global, bool value)
 {
-    if ((unsigned)global < ARRAY_SIZE(Scen.GlobalFlags)) {
+    if ((unsigned)global < (unsigned)GlobalLimit) {
 
-        bool previous = GlobalFlags[global];
+        bool previous = GlobalFlags[global] != 0;
         if (previous != value) {
-            GlobalFlags[global] = value;
+            GlobalFlags.Set(global, value);
             IsGlobalChanged = true;
 
             /*
@@ -347,15 +378,6 @@ bool Start_Scenario(char* name, bool briefing)
     ** This was added in the Sept 16th 2020 update, causes colors to alternate for both in standalone.
     ** Seems likely it would affect the remaster classic renderer as well?
     */
-#ifdef REMASTER_BUILD
-    /* Swap Lt. Blue and Blue color remaps in skirmish/multiplayer */
-    if (Session.Type != GAME_NORMAL) {
-        RemapControlType temp;
-        memcpy(&temp, &ColorRemaps[PCOLOR_LTBLUE], sizeof(RemapControlType));
-        memcpy(&ColorRemaps[PCOLOR_LTBLUE], &ColorRemaps[PCOLOR_BLUE], sizeof(RemapControlType));
-        memcpy(&ColorRemaps[PCOLOR_BLUE], &temp, sizeof(RemapControlType));
-    }
-#endif
 
     /*
     **	Play the winning movie and then start the next scenario.
@@ -401,11 +423,6 @@ bool Start_Scenario(char* name, bool briefing)
     /*
     ** If there's no briefing movie, restate the mission at the beginning.
     */
-#ifdef REMASTER_BUILD // #if 1 // 12/04/2019 - LLL
-    if (Session.Type == GAME_NORMAL && Scen.BriefMovie == VQ_NONE) {
-        Display_Briefing_Text_GlyphX();
-    }
-#else
     char buffer[25];
     if (Scen.BriefMovie != VQ_NONE) {
         sprintf(buffer, "%s.VQA", VQName[Scen.BriefMovie]);
@@ -424,7 +441,6 @@ bool Start_Scenario(char* name, bool briefing)
         }
         Restate_Mission(Scen.ScenarioName, TXT_OK, TXT_NONE);
     }
-#endif
 
     if (briefing) {
         Hide_Mouse();
@@ -546,9 +562,7 @@ bool Read_Scenario(char* name)
             */
             RequiredCD = 3;
             if (!Force_CD_Available(RequiredCD)) { // force Aftermath CD in drive.
-                if (!RunningAsDLL) {               // PG
-                    Emergency_Exit(EXIT_FAILURE);
-                }
+                Emergency_Exit(EXIT_FAILURE);
             }
             CCINIClass ini;
             CCFileClass mplayerIniFile("MPLAYER.INI");
@@ -557,27 +571,16 @@ bool Read_Scenario(char* name)
             }
         }
 #endif
+        if (Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) {
+            ScenarioCRC = Match_Checksum(name);
+        }
         Fill_In_Data();
-#ifdef REMASTER_BUILD
-        // Sets view dimensions to whole map for the way the remaster works.
-        Map.Set_View_Dimensions(0, 0, Map.MapCellWidth, Map.MapCellHeight);
-#endif
     } else {
 
-#ifdef REMASTER_BUILD
-        char message[200];
-        if (name) {
-            sprintf(message, "Failed to load scenario %s", name);
-            GlyphX_Debug_Print(message);
-        } else {
-            GlyphX_Debug_Print("Failed to load scenario");
-        }
-#else
         GamePalette.Set(FADE_PALETTE_FAST, Call_Back);
         Show_Mouse();
         WWMessageBox().Process(TXT_UNABLE_READ_SCENARIO);
         Hide_Mouse();
-#endif
 
         BEnd(BENCH_SCENARIO);
         return (false);
@@ -621,12 +624,10 @@ void Fill_In_Data(void)
     */
     Map.Zone_Reset(MZONEF_ALL);
 
-#ifndef REMASTER_BUILD
     /*
     **	How far the map can be zoomed out depends on its size.
     */
     Map.Refit_View(Map.IsSidebarActive || !Options.ToggleSidebar);
-#endif
 
     /*
     **	Since the sidebar starts up activated, adjust the home start position so that
@@ -748,23 +749,18 @@ void Fill_In_Data(void)
  *=============================================================================================*/
 void Post_Load_Game(int load_multi)
 {
-#ifdef REMASTER_BUILD
-    Map.Set_View_Dimensions(0, 0, Map.MapCellWidth, Map.MapCellHeight);
-#endif
     /*
     **	The scenario and the cells were saved with all they need, so nothing about the game is worked out
     **	again here. Map.Overpass() would give the ore a new density and take random numbers from the game,
     **	and Map.Zone_Reset() would change zones that the game has not updated yet.
     */
 
-#ifndef REMASTER_BUILD
     /*
     **	The positions of the interface are saved with the map, so set them again in case the game was
     **	saved at another resolution.
     */
     Map.Adjust_Radar_Position();
     Map.Adjust_Sidebar_Position();
-#endif
 }
 
 /***********************************************************************************************
@@ -799,11 +795,9 @@ bool Can_Ally_Computer(void)
     if (In_Coop_Mode()) {
         return (false);
     }
-#ifndef REMASTER_BUILD
     if (Session.Type == GAME_SKIRMISH) {
         return (true);
     }
-#endif
     return (Rule.IsFixAIAlly || Spawner.Can_Ally_With_Computer());
 }
 
@@ -879,7 +873,7 @@ void Clear_Scenario(void)
     Scen.EnableEvac = Session.Type == GAME_NORMAL ? true : false;
     Scen.IsCoopMode = false;
 
-    memset(Scen.GlobalFlags, 0, sizeof(Scen.GlobalFlags));
+    Scen.GlobalFlags.Clear();
 
     MapTriggers.Clear();
     LogicTriggers.Clear();
@@ -923,9 +917,7 @@ void Clear_Scenario(void)
 
     CurrentObject.Clear_All();
 
-    for (int index = 0; index < WAYPT_COUNT; index++) {
-        Scen.Waypoint[index] = -1;
-    }
+    Scen.Waypoint.Clear();
 
 #ifdef FIXIT_VERSION_3 //	For endgame auto-sonar pulse.
     bAutoSonarPulse = false;
@@ -936,9 +928,7 @@ void Clear_Scenario(void)
     Scen.bOtherProposesDraw = false;
 #endif
 
-#ifndef REMASTER_BUILD
     Hotkey_Clear();
-#endif
 }
 
 /***********************************************************************************************
@@ -1076,7 +1066,6 @@ void Do_Win(void)
         /*
         ** If this scenario is flagged as ending the game then print the credits and exit.
         */
-#ifndef REMASTER_BUILD
         if (Scen.IsEndOfGame) {
             if (PlayerPtr->ActLike == HOUSE_USSR) {
                 Play_Movie(VQ_SOVFINAL);
@@ -1091,7 +1080,6 @@ void Do_Win(void)
 #endif
             return;
         }
-#endif
         /*
         ** Hack section.  If it's allied scenario 10, variation A, then skip the
         ** score and map selection, don't increment scenario, and set it to
@@ -2238,9 +2226,7 @@ bool Read_Scenario_INI(char* fname, bool)
 
         if (!Force_CD_Available(RequiredCD)) {
             Prog_End("Read_Scenario_INI Force_CD_Available failed", true);
-            if (!RunningAsDLL) { // PG
-                Emergency_Exit(EXIT_FAILURE);
-            }
+            Emergency_Exit(EXIT_FAILURE);
         }
     } else {
         /*
@@ -2270,13 +2256,13 @@ bool Read_Scenario_INI(char* fname, bool)
     int result = Load_Scenario_File(ini);
     if (result == 0) {
         //		Mono_Printf("ini.Load failed");
-        GlyphX_Debug_Print("Failed to load scenario file");
-        GlyphX_Debug_Print(fname);
+        DBG_LOG("Failed to load scenario file");
+        DBG_LOG(fname);
         return (false);
     }
 
-    GlyphX_Debug_Print("Loaded scenario file");
-    GlyphX_Debug_Print(file);
+    DBG_LOG("Loaded scenario file");
+    DBG_LOG(file);
 
     /*
     ** If the scenario digest is wrong then the return code will be a 2.
@@ -2290,7 +2276,7 @@ bool Read_Scenario_INI(char* fname, bool)
         */
         if (Scen.ScenarioName[2] != 'M' || Scen.Scenario >= 25) {
 #if (1)
-            GlyphX_Debug_Print("Scenario digest is wrong");
+            DBG_LOG("Scenario digest is wrong");
 #else
             GamePalette.Set();
             WWMessageBox().Process(TXT_SCENARIO_ERROR, TXT_OK);
@@ -2340,13 +2326,6 @@ bool Read_Scenario_INI(char* fname, bool)
     ** Init the Scenario CRC value
     */
     ScenarioCRC = 0;
-#ifdef TOFIX
-    len = strlen(buffer);
-    for (int i = 0; i < len; i++) {
-        val = (unsigned char)buffer[i];
-        Add_CRC(&ScenarioCRC, (unsigned int)val);
-    }
-#endif
 
     /*
     **	Fetch the appropriate movie names from the INI file.
@@ -2373,6 +2352,11 @@ bool Read_Scenario_INI(char* fname, bool)
     Scen.IsTanyaEvac = ini.Get_Bool(BASIC, "CivEvac", Scen.IsTanyaEvac);
     Scen.TransitTheme = ini.Get_ThemeType(BASIC, "Theme", THEME_NONE);
     NewINIFormat = ini.Get_Int(BASIC, "NewINIFormat", 0);
+    Scen.GlobalLimit = MAX_TYPES;
+    if (NewINIFormat < CELL_PACK_FORMAT) {
+        Scen.GlobalLimit = OLD_GLOBAL_COUNT;
+        Scen.GlobalFlags.Set(OLD_GLOBAL_COUNT, true);
+    }
     Scen.CarryOverPercent = ini.Get_Fixed(BASIC, "CarryOverMoney", Scen.CarryOverPercent);
     Scen.CarryOverPercent = Saturate(Scen.CarryOverPercent, 1);
     Scen.CarryOverCap = ini.Get_Int(BASIC, "CarryOverCap", Scen.CarryOverCap);
@@ -2384,21 +2368,17 @@ bool Read_Scenario_INI(char* fname, bool)
     Scen.IsMoneyTiberium = ini.Get_Bool(BASIC, "FillSilos", Scen.IsMoneyTiberium);
     Scen.Percent = ini.Get_Int(BASIC, "Percent", Scen.Percent);
     Scen.EnableEvac = ini.Get_Bool(BASIC, "EnableEvac", Scen.EnableEvac);
-#ifndef REMASTER_BUILD
     /*
     **	This must be known before the houses are read, since it allows them to list
     **	multiplayer houses as allies.
     */
     Scen.IsCoopMode = ini.Get_Bool(BASIC, "IsCoopMode", Scen.IsCoopMode);
-#endif
 
     /*
     **	Read in the specific information for each of the house types.  This creates
     **	the houses of different types.
     */
-#ifndef REMASTER_BUILD
     SpawnHouses.Reset();
-#endif
     HouseClass::Read_INI(ini);
     Call_Back();
 
@@ -2425,18 +2405,10 @@ bool Read_Scenario_INI(char* fname, bool)
         PlayerPtr->Credits += carryover;
         PlayerPtr->Control.InitialCredits += carryover;
     } else {
-#ifdef REMASTER_BUILD
-        // Call the new Assign_Houses function. ST - 8/8/2019 12:35PM
-        // Assign_Houses();
-        GlyphX_Assign_Houses();
-#else
         Assign_Houses();
-#endif
     }
-#ifndef REMASTER_BUILD
     // This is needed to fix the object selection issues. OmniBlade - 09/07/2020
     CurrentObject.Set_Active_Context(PlayerPtr->Class->House);
-#endif
     PlayerPtr->IsHuman = true;
     PlayerPtr->IsPlayerControl = true;
 
@@ -2643,8 +2615,8 @@ bool Read_Scenario_INI(char* fname, bool)
     }
 
     if (_stricmp(Scen.ScenarioName, "scu46ea.ini") == 0) {
-        Scen.Waypoint[20] = 9915;
-        Scen.Waypoint[21] = 9919;
+        Scen.Waypoint.Set(20, 9915);
+        Scen.Waypoint.Set(21, 9919);
         Map[Scen.Waypoint[20]].IsWaypoint = 1;
         Map[Scen.Waypoint[21]].IsWaypoint = 1;
 
@@ -2686,9 +2658,7 @@ bool Read_Scenario_INI(char* fname, bool)
             ScenarioInit = 0;
             Create_Units(ini);
             ScenarioInit = save_init; // turn ScenarioInit back on
-#ifndef REMASTER_BUILD
             Spawner.On_Houses_Placed(Ally_Start_Waypoints(ini));
-#endif
         }
 
         /*
@@ -2703,7 +2673,6 @@ bool Read_Scenario_INI(char* fname, bool)
             }
         }
 
-#ifndef REMASTER_BUILD
         /*
         ** All this was originally done within Compute_Start_Pos.
         */
@@ -2726,19 +2695,16 @@ bool Read_Scenario_INI(char* fname, bool)
         for (int i = 0; i < ARRAY_SIZE(Scen.Views); ++i) {
             Scen.Views[i] = XY_Cell(start_x, start_y);
         }
-        Scen.Waypoint[98] = XY_Cell(start_x, start_y);
+        Scen.Waypoint.Set(98, XY_Cell(start_x, start_y));
         COORDINATE pos = Cell_Coord(XY_Cell(start_x, start_y));
         Map.Set_Tactical_Position(pos);
         Map.Center_Map(pos);
-#endif
     }
 
-#ifndef REMASTER_BUILD
     /*
     **	The players have their starting positions now.
     */
     SpawnHouses.Resolve_Scripts();
-#endif
 
     Call_Back();
 
@@ -2747,15 +2713,9 @@ bool Read_Scenario_INI(char* fname, bool)
     */
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98 - Added runtime check.
     if (Is_Aftermath_Installed()) {
-#ifdef REMASTER_BUILD
-        if (Session.Type == GAME_SKIRMISH || Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-            bAftermathMultiplayer = NewUnitsEnabled = OverrideNewUnitsEnabled;
-        }
-#else
         if (Session.Type == GAME_SKIRMISH && !Spawner.IsActive) {
             bAftermathMultiplayer = NewUnitsEnabled = true;
         }
-#endif
     }
 #endif
     ScenarioInit--;
@@ -2812,7 +2772,7 @@ bool Write_Map_Snapshot(void)
     time_t now = time(NULL);
     strftime(name, sizeof(name), "Map Snapshot %Y-%m-%d %H:%M", localtime(&now));
     ini.Put_String(BASIC, "Name", name);
-    ini.Put_Int(BASIC, "NewINIFormat", 3);
+    ini.Put_Int(BASIC, "NewINIFormat", Map_Format_To_Write());
 
     Put_Scenario_Objects(ini);
 
@@ -3030,7 +2990,6 @@ static void Remove_AI_Players(void)
     HousesType house;
     HouseClass* housep;
 
-#ifndef REMASTER_BUILD
     for (i = 0; i < MAX_PLAYERS; i++) {
         house = (HousesType)(i + (int)HOUSE_MULTI1);
         housep = HouseClass::As_Pointer(house);
@@ -3041,28 +3000,8 @@ static void Remove_AI_Players(void)
             }
         }
     }
-#else
-    /*
-    ** AI players are set up like human players now. ST - 8/13/2019 1:32PM
-    */
-    for (i = 0; i < MAX_PLAYERS; i++) {
-        if (i >= Session.Players.Count()) {
-            house = (HousesType)(i + (int)HOUSE_MULTI1);
-            housep = HouseClass::As_Pointer(house);
-            if (housep->IsHuman == false) {
-                housep->Clobber_All();
-            }
-        }
-    }
-
-#endif
 }
 
-#ifdef REMASTER_BUILD
-#define USE_GLYPHX_START_LOCATIONS 1
-#endif
-
-#ifndef REMASTER_BUILD
 /***********************************************************************************************
  * Ally_Start_Waypoints -- Allies players according to the waypoints they start on.            *
  *                                                                                             *
@@ -3181,7 +3120,6 @@ void Announce_Start_Allies(void)
                                      TICKS_PER_MINUTE * Rule.MessageDelay);
     }
 }
-#endif
 
 /***********************************************************************************************
  * Create_Units -- Creates infantry & units, for non-base multiplayer                          *
@@ -3325,11 +3263,7 @@ static void Create_Units(CCINIClass& ini)
     **	loop verifies that.
     */
 
-#ifdef REMASTER_BUILD
-    const unsigned int MAX_STORED_WAYPOINTS = 26;
-#else
     const unsigned int MAX_STORED_WAYPOINTS = MAX_PLAYERS;
-#endif
 
     bool taken[MAX_STORED_WAYPOINTS + MAX_PLAYERS];
     CELL waypts[MAX_STORED_WAYPOINTS + MAX_PLAYERS];
@@ -3343,27 +3277,15 @@ static void Create_Units(CCINIClass& ini)
     **	if there are 4 or fewer players. Unofficial maps will pick from all the
     **	available waypoints.
     */
-#ifndef USE_GLYPHX_START_LOCATIONS
     int look_for = max(4, Session.Players.Count() + Session.Options.AIPlayers);
     if (!official) {
         look_for = 8;
     }
-#else
-    /*
-    ** We allow the users to choose from all available start positions, even on official maps. ST - 1/15/2020 9:19AM
-    */
-    int look_for = Session.Players.Count();
-#endif
 
-#ifdef REMASTER_BUILD
-    for (int waycount = 0; waycount < 26; waycount++) {
-#else
     // This is needed for original game behavior, for example in original game you only spawn at corner spawns
     // in 1vs1 on A Path Beyond as the corner spawns are the first 4, with the remaster logic you also spawn at
     // the other 4 spawns in 1vs1 randomly
     for (int waycount = 0; waycount < max(4, Session.Players.Count() + Session.Options.AIPlayers); waycount++) {
-#endif
-#ifndef REMASTER_BUILD
         /*
         ** Maps for eight players can use the later waypoints for something else, so only start there if it is possible.
         */
@@ -3372,7 +3294,6 @@ static void Create_Units(CCINIClass& ini)
                 || !Map[Scen.Waypoint[waycount]].Is_Clear_To_Move(SPEED_TRACK, true, true))) {
             continue;
         }
-#endif
         if (Scen.Waypoint[waycount] != -1) {
             waypts[num_waypts] = Scen.Waypoint[waycount];
             numbers[num_waypts] = waycount;
@@ -3389,9 +3310,6 @@ static void Create_Units(CCINIClass& ini)
     **	If there are insufficient waypoints to account for all players, then randomly assign
     **	starting points until there is enough.
     */
-#ifdef REMASTER_BUILD
-    int deficiency = look_for - num_waypts;
-#else
     // The original added random locations up to look_for on unofficial maps, so players could start away from
     // the map's waypoints even when there were enough of them.
     int deficiency = (Session.Players.Count() + Session.Options.AIPlayers) - num_waypts;
@@ -3400,7 +3318,6 @@ static void Create_Units(CCINIClass& ini)
             deficiency--;
         }
     }
-#endif
     if (deficiency > 0) {
         for (int index = 0; index < deficiency; index++) {
             CELL trycell = XY_Cell(Map.MapCellX + Random_Pick(0, Map.MapCellWidth - 1),
@@ -3421,9 +3338,7 @@ static void Create_Units(CCINIClass& ini)
     */
     int numtaken = 0;
 
-#ifndef REMASTER_BUILD
     CELL start_cells[MAX_PLAYERS];
-#endif
 
     /*
     ** Reserve the starting points that the spawner assigned, so that the other houses stay away from them.
@@ -3473,9 +3388,6 @@ static void Create_Units(CCINIClass& ini)
         **	one of the valid locations at random. The other houses pick the furthest
         **	wapoint from the existing houses.
         */
-#ifdef REMASTER_BUILD
-        if (!UseGlyphXStartLocations) {
-#endif
             if (assigned[house - HOUSE_MULTI1] != -1) {
                 hptr->StartLocationOverride = assigned[house - HOUSE_MULTI1];
                 centroid = waypts[hptr->StartLocationOverride];
@@ -3536,23 +3448,11 @@ static void Create_Units(CCINIClass& ini)
                 taken[best] = true;
                 numtaken++;
             }
-#ifdef REMASTER_BUILD
-        } else {
-
-            /*
-            ** New code that respects the start locations passed in from GlyphX.
-            **
-            ** ST - 1/8/2020 3:39PM
-            */
-            centroid = waypts[hptr->StartLocationOverride];
-        }
-#endif
         /*
         **	Assign the center of this house to the waypoint location.
         */
         hptr->Center = Cell_Coord(centroid);
 
-#ifndef REMASTER_BUILD
         start_cells[house - HOUSE_MULTI1] = centroid;
         SpawnHouses.Set_Holder(numbers[hptr->StartLocationOverride], house);
     }
@@ -3576,7 +3476,6 @@ static void Create_Units(CCINIClass& ini)
         */
         centroid = start_cells[house - HOUSE_MULTI1];
         hptr->Center = Cell_Coord(centroid);
-#endif
 
         /*
         **	If Bases are ON, human & computer houses are treated differently

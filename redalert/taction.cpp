@@ -44,11 +44,6 @@
 #include "function.h"
 
 /*
-** New sidebar for GlyphX multiplayer. ST - 8/7/2019 10:10AM
-*/
-#include "sidebarglyphx.h"
-
-/*
 **	These are the text names for the various actions. If the action name ends with "..." then
 **	this means that additional data is probably required.
 */
@@ -162,6 +157,13 @@ void TActionClass::Read_INI(void)
         Team.Set_Raw(atoi(strtok(NULL, ",")));
         Trigger.Set_Raw(atoi(strtok(NULL, ",")));
         Data.Value = atoi(strtok(NULL, ","));
+
+        /*
+        **	The original editor only set the lowest byte of a house number, so some maps have garbage in the rest.
+        */
+        if (Action_Needs(Action) == NEED_HOUSE && (Data.Value < -1 || Data.Value >= HouseTypes.Count())) {
+            Data.Value = (signed char)Data.Value;
+        }
         break;
 
     case 1:
@@ -461,18 +463,9 @@ bool TActionClass::operator()(HousesType house, ObjectClass* object, int id, CEL
         hptr->SuperWeapon[Data.Special].Enable(Action == TACTION_1_SPECIAL, false);
         //			hptr->SuperWeapon[Data.Special].Forced_Charge(PlayerPtr == hptr);
 
-        // Add to Glyphx multiplayer sidebar. ST - 8/7/2019 10:13AM
-        if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
-            if (hptr->IsHuman) {
-#ifdef REMASTER_BUILD
-                Sidebar_Glyphx_Add(RTTI_SPECIAL, Data.Special, hptr);
-#endif
-            }
-        } else {
-            if (PlayerPtr == hptr) {
-                Map.Add(RTTI_SPECIAL, Data.Special);
-                Map.Column[1].Flag_To_Redraw();
-            }
+        if (PlayerPtr == hptr) {
+            Map.Add(RTTI_SPECIAL, Data.Special);
+            Map.Column[1].Flag_To_Redraw();
         }
         break;
 

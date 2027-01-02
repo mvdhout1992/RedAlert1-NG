@@ -81,6 +81,7 @@
 #endif
 #include "replay.h"
 #include "spawner.h"
+#include "typetable.h"
 #include "synclog.h"
 #ifndef REMASTER_BUILD
 #include "planning.h"
@@ -229,6 +230,7 @@ static void Queue_Playback(void);
 // Debugging:
 //...........................................................................
 static void Compute_Game_CRC(void);
+static void Report_Mismatch(void);
 void Add_CRC(unsigned int* crc, unsigned int val);
 static void Print_CRCs(EventClass* ev);
 
@@ -640,9 +642,6 @@ static void Queue_AI_Multiplayer(void)
     if (Session.Type == GAME_SKIRMISH)
         return;
 
-#ifdef REMASTER_BUILD
-    return;
-#else // PG
     //........................................................................
     // Enums:
     //........................................................................
@@ -694,13 +693,11 @@ static void Queue_AI_Multiplayer(void)
     //------------------------------------------------------------------------
     //	Initialize the packet buffer pointer & its max size
     //------------------------------------------------------------------------
-#ifndef REMASTER_BUILD
     if (Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) {
         multi_packet_buf = Session.MetaPacket;
         multi_packet_max = Session.MetaSize;
         net = &Ipx;
     }
-#endif
 
     //------------------------------------------------------------------------
     //	Debug stuff
@@ -783,7 +780,7 @@ static void Queue_AI_Multiplayer(void)
             } else if (rc == RC_NOT_RESPONDING) {
                 WWMessageBox().Process(TXT_SYSTEM_NOT_RESPONDING);
             } else if (rc == RC_SCENARIO_MISMATCH) {
-                WWMessageBox().Process(TXT_SCENARIOS_DO_NOT_MATCH);
+                Report_Mismatch();
             } else if (rc == RC_DOLIST_FULL) {
                 WWMessageBox().Process(TXT_QUEUE_FULL);
             }
@@ -939,7 +936,7 @@ static void Queue_AI_Multiplayer(void)
         if (rc == RC_NOT_RESPONDING) {
             WWMessageBox().Process(TXT_SYSTEM_NOT_RESPONDING);
         } else if (rc == RC_SCENARIO_MISMATCH) {
-            WWMessageBox().Process(TXT_SCENARIOS_DO_NOT_MATCH);
+            Report_Mismatch();
         } else if (rc == RC_DOLIST_FULL) {
             WWMessageBox().Process(TXT_QUEUE_FULL);
         }
@@ -973,7 +970,6 @@ static void Queue_AI_Multiplayer(void)
     if (IsMono) {
         MonoClass::Disable();
     }
-#endif
 } // end of Queue_AI_Multiplayer
 
 /***************************************************************************
@@ -2808,7 +2804,6 @@ static int Add_Compressed_Events(void* buf, int bufsize, int frame_delay, int si
                 if (OutList.First().Data.MegaMission.Mission == prevevent.Data.MegaMission.Mission
                     && OutList.First().Data.MegaMission.Target == prevevent.Data.MegaMission.Target
                     && OutList.First().Data.MegaMission.Destination == prevevent.Data.MegaMission.Destination) {
-#ifndef REMASTER_BUILD
                     if (Debug_Print_Events) {
                         printf("      adding Whom:%x Mission:%s Target:%x Dest:%x\n",
                                OutList.First().Data.MegaMission.Whom.As_TARGET(),
@@ -2816,7 +2811,6 @@ static int Add_Compressed_Events(void* buf, int bufsize, int frame_delay, int si
                                OutList.First().Data.MegaMission.Target.As_TARGET(),
                                OutList.First().Data.MegaMission.Destination.As_TARGET());
                     }
-#endif
                     datasize = sizeof(prevevent.Data.MegaMission.Whom);
                     storedsize = datasize;
                     numunits++;
@@ -3835,6 +3829,18 @@ void Set_Queue_State(QueueStateType const& state)
  * HISTORY:                                                                *
  *   05/09/1995 BRR : Created.                                             *
  *=========================================================================*/
+/*
+**	The players have other rules or another map. Write the own rules to a file, so that the players can
+**	compare their files.
+*/
+static void Report_Mismatch(void)
+{
+    if (!Session.LoadGame) {
+        Write_Type_Table(TYPE_TABLE_FILE_NAME);
+    }
+    WWMessageBox().Process(TXT_SCENARIOS_DO_NOT_MATCH);
+}
+
 static void Compute_Game_CRC(void)
 {
     GameChecksumClass checksum;

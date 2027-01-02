@@ -38,7 +38,6 @@
             "displayName": "Vanilla Remaster build",
             "cacheVariables": {
                 "BUILD_REMASTERTD": "ON",
-                "BUILD_REMASTERRA": "ON",
                 "BUILD_VANILLATD": "OFF",
                 "BUILD_VANILLARA": "OFF",
                 "MAP_EDITORTD": "OFF",

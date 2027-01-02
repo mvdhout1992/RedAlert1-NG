@@ -937,7 +937,7 @@ bool RulesClass::Themes(CCINIClass& ini)
 
                 char buffer[128];
                 int scen = 1;
-                int owners = HOUSEF_ALLIES | HOUSEF_SOVIET | HOUSEF_OTHERS;
+                HouseSetClass owners = All_Houses();
 
                 ini.Get_String(THEMECONTROL, Theme.Base_Name(theme), "", buffer, sizeof(buffer));
                 char const* token = strtok(buffer, ",");
@@ -1082,11 +1082,9 @@ bool RulesClass::Objects(CCINIClass& ini)
  *=============================================================================================*/
 bool RulesClass::Difficulty(CCINIClass& ini)
 {
-#ifndef REMASTER_BUILD
     Difficulty_Get(ini, Diff[DIFF_EASY], "Easy");
     Difficulty_Get(ini, Diff[DIFF_NORMAL], "Normal");
     Difficulty_Get(ini, Diff[DIFF_HARD], "Difficult");
-#endif
     return (true);
 }
 

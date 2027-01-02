@@ -93,6 +93,7 @@
 
 #include "function.h"
 #include "spawner.h"
+#include "typetable.h"
 #include "synclog.h"
 #include "common/framelimit.h"
 #include "colrlist.h"
@@ -104,35 +105,6 @@
 #include "netlobby.h"
 #include "statbtn.h"
 #include "textbtn.h"
-
-#ifdef REMASTER_BUILD // PG Stubs
-void Destroy_Connection(int, int)
-{
-}
-bool Process_Global_Packet(GlobalPacketType*, IPXAddressClass*)
-{
-    return false;
-}
-bool Client_Remote_Connect(void)
-{
-    return false;
-}
-bool Server_Remote_Connect(void)
-{
-    return false;
-}
-bool Init_Network(void)
-{
-    return false;
-}
-bool Remote_Connect(void)
-{
-    return false;
-}
-void Net_Reconnect_Dialog(int reconn, int fresh, int oldest_index, unsigned int timeval, char const* waiting_for)
-{
-}
-#endif
 
 #ifdef NETWORK
 #ifdef WINSOCK_IPX
@@ -224,10 +196,10 @@ typedef enum
 
 extern char const* EngMisStr[];
 
-#ifndef REMASTER_BUILD // PG
 /*
 ******************************** Prototypes *********************************
 */
+static int Aftermath_Rules_ID(void);
 static int Net_Join_Dialog(void);
 static int Request_To_Join(char* playername, int join_index, HousesType house, PlayerColorType color);
 static void Unjoin_Game(char* namebuf,
@@ -1964,8 +1936,7 @@ static int Net_Join_Dialog(void)
                 if (Find_Local_Scenario(Session.Options.ScenarioDescription,
                                         Session.ScenarioFileName,
                                         Session.ScenarioFileLength,
-                                        Session.ScenarioDigest,
-                                        Session.ScenarioIsOfficial)) {
+                                        Session.ScenarioDigest)) {
 
                     Session.Options.ScenarioIndex = 1; // We dont care what it
                                                        // is as long as it isnt -1
@@ -2424,6 +2395,24 @@ static int Net_Join_Dialog(void)
 
 } /* end of Net_Join_Dialog */
 
+/*
+**	Identifies the rules files that only players with Aftermath have. Returns 0 without Aftermath.
+*/
+static int Aftermath_Rules_ID(void)
+{
+    if (!Is_Aftermath_Installed()) {
+        return (0);
+    }
+
+    unsigned int id = (unsigned int)AftermathINI.Get_Unique_ID();
+    CCINIClass ini;
+    CCFileClass file("MPLAYER.INI");
+    if (file.Is_Available() && ini.Load(file, false)) {
+        Add_CRC(&id, (unsigned int)ini.Get_Unique_ID());
+    }
+    return (id != 0 ? (int)id : 1);
+}
+
 /***************************************************************************
  * Request_To_Join -- Sends a JOIN request packet to game owner            *
  *                                                                         *
@@ -2502,6 +2491,7 @@ static int Request_To_Join(char* playername, int join_index, HousesType house, P
 #endif
     Session.GPacket.PlayerInfo.MaxVersion = VerNum.Max_Version();
     Session.GPacket.PlayerInfo.CheatCheck = RuleINI.Get_Unique_ID();
+    Session.GPacket.PlayerInfo.AftermathCheck = Aftermath_Rules_ID();
 
     Ipx.Send_Global_Message(&Session.GPacket, sizeof(GlobalPacketType), 1, &(Session.Games[join_index]->Address));
 
@@ -2913,7 +2903,7 @@ static JoinEventType Get_Join_Responses(JoinStateType* joinstate,
             //..................................................................
             if (Session.Players[i]->Address == Session.GAddress) {
                 strcpy(Session.Players[i]->Name, Session.GPacket.Name);
-                Session.Players[i]->Player.House = Session.GPacket.PlayerInfo.House;
+                Session.Players[i]->Player.House = (HousesType)Session.GPacket.PlayerInfo.House;
                 Session.Players[i]->Player.Color = Session.GPacket.PlayerInfo.Color;
 
                 playerlist->Colors[i] = &ColorRemaps[Session.GPacket.PlayerInfo.Color];
@@ -2954,7 +2944,7 @@ static JoinEventType Get_Join_Responses(JoinStateType* joinstate,
             who = new NodeNameType;
             strcpy(who->Name, Session.GPacket.Name);
             who->Address = Session.GAddress;
-            who->Player.House = Session.GPacket.PlayerInfo.House;
+            who->Player.House = (HousesType)Session.GPacket.PlayerInfo.House;
             who->Player.Color = Session.GPacket.PlayerInfo.Color;
             Session.Players.Add(who);
 
@@ -2972,7 +2962,7 @@ static JoinEventType Get_Join_Responses(JoinStateType* joinstate,
             sprintf(item,
                     "%s\t%s",
                     Session.GPacket.Name,
-                    Text_String(HouseTypeClass::As_Reference(Session.GPacket.PlayerInfo.House).Full_Name()));
+                    Text_String(HouseTypeClass::As_Reference((HousesType)Session.GPacket.PlayerInfo.House).Full_Name()));
 #endif // OLDWAY
             playerlist->Add_Item(item,
                                  (who->Player.Color == PCOLOR_DIALOG_BLUE) ? &ColorRemaps[PCOLOR_REALLY_BLUE]
@@ -3007,7 +2997,7 @@ static JoinEventType Get_Join_Responses(JoinStateType* joinstate,
     else if (Session.GPacket.Command == NET_CONFIRM_JOIN) {
         if ((*joinstate) != JOIN_CONFIRMED) {
             strcpy(Session.GameName, Session.GPacket.Name);
-            Session.House = Session.GPacket.PlayerInfo.House;
+            Session.House = (HousesType)Session.GPacket.PlayerInfo.House;
             Session.ColorIdx = Session.GPacket.PlayerInfo.Color;
 
             Session.HostAddress = Session.GAddress;
@@ -4662,9 +4652,13 @@ static JoinEventType Get_NewGame_Responses(ColorListClass* playerlist, int* colo
         }
 
         /*
-        **	Don't allow joining if the rules.ini file doesn't appear to match.
+        **	Don't allow joining if the rules files don't appear to match. The Aftermath rules only matter if
+        **	both players have them.
         */
-        else if (Session.GPacket.PlayerInfo.CheatCheck != RuleINI.Get_Unique_ID() && !resend) {
+        else if ((Session.GPacket.PlayerInfo.CheatCheck != RuleINI.Get_Unique_ID()
+                  || (Session.GPacket.PlayerInfo.AftermathCheck != 0 && Aftermath_Rules_ID() != 0
+                      && Session.GPacket.PlayerInfo.AftermathCheck != Aftermath_Rules_ID()))
+                 && !resend) {
             memset(&Session.GPacket, 0, sizeof(GlobalPacketType));
             Session.GPacket.Command = NET_REJECT_JOIN;
             Session.GPacket.Reject.Why = (int)REJECT_MISMATCH;
@@ -4740,7 +4734,7 @@ static JoinEventType Get_NewGame_Responses(ColorListClass* playerlist, int* colo
             who = new NodeNameType;
             strcpy(who->Name, Session.GPacket.Name);
             who->Address = Session.GAddress;
-            who->Player.House = Session.GPacket.PlayerInfo.House;
+            who->Player.House = (HousesType)Session.GPacket.PlayerInfo.House;
             Session.Players.Add(who);
 
             //..................................................................
@@ -4775,7 +4769,7 @@ static JoinEventType Get_NewGame_Responses(ColorListClass* playerlist, int* colo
             sprintf(item,
                     "%s\t%s",
                     Session.GPacket.Name,
-                    Text_String(HouseTypeClass::As_Reference(Session.GPacket.PlayerInfo.House).Full_Name()));
+                    Text_String(HouseTypeClass::As_Reference((HousesType)Session.GPacket.PlayerInfo.House).Full_Name()));
 #endif // OLDWAY
             playerlist->Add_Item(item,
                                  (who->Player.Color == PCOLOR_DIALOG_BLUE) ? &ColorRemaps[PCOLOR_REALLY_BLUE]
@@ -5315,31 +5309,31 @@ void Log_Message(char* msg)
  * routine is exited; their contents are used to form connections to the other players,		  *
  * after the scenario has been loaded.																			  *
  *                                                                                             *
- *    здддддддддддддддддддддддддддддддддддддддддддд©                                           *
- *    Ё              New Network Game              Ё                                           *
- *    Ё                                            Ё                                           *
- *    Ё     Players               Scenario         Ё                                           *
- *    Ё здддддддддддддбд©   зддддддддддддддддддбд© Ё                                           *
- *    Ё Ё Boffo       Ё.Ё   Ё Green Acres      Ё.Ё Ё                                           *
- *    Ё Ё Bozo        цд╢   Ё Brown Sewers     цд╢ Ё                                           *
- *    Ё Ё Bonzo       Ё Ё   Ё      ...         Ё Ё Ё                                           *
- *    Ё Ё             цд╢   Ё                  цд╢ Ё                                           *
- *    Ё Ё             Ё.Ё   Ё                  Ё.Ё Ё                                           *
- *    Ё юдддддддддддддады   юддддддддддддддддддады Ё                                           *
- *    Ё     [Reject]             Count:--- ##      Ё                                           *
- *    Ё                          Level:--- ##      Ё                                           *
- *    Ё                                            Ё                                           *
- *    Ё               Credits: _____               Ё                                           *
- *    Ё       [  Bases   ]   [   Crates   ]        Ё                                           *
- *    Ё       [ Tiberium ]   [ AI Players ]        Ё                                           *
- *    Ё  зддддддддддддддддддддддддддддддддддддд©   Ё                                           *
- *    Ё  Ё                                     Ё   Ё                                           *
- *    Ё  Ё                                     Ё   Ё                                           *
- *    Ё  юддддддддддддддддддддддддддддддддддддды   Ё                                           *
- *    Ё  зддддддддддддддддддддддддддддддддддддд©   Ё                                           *
- *    Ё  юддддддддддддддддддддддддддддддддддддды   Ё                                           *
- *    Ё              [OK]    [Cancel]              Ё                                           *
- *    юдддддддддддддддддддддддддддддддддддддддддддды                                           *
+ *    О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫д©                                           *
+ *    О©╫              New Network Game              О©╫                                           *
+ *    О©╫                                            О©╫                                           *
+ *    О©╫     Players               Scenario         О©╫                                           *
+ *    О©╫ О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫д©   О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫д© О©╫                                           *
+ *    О©╫ О©╫ Boffo       О©╫.О©╫   О©╫ Green Acres      О©╫.О©╫ О©╫                                           *
+ *    О©╫ О©╫ Bozo        О©╫д╢   О©╫ Brown Sewers     О©╫д╢ О©╫                                           *
+ *    О©╫ О©╫ Bonzo       О©╫ О©╫   О©╫      ...         О©╫ О©╫ О©╫                                           *
+ *    О©╫ О©╫             О©╫д╢   О©╫                  О©╫д╢ О©╫                                           *
+ *    О©╫ О©╫             О©╫.О©╫   О©╫                  О©╫.О©╫ О©╫                                           *
+ *    О©╫ О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫   О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫ О©╫                                           *
+ *    О©╫     [Reject]             Count:--- ##      О©╫                                           *
+ *    О©╫                          Level:--- ##      О©╫                                           *
+ *    О©╫                                            О©╫                                           *
+ *    О©╫               Credits: _____               О©╫                                           *
+ *    О©╫       [  Bases   ]   [   Crates   ]        О©╫                                           *
+ *    О©╫       [ Tiberium ]   [ AI Players ]        О©╫                                           *
+ *    О©╫  О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫д©   О©╫                                           *
+ *    О©╫  О©╫                                     О©╫   О©╫                                           *
+ *    О©╫  О©╫                                     О©╫   О©╫                                           *
+ *    О©╫  О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫   О©╫                                           *
+ *    О©╫  О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫д©   О©╫                                           *
+ *    О©╫  О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫   О©╫                                           *
+ *    О©╫              [OK]    [Cancel]              О©╫                                           *
+ *    О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫                                           *
  *                                                                                             *
  * INPUT:                                                                                      *
  *      none.                                                                                  *
@@ -5841,9 +5835,8 @@ static int Net_Fake_New_Dialog(void)
                         Session.Scenarios[Session.Options.ScenarioIndex]->Get_Filename(),
                         sizeof(Session.GPacket.ScenarioInfo.ShortFileName));
 #endif
-                strncpy((char*)Session.GPacket.ScenarioInfo.FileDigest,
-                        Session.Scenarios[Session.Options.ScenarioIndex]->Get_Digest(),
-                        sizeof(Session.GPacket.ScenarioInfo.FileDigest));
+                File_Fingerprint(Session.Scenarios[Session.Options.ScenarioIndex]->Get_Filename(),
+                                 (char*)Session.GPacket.ScenarioInfo.FileDigest);
                 Session.GPacket.ScenarioInfo.OfficialScenario =
                     Session.Scenarios[Session.Options.ScenarioIndex]->Get_Official();
 
@@ -6043,6 +6036,7 @@ static int Net_Fake_New_Dialog(void)
 
     return (rc);
 
+
 #else // WIN32
 
     return (0);
@@ -6091,35 +6085,35 @@ static int Net_Fake_New_Dialog(void)
  * we ping him, requesting a CHAT_ANNOUNCE if he's still in chat.  If we don't hear				  *
  * from him after that, we remove him from our list.														  *
  *                                                                                             *
- *    зддддддддддддддддддддддддддддддддддддддддддддддддддд©                                    *
- *    Ё                 Network Games                     Ё                                    *
- *    Ё                                                   Ё                                    *
- *    Ё              Your Name: ____________              Ё                                    *
- *    Ё                  House: [GDI] [NOD]               Ё                                    *
- *    Ё          Desired Color: [ ][ ][ ][ ]              Ё                                    *
- *    Ё                                                   Ё                                    *
- *    Ё            Games                 Players          Ё                                    *
- *    Ё зддддддддддддддддддддддбд© зддддддддддддддддддбд© Ё                                    *
- *    Ё Ё(Bill's Game         )Ё.Ё Ё Peter Parker GDI Ё.Ё Ё                                    *
- *    Ё Ё Peter Parker's Game  цд╢ Ё Mary Jane    GDI цд╢ Ё                                    *
- *    Ё Ё(Magnum PI's Game    )Ё Ё Ё JJ Jameson   NOD Ё Ё Ё                                    *
- *    Ё Ё                      цд╢ Ё                  цд╢ Ё                                    *
- *    Ё Ё                      Ё.Ё Ё                  Ё.Ё Ё                                    *
- *    Ё юддддддддддддддддддддддады юддддддддддддддддддады Ё                                    *
- *    Ё           Scenario: Big Long Description          Ё                                    *
- *    Ё                Starting Credits: xxxx             Ё                                    *
- *    Ё          Count: ---          Level: ---           Ё                                    *
- *    Ё          Bases: ON          Crates: ON            Ё                                    *
- *    Ё       Tiberium: ON      AI Players: ON            Ё                                    *
- *    Ё                                                   Ё                                    *
- *    Ё  зддддддддддддддддддддддддддддддддддддддддддддд©  Ё                                    *
- *    Ё  Ё                                             Ё  Ё                                    *
- *    Ё  Ё                                             Ё  Ё                                    *
- *    Ё  юддддддддддддддддддддддддддддддддддддддддддддды  Ё                                    *
- *    Ё  зддддддддддддддддддддддддддддддддддддддддддддд©  Ё                                    *
- *    Ё  юддддддддддддддддддддддддддддддддддддддддддддды  Ё                                    *
- *    Ё            [Join]  [Cancel]    [New]              Ё                                    *
- *    юддддддддддддддддддддддддддддддддддддддддддддддддддды                                    *
+ *    О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫д©                                    *
+ *    О©╫                 Network Games                     О©╫                                    *
+ *    О©╫                                                   О©╫                                    *
+ *    О©╫              Your Name: ____________              О©╫                                    *
+ *    О©╫                  House: [GDI] [NOD]               О©╫                                    *
+ *    О©╫          Desired Color: [ ][ ][ ][ ]              О©╫                                    *
+ *    О©╫                                                   О©╫                                    *
+ *    О©╫            Games                 Players          О©╫                                    *
+ *    О©╫ О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫д© О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫д© О©╫                                    *
+ *    О©╫ О©╫(Bill's Game         )О©╫.О©╫ О©╫ Peter Parker GDI О©╫.О©╫ О©╫                                    *
+ *    О©╫ О©╫ Peter Parker's Game  О©╫д╢ О©╫ Mary Jane    GDI О©╫д╢ О©╫                                    *
+ *    О©╫ О©╫(Magnum PI's Game    )О©╫ О©╫ О©╫ JJ Jameson   NOD О©╫ О©╫ О©╫                                    *
+ *    О©╫ О©╫                      О©╫д╢ О©╫                  О©╫д╢ О©╫                                    *
+ *    О©╫ О©╫                      О©╫.О©╫ О©╫                  О©╫.О©╫ О©╫                                    *
+ *    О©╫ О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫ О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫ О©╫                                    *
+ *    О©╫           Scenario: Big Long Description          О©╫                                    *
+ *    О©╫                Starting Credits: xxxx             О©╫                                    *
+ *    О©╫          Count: ---          Level: ---           О©╫                                    *
+ *    О©╫          Bases: ON          Crates: ON            О©╫                                    *
+ *    О©╫       Tiberium: ON      AI Players: ON            О©╫                                    *
+ *    О©╫                                                   О©╫                                    *
+ *    О©╫  О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫д©  О©╫                                    *
+ *    О©╫  О©╫                                             О©╫  О©╫                                    *
+ *    О©╫  О©╫                                             О©╫  О©╫                                    *
+ *    О©╫  О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫  О©╫                                    *
+ *    О©╫  О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫д©  О©╫                                    *
+ *    О©╫  О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫  О©╫                                    *
+ *    О©╫            [Join]  [Cancel]    [New]              О©╫                                    *
+ *    О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫О©╫                                    *
  *                                                                                             *
  * INPUT:                                                                                      *
  *      none.                                                                                  *
@@ -6619,8 +6613,7 @@ static int Net_Fake_Join_Dialog(void)
                     if (Find_Local_Scenario(Session.Options.ScenarioDescription,
                                             Session.ScenarioFileName,
                                             Session.ScenarioFileLength,
-                                            Session.ScenarioDigest,
-                                            Session.ScenarioIsOfficial)) {
+                                            Session.ScenarioDigest)) {
 
                         Session.Options.ScenarioIndex = 1; // We dont care what it
                                                            // is as long as it isnt -1
@@ -6722,7 +6715,7 @@ static int Net_Fake_Join_Dialog(void)
                 //...............................................................
                 Session.Messages.Init(0, 0, 8, MAX_MESSAGE_LENGTH, d_txt6_h, 0, 0, 1, 20, MAX_MESSAGE_LENGTH - 5);
                 Session.Messages.Add_Edit(Session.ColorIdx, TPF_TEXT | TPF_BRIGHT_COLOR, NULL, '_');
-#endif //(0)
+#endif
             }
 
             //..................................................................
@@ -6817,7 +6810,7 @@ static int Net_Fake_Join_Dialog(void)
             rc = 0;
             process = false;
         }
-#endif //(0)
+#endif
 
         //.....................................................................
         //	Service the sounds & score; GameActive must be false at this point,
@@ -6931,6 +6924,7 @@ static int Net_Fake_Join_Dialog(void)
 
     return (rc);
 
+
 #else // WIN32
 
     return (0);
@@ -7025,4 +7019,3 @@ bool Client_Remote_Connect(void)
 /*************************** end of netdlg.cpp *****************************/
 
 #endif //#ifndef WOLAPI_INTEGRATION
-#endif

@@ -341,7 +341,7 @@ void TeamTypeClass::Destroy_All_Of(void) const
  *   07/13/1995 JLB : Created.                                                                 *
  *   07/21/1995 JLB : Will autocreate team even if no members in field.                        *
  *=============================================================================================*/
-TeamTypeClass const* TeamTypeClass::Suggested_New_Team(HouseClass* house, int, int, int, int, bool alerted)
+TeamTypeClass const* TeamTypeClass::Suggested_New_Team(HouseClass* house, bool alerted)
 // TeamTypeClass const * TeamTypeClass::Suggested_New_Team(HouseClass * house, int atypes, int utypes, int itypes,
 // int vtypes, bool alerted)
 {
@@ -559,11 +559,7 @@ char const* TeamMissionClass::Description(int index) const
         break;
 
     case NEED_WAYPOINT:
-        if (Data.Value < 26) {
-            sprintf(&buffer[strlen(buffer)], "%c", Data.Value + 'A');
-        } else {
-            sprintf(&buffer[strlen(buffer)], "%c%c", (Data.Value / 26) + 'A' - 1, (Data.Value % 26) + 'A');
-        }
+        Scen.Waypoint_Name(Data.Value, &buffer[strlen(buffer)]);
         break;
     }
 

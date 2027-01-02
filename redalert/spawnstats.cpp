@@ -198,7 +198,7 @@ void SpawnerClass::Write_Statistics()
         Add_Totals(stats, "VSK", i, player->DestroyedVessels);
         Add_Totals(stats, "BLC", i, player->CapturedBuildings);
 
-        stats.Add_Field(Field_Name("ALY", i), (unsigned)player->Get_Allies());
+        stats.Add_Field(Field_Name("ALY", i), player->Get_Allies().First_Houses());
         stats.Add_Field(Field_Name("CON", i), (unsigned)(ConnectionsLost[i] ? 1 : 0));
         stats.Add_Field(Field_Name("RSG", i), (unsigned)(player->IsResigner || player->IsGiverUpper ? 1 : 0));
         stats.Add_Field(Field_Name("SPA", i), (unsigned)StartCells[i]);

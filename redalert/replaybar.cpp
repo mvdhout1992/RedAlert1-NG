@@ -12,8 +12,6 @@
 
 #include "function.h"
 
-#ifndef REMASTER_BUILD
-
 #include "replaybar.h"
 #include "replay.h"
 #include "event.h"
@@ -967,5 +965,3 @@ void Undraw_Replay_Bar(void)
         CoveredParts.pop_back();
     }
 }
-
-#endif
